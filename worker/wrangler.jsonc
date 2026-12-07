@@ -70,17 +70,19 @@
       },
       // Which model answers on staging. Keys are secrets, set with
       // `wrangler secret put`, never written here.
-      // OpenAI's gpt-6.1-terra since 2026-12-08, on the project owner's
-      // account (zero data retention, opted out of training and sharing). It
-      // replaced "workers-ai:@cf/deepseek-ai/deepseek-v4.1-flash-1017", which
-      // did not reliably see crossed-out writing or a slip in how a number
-      // was written (PROGRESS.md). "openai:gpt-6.2-sol" is the step up, at
-      // twice the price.
+      // OpenAI's gpt-6.2-sol since 2026-12-09, on the project owner's
+      // account (zero data retention, opted out of training and sharing). On
+      // the sample pages it worded its replies more naturally than
+      // gpt-6.1-terra and saw one separate thing terra missed, at twice the
+      // price (PROGRESS.md). Before it: "openai:gpt-6.1-terra" (2026-12-08),
+      // and before that "workers-ai:@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+      // which did not reliably see crossed-out writing or a slip in how a
+      // number was written. Which model real students get is not decided.
       // To go back to the fake model, set MODEL to "fake"; FAKE_WORD_DELAY_MS
       // then puts a pause between its words, so that the page's "the
       // companion is reading" state can be seen.
       "vars": {
-        "MODEL": "openai:gpt-6.1-terra",
+        "MODEL": "openai:gpt-6.2-sol",
         "FAKE_WORD_DELAY_MS": "70"
       }
     }

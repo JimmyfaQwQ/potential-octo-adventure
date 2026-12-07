@@ -1,6 +1,6 @@
 # PROGRESS
 
-**状态：T1 到 T8 做完了。staging 用的是 OpenAI 的 `gpt-6.1-terra`，2026-12-08 已部署到最新：看到几处就说几处（各带号码）、“做得好的”那一句说出作用、划掉的字不算在纸上、只有答案的页面、再看一次带记忆、打字自动折行，都在上面。T9（实测和收尾）里 staging 的耗时量完了（第一句中位数 3.0 秒），另外两项等测试集和带笔的设备。下一个会话先看文末上面的“交接”一节。**（2026-12-09）
+**状态：T1 到 T8 做完了。staging 用的是 OpenAI 的 `gpt-6.1-terra`，2026-12-08 已部署到最新：看到几处就说几处（各带号码）、“做得好的”那一句说出作用、划掉的字不算在纸上、只有答案的页面、再看一次带记忆、打字自动折行，都在上面。T9（实测和收尾）里 staging 的耗时量完了（第一句中位数 3.0 秒，当时是 terra；2026-12-09 起 staging 用 sol），另外两项等测试集和带笔的设备。下一个会话先看文末上面的“交接”一节。**（2026-12-09）
 
 这份文件里的东西分三种，读的时候注意区分：
 
@@ -976,6 +976,7 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
 - **内容上多看出一处**：走不通的那页（`incline-off-track`），sol 两次都另外指出 F = ma 求的是合力、不是摩擦力，而题目问的是功；terra 两次都只说了路线的问题。这一处确实是页面上另一个独立的问题。
 - 代价：每次约 0.012 美元，是 terra 的两倍；句子长一些。
 - 我的建议：staging 先换成 sol。staging 上的花费只有你自己试的那几次；上线给真学生用哪个模型本来就没定，等测试集再比。
+- **2026-12-09 你定了：staging 换成 sol。** 已部署，新的指令文件（可以判对错、圆点旁那句由伴侣选）也一起上去了（对应提交见 git log）。
 
 审查里确认没问题的：动效（项目里没有任何动画或过渡）；所有文字的对比度（最低 5.55:1）。没验证的：真的读屏软件（VoiceOver）念出来是什么样；真机上的触摸滚动。
 
@@ -1209,8 +1210,8 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
 - 脚本里模拟真的笔：Playwright 的鼠标报的是 `mouse`，要用 CDP 的 `Input.dispatchMouseEvent` 加 `pointerType: "pen"`。
 - 在本地自动走登录后的页面：往本地库里插一个用户和一条会话（`sessions.token_hash` 是 cookie 值的 SHA-256），再让 Playwright 带上 `session=<值>` 的 cookie。本地库里有一个 `e2e` 用户和它的一道题，可以接着用；它的会话 2026-12-08 晚上过期，要新插一条。新开的浏览器会显示工具提示卡片，它盖住纸的左上角，脚本要先点 OK。
 - staging 只给名单里的邮箱发验证码（secret `SIGN_IN_ALLOWED_EMAILS`）。
-- **模型**：staging 用 `openai:gpt-6.1-terra`（`worker/wrangler.jsonc` 里 staging 的 `MODEL`），升一档是 `openai:gpt-6.2-sol`，价格两倍。本地开发默认是假模型。Workers AI 和 DeepSeek 官方的接法和密钥都还在，换回去只改 `MODEL`。
-- **跑评测**：`npm run eval -- --model "openai:gpt-6.1-terra" --runs 2`，只跑一页加 `--only <id>`。十三页各两次约 0.15 美元。结果在 `evals/data/runs/` 下，不进仓库，每次运行有一张 `report.html` 给人看。
+- **模型**：staging 用 `openai:gpt-6.2-sol`（2026-12-09 起，`worker/wrangler.jsonc` 里 staging 的 `MODEL`），便宜一档是 `openai:gpt-6.1-terra`，价格一半。跑评测时用 staging 正在用的模型。本地开发默认是假模型。Workers AI 和 DeepSeek 官方的接法和密钥都还在，换回去只改 `MODEL`。
+- **跑评测**：`npm run eval -- --model "openai:gpt-6.2-sol" --runs 2`，只跑一页加 `--only <id>`。十三页各两次约 0.15 美元。结果在 `evals/data/runs/` 下，不进仓库，每次运行有一张 `report.html` 给人看。
 - **改指令文件的做法**：改 `companion/instructions.md` → 跑规范自带的两个检查脚本（fluent-prompt-eval 插件里的 `check_prompt.py` 和 `check_eval.py`；一直有两条“拒绝但没给出路”和一条“没有 grounding 断言”的提示，原因都记过，不用管）→ 在 staging 正在用的模型上重跑全部样例，看形态有没有变 → 再部署。指令文件是打进 Worker 的，不部署不生效。
 - **固定的句子有两处**：`answer_only`、`empty`、`more` 的原文在指令文件里和 `worker/src/app/feedback-format.ts` 里各有一份，要一字不差。
 - **样例图**：`uv run --no-project --with playwright==1.65.2 python evals/samples/make_samples.py --drawn` 只重画脚本自己画的那几页，不需要网络；不带 `--drawn` 会去加载画板，画板要从 Google Fonts 取字体。
