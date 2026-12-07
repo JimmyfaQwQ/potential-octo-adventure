@@ -193,8 +193,12 @@ export function InkSurface(props: InkSurfaceProps) {
 
   function position(event: { clientX: number; clientY: number }) {
     const box = (canvasRef.current as HTMLCanvasElement).getBoundingClientRect();
-    const screenX = event.clientX - box.left;
-    const screenY = event.clientY - box.top;
+    // The canvas keeps receiving a pointer it has captured even after the
+    // pointer leaves it, so that fast writing loses no samples. Without this
+    // limit a drag past the edge would put ink where nobody can see it; with
+    // it, the stroke runs along the edge until the pointer comes back.
+    const screenX = Math.min(Math.max(event.clientX - box.left, 0), box.width);
+    const screenY = Math.min(Math.max(event.clientY - box.top, 0), box.height);
     const [x, y] = latest.current.view.toPage(screenX, screenY) as unknown as [number, number];
     return { screenX, screenY, x, y };
   }
