@@ -5,7 +5,6 @@ import { env } from "cloudflare:workers";
 export const testEnv = env as Env & {
   EMAIL: SendEmail;
   FILES: R2Bucket;
-  DEV_TOKEN: string;
   MODEL: string;
   TEST_MIGRATIONS: D1Migration[];
 };

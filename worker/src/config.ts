@@ -99,12 +99,6 @@ export interface Config {
      */
     maxPageBytes: number;
   };
-
-  /**
-   * When set, the /api/dev routes exist and require this token. Unset in
-   * production.
-   */
-  devToken?: string;
 }
 
 /** The settings that come from the environment (wrangler vars and secrets). */
@@ -113,7 +107,6 @@ export interface ConfigVars {
   MAIL_FROM?: string;
   /** Addresses separated by commas or spaces. See `signIn.allowedEmails`. */
   SIGN_IN_ALLOWED_EMAILS?: string;
-  DEV_TOKEN?: string;
   /** Milliseconds. See `fakeWordDelayMs`. */
   FAKE_WORD_DELAY_MS?: string;
 }
@@ -154,6 +147,5 @@ export function loadConfig(vars: ConfigVars): Config {
               .filter(Boolean),
     },
     upload: { maxImageBytes: 8 * 1024 * 1024, maxPageBytes: 2 * 1024 * 1024 },
-    devToken: vars.DEV_TOKEN || undefined,
   };
 }

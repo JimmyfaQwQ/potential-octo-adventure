@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import type { Config } from "../config";
 import type { Ports } from "../ports";
 import { createAuthRoutes } from "./auth";
-import { createDevRoutes } from "./dev";
 import { createModelEntry } from "./model-entry";
 import { createQuestionRoutes } from "./questions";
 
@@ -43,13 +42,8 @@ export function createApp({
 }: AppDeps) {
   const entry = createModelEntry({ db: ports.db, model: ports.model, config, now });
 
-  const app = new Hono().basePath("/api");
-
-  if (config.devToken) {
-    app.route("/dev", createDevRoutes({ db: ports.db, entry, token: config.devToken, now }));
-  }
-
-  return app
+  return new Hono()
+    .basePath("/api")
     .get("/health", (c) => c.json({ ok: true as const }))
     .route("/auth", createAuthRoutes({ db: ports.db, mail: ports.mail, config, now, clientAddress }))
     .route(

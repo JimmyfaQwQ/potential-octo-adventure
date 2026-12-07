@@ -11,7 +11,6 @@ export default defineConfig(async () => ({
       miniflare: {
         bindings: {
           MODEL: "fake",
-          DEV_TOKEN: "test-token",
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
       },
