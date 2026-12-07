@@ -9,9 +9,14 @@ handwriting and say nothing about how well a model reads it.
 Run from the repository root:
 
     uv run --no-project --with playwright==1.65.2 python evals/samples/make_samples.py
+
+Two more pages hold only a final answer and are drawn by this script itself.
+Add --answer-only to make just those; they need nothing from the network.
 """
 
+import base64
 import os
+import sys
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -68,8 +73,65 @@ PREPARE = """
 """
 
 
+# Pages that hold only a final answer (evals/plan.json, scenario S10). No
+# board shows one, so they are drawn here in the boards' styles, with the
+# fonts the website itself ships. The multiple-choice question is made up.
+FONTS = HERE.parents[1] / "node_modules" / "@fontsource-variable"
+
+
+def font(path: str) -> str:
+    """A font file as a data URL. A page built from a string may not load files from disk."""
+    data = base64.b64encode((FONTS / path).read_bytes()).decode("ascii")
+    return f"url(data:font/woff2;base64,{data})"
+
+
+STYLE = f"""
+@font-face {{ font-family: Caveat; font-weight: 400 700;
+  src: {font("caveat/files/caveat-latin-wght-normal.woff2")}; }}
+@font-face {{ font-family: Inter; font-weight: 100 900;
+  src: {font("inter/files/inter-latin-wght-normal.woff2")}; }}
+@font-face {{ font-family: "Source Serif 4"; font-weight: 200 900;
+  src: {font("source-serif-4/files/source-serif-4-latin-wght-normal.woff2")}; }}
+body {{ margin: 0; background: #F6F4EE; }}
+.question {{ width: 300px; padding: 20px; background: #FBFAF6; border: 1px solid #E3DFD4; border-radius: 12px;
+  font: 16px/1.5 "Source Serif 4", Georgia, serif; color: #1D2026; }}
+.question p {{ margin: 0 0 8px; }}
+.paper {{ position: relative; width: 760px; height: 150px; background-color: #FFFFFF;
+  background-image: radial-gradient(#DAD6CB 1px, transparent 1px); background-size: 24px 24px; }}
+.number {{ position: absolute; left: 28px; top: 62px; font: 500 20px Inter, system-ui, sans-serif; color: #636878; }}
+.line {{ position: absolute; left: 96px; top: 48px; font: 36px/1.2 Caveat, cursive; color: #1F3A6E; }}
+"""
+VECTOR_QUESTION = """
+<div class="question">
+  <p>Which of these is a vector quantity?</p>
+  <p>A. speed</p><p>B. distance</p><p>C. velocity</p><p>D. energy</p>
+</div>
+"""
+ANSWER_ONLY_PAGES = {"vector-choice-only": "C", "incline-number-only": "1.3 J"}
+
+
+def make_answer_only(page) -> None:
+    def show(body: str) -> None:
+        page.set_content(f"<style>{STYLE}</style>{body}")
+        page.evaluate("document.fonts.ready.then(() => true)")
+
+    show(VECTOR_QUESTION)
+    page.locator(".question").screenshot(path=str(HERE / "vector-question.png"))
+    for name, answer in ANSWER_ONLY_PAGES.items():
+        show(f'<div class="paper"><div class="number">1</div><div class="line">{answer}</div></div>')
+        page.locator(".paper").screenshot(path=str(HERE / f"{name}.png"))
+        print(f"{name}: 1 numbered line")
+
+
 def main() -> None:
     proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
+    if "--answer-only" in sys.argv:
+        # These pages need nothing from the network.
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            make_answer_only(browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1.5))
+            browser.close()
+        return
     counts = {}
     with sync_playwright() as p:
         browser = p.chromium.launch(proxy={"server": proxy} if proxy else None)
@@ -81,6 +143,7 @@ def main() -> None:
                 page.locator("aside > div").first.screenshot(path=str(HERE / "incline-question.png"))
             counts[name] = page.evaluate(PREPARE)
             page.locator("section.paper").screenshot(path=str(HERE / f"{name}.png"))
+        make_answer_only(page)
         browser.close()
     for name, count in counts.items():
         print(f"{name}: {count} numbered lines")

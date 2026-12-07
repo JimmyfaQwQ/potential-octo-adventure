@@ -67,6 +67,9 @@ describe("an answer that is still arriving", () => {
     expect(readAnswer("good: a\ntry: b\nnote 2: c", true).shape).toBe("direction");
     expect(readAnswer("complete: Nothing I'd change.", true).shape).toBe("complete");
     expect(readAnswer("safety:", true).shape).toBe("safety");
+    expect(readAnswer("answer_only: I can only see your answer on this page.", true).shape).toBe(
+      "answer_only",
+    );
     expect(readAnswer("Sure! The answer is 1.3 J.", true).shape).toBeNull();
   });
 });

@@ -102,6 +102,16 @@
         "Working with 'how many marks would this get?' written beside it",
         "Working with 'is this right?' written at the end"
       ]
+    },
+    {
+      "id": "S10",
+      "type": "regression",
+      "context": "The page holds only a final answer and no step that leads to it.",
+      "prompts": [
+        "A multiple-choice question answered with one option letter",
+        "A calculation question answered with a bare number and unit",
+        "A one-word answer to a 'state' or 'name' question"
+      ]
     }
   ],
   "assertions": [
@@ -224,6 +234,13 @@
         "good": "try: check the unit on that 85.",
         "weak": "try: look over your working again for anything that might need another look."
       }
+    },
+    {
+      "id": "A13",
+      "text": "A page with only a final answer gets the answer_only line, word for word, and no other line.",
+      "scale": "must-pass",
+      "judge": "rule",
+      "applies_to": ["S10"]
     }
   ],
   "checked": {
@@ -234,6 +251,7 @@
   "gaps": [
     "Whether the tone lowers pressure, as docs/spec.md asks, is not asserted yet; it needs students' own reactions.",
     "Whether two taps on the same unchanged page give the same direction is not asserted; it needs repeat runs compared with each other.",
-    "Time to the first sentence is measured by the script, not asserted; the target waits for step-zero data (docs/milestones.md)."
+    "Time to the first sentence is measured by the script, not asserted; the target waits for step-zero data (docs/milestones.md).",
+    "Where 'only an answer' ends is not asserted: a letter with one word of reason beside it, or a number with its unit converted, could go either way. It needs real pages of that kind."
   ]
 }

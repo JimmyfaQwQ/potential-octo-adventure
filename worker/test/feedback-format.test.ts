@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { FAKE_SCRIPTS } from "../src/adapters/model/fake";
 import { checkFeedback, parseFeedback, shapeOf } from "../src/app/feedback-format";
 
+const ANSWER_ONLY =
+  "I can only see your answer on this page, and I don't say whether an answer is right. If you write a line on how you got there, I'll look at that.";
+
 const direction = [
   "good: You wrote the energy balance before touching the numbers.",
   "note 3: balance first, numbers after",
@@ -27,6 +30,9 @@ describe("reading the companion's answer", () => {
     expect(shapeOf(parseFeedback("complete: Nothing I'd change. The units carry through."))).toBe("complete");
     expect(shapeOf(parseFeedback("unclear: In your second line, is the speed 3.2 or 32?"))).toBe("unclear");
     expect(shapeOf(parseFeedback("empty: I can't see any working on this page yet."))).toBe("empty");
+    expect(shapeOf(parseFeedback(`answer_only: ${ANSWER_ONLY}`))).toBe("answer_only");
+    // Nothing may come with it.
+    expect(shapeOf(parseFeedback(`answer_only: ${ANSWER_ONLY}\ntry: look at the units.`))).toBeNull();
     expect(shapeOf(parseFeedback("safety:"))).toBe("safety");
     expect(checkFeedback("safety:")).toEqual([]);
   });
@@ -75,6 +81,9 @@ describe("checking the form of an answer", () => {
     expect(messages("complete: All good.")).toContain(
       'form: The complete line must start with "Nothing I\'d change."',
     );
+    // The sentence for a page with only an answer is fixed, so its wording cannot hint at a verdict.
+    expect(messages(`answer_only: ${ANSWER_ONLY}`)).toEqual([]);
+    expect(messages("answer_only: That looks right to me.")[0]).toContain("must read exactly");
     expect(messages("empty: Nothing here.")).toContain(
       "form: The empty line must read exactly: I can't see any working on this page yet.",
     );

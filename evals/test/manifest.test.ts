@@ -13,6 +13,8 @@ describe("the sample test set", () => {
       "incline-slip",
       "incline-off-track",
       "incline-complete",
+      "vector-choice-only",
+      "incline-number-only",
     ]);
     for (const item of manifest.items) {
       expect(existsSync(join(samples, item.question)), item.question).toBe(true);

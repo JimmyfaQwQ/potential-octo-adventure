@@ -26,6 +26,24 @@
       "source": "screen",
       "printedLines": 4,
       "about": "Complete working. Not real handwriting."
+    },
+    {
+      "id": "vector-choice-only",
+      "scenario": "S10",
+      "question": "vector-question.png",
+      "working": "vector-choice-only.png",
+      "source": "screen",
+      "printedLines": 1,
+      "about": "A made-up multiple-choice question answered with one letter and nothing else. Not real handwriting."
+    },
+    {
+      "id": "incline-number-only",
+      "scenario": "S10",
+      "question": "incline-question.png",
+      "working": "incline-number-only.png",
+      "source": "screen",
+      "printedLines": 1,
+      "about": "The incline question answered with a bare number and unit, no working. Not real handwriting."
     }
   ]
 }

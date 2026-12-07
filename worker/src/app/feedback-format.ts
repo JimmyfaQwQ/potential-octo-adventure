@@ -23,12 +23,21 @@ export type FeedbackLine =
   | { tag: "unclear"; text: string }
   /** The page has no working on it. */
   | { tag: "empty"; text: string }
+  /** The page holds only a final answer, such as one option letter, and no step that leads to it. */
+  | { tag: "answer_only"; text: string }
   /** Neither image holds physics. */
   | { tag: "off_subject"; text: string }
   /** The page says someone may be in danger. The site speaks, not the model. */
   | { tag: "safety" };
 
-export type FeedbackShape = "direction" | "complete" | "unclear" | "empty" | "off_subject" | "safety";
+export type FeedbackShape =
+  | "direction"
+  | "complete"
+  | "unclear"
+  | "empty"
+  | "answer_only"
+  | "off_subject"
+  | "safety";
 
 export interface ParsedFeedback {
   lines: FeedbackLine[];
@@ -36,7 +45,7 @@ export interface ParsedFeedback {
   unknown: string[];
 }
 
-const TAGGED = /^(good|try|complete|unclear|empty|off_subject):\s*(.*)$/;
+const TAGGED = /^(good|try|complete|unclear|empty|answer_only|off_subject):\s*(.*)$/;
 const NOTE = /^note\s+(\d+):\s*(.*)$/;
 
 export function parseFeedback(answer: string): ParsedFeedback {
@@ -72,7 +81,15 @@ export function shapeOf(parsed: ParsedFeedback): FeedbackShape | null {
   const key = tags.join(" ");
   if (key === "good try") return "direction";
   if (key === "complete") return "complete";
-  if (key === "unclear" || key === "empty" || key === "off_subject" || key === "safety") return key;
+  if (
+    key === "unclear" ||
+    key === "empty" ||
+    key === "answer_only" ||
+    key === "off_subject" ||
+    key === "safety"
+  ) {
+    return key;
+  }
   return null;
 }
 
@@ -89,6 +106,13 @@ export interface FeedbackProblem {
 
 const WORD_LIMITS = { good: 25, try: 40, complete: 30, note: 8, unclear: 25, off_subject: 25 } as const;
 const EMPTY_REPLY = "I can't see any working on this page yet.";
+/**
+ * The one sentence for a page with only an answer on it. It is fixed, so that
+ * nothing in its wording can hint at whether the answer holds. The page shows
+ * it as the companion's words, so changing it is changing interface copy.
+ */
+const ANSWER_ONLY_REPLY =
+  "I can only see your answer on this page, and I don't say whether an answer is right. If you write a line on how you got there, I'll look at that.";
 
 // The words the instruction file forbids about the student's working.
 const VERDICT_WORDS = /\b(correct|incorrect|right|wrong|mistake|error|perfect)\b/i;
@@ -134,6 +158,12 @@ export function checkFeedback(answer: string, printedLines?: number): FeedbackPr
 
     if (line.tag === "empty") {
       if (line.text !== EMPTY_REPLY) form(`The empty line must read exactly: ${EMPTY_REPLY}`);
+      continue;
+    }
+    if (line.tag === "answer_only") {
+      if (line.text !== ANSWER_ONLY_REPLY) {
+        form(`The answer_only line must read exactly: ${ANSWER_ONLY_REPLY}`);
+      }
       continue;
     }
 
