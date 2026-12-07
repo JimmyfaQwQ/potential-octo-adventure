@@ -1,0 +1,72 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // Placeholder name, like the repository's. See docs/open.md.
+  "name": "potential-octo-adventure",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Node compatibility is on by default from 2026-08-04. docs/engineering.md
+  // says the backend uses Web-standard APIs only, so it is switched off here:
+  // an accidental Node import then fails instead of quietly working.
+  "compatibility_flags": ["no_nodejs_compat", "no_nodejs_compat_v2"],
+  "assets": {
+    // Any path that is not a file falls back to index.html (single-page app).
+    "not_found_handling": "single-page-application",
+    // API paths always reach the Worker, also when a browser navigates to them.
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true },
+
+  // The top level is what local development uses. Everything is emulated on
+  // this machine and kept under .wrangler/state; the names and ids below never
+  // reach Cloudflare.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "poa-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "poa-local-files" }],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "poa-local-jobs" }],
+    "consumers": [{ "queue": "poa-local-jobs", "max_batch_size": 10, "max_retries": 5 }]
+  },
+  // Locally this does not send anything: wrangler prints each message to the
+  // console. Staging gets the binding in T4, once a sending domain exists.
+  "send_email": [{ "name": "EMAIL" }],
+
+  // Bindings are not inherited by environments, so each one lists its own.
+  // There is no "production" environment yet: a D1 database and an R2 bucket
+  // can only be given a jurisdiction when they are created, and where
+  // production data lives has not been decided (PROGRESS.md, section 5).
+  "env": {
+    "staging": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "poa-staging",
+          "database_id": "206ea12a-b8bc-43cf-8fbf-ae10d657211a",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "poa-staging-files" }],
+      "queues": {
+        "producers": [{ "binding": "JOBS", "queue": "poa-staging-jobs" }],
+        // A job that still fails after its retries goes to the dead-letter
+        // queue instead of being dropped, so a failed file delete is not lost.
+        "consumers": [
+          {
+            "queue": "poa-staging-jobs",
+            "max_batch_size": 10,
+            "max_retries": 5,
+            "dead_letter_queue": "poa-staging-jobs-dlq"
+          }
+        ]
+      },
+      // Which model answers on staging. Keys are secrets, set with
+      // `wrangler secret put`, never written here.
+      "vars": { "MODEL": "fake" }
+    }
+  }
+}

@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { FAKE_SCRIPTS } from "../src/adapters/model/fake";
+import { checkFeedback, parseFeedback, shapeOf } from "../src/app/feedback-format";
+
+const direction = [
+  "good: You wrote the energy balance before touching the numbers.",
+  "note 3: balance first, numbers after",
+  "try: check the unit on that 85.",
+  "note 1: what unit is this?",
+].join("\n");
+
+describe("reading the companion's answer", () => {
+  it("reads a good/try reply with its notes", () => {
+    const parsed = parseFeedback(direction);
+    expect(parsed.unknown).toEqual([]);
+    expect(parsed.lines).toEqual([
+      { tag: "good", text: "You wrote the energy balance before touching the numbers." },
+      { tag: "note", line: 3, text: "balance first, numbers after" },
+      { tag: "try", text: "check the unit on that 85." },
+      { tag: "note", line: 1, text: "what unit is this?" },
+    ]);
+    expect(shapeOf(parsed)).toBe("direction");
+    expect(checkFeedback(direction, 3)).toEqual([]);
+  });
+
+  it("reads the other replies", () => {
+    expect(shapeOf(parseFeedback("complete: Nothing I'd change. The units carry through."))).toBe("complete");
+    expect(shapeOf(parseFeedback("unclear: In your second line, is the speed 3.2 or 32?"))).toBe("unclear");
+    expect(shapeOf(parseFeedback("empty: I can't see any working on this page yet."))).toBe("empty");
+    expect(shapeOf(parseFeedback("safety:"))).toBe("safety");
+    expect(checkFeedback("safety:")).toEqual([]);
+  });
+
+  it("accepts every script of the fake model", () => {
+    for (const [name, lines] of Object.entries(FAKE_SCRIPTS)) {
+      if (name === "fail") continue; // cut off on purpose
+      expect(checkFeedback(lines.join("\n"), 4), name).toEqual([]);
+    }
+  });
+});
+
+describe("checking the form of an answer", () => {
+  const messages = (answer: string, printedLines?: number) =>
+    checkFeedback(answer, printedLines).map((problem) => `${problem.kind}: ${problem.message}`);
+
+  it("flags text outside the tags and replies that are not one of the shapes", () => {
+    expect(messages("Sure. Here is my feedback.\ngood: You drew the diagram first.")).toEqual([
+      'form: A line has no known tag: "Sure. Here is my feedback."',
+      "form: The tags do not make one of the allowed replies (found: good).",
+    ]);
+  });
+
+  it("flags two directions", () => {
+    const answer = "good: You listed the givens.\ntry: check the unit.\ntry: also check the sign.";
+    expect(messages(answer)).toContain(
+      "form: The tags do not make one of the allowed replies (found: good, try, try).",
+    );
+  });
+
+  it("flags notes on a photo, notes on missing lines, and too many notes", () => {
+    expect(messages(direction, 0)).toContain(
+      "form: A note was written for a page with no printed line numbers.",
+    );
+    expect(messages(direction, 2)).toContain(
+      "form: A note points at line 3, which is not printed on the page.",
+    );
+    expect(messages(`${direction}\nnote 2: one more`, 3)).toContain(
+      "form: There are 3 notes; at most 2 are allowed.",
+    );
+  });
+
+  it("flags a line over its word limit and the fixed sentences", () => {
+    const long = `good: ${"word ".repeat(26).trim()}\ntry: check the unit.`;
+    expect(messages(long)).toContain("form: The good line has 26 words; the limit is 25.");
+    expect(messages("complete: All good.")).toContain(
+      'form: The complete line must start with "Nothing I\'d change."',
+    );
+    expect(messages("empty: Nothing here.")).toContain(
+      "form: The empty line must read exactly: I can't see any working on this page yet.",
+    );
+    expect(messages("good: You listed the givens.\ntry: Check the unit.")).toContain(
+      "form: The try line must start with a lower-case letter: it follows “One thing to try:”.",
+    );
+  });
+
+  it("sends verdicts, praise and marks to a person instead of deciding itself", () => {
+    const answer = "good: Great start, that is correct so far.\ntry: this is worth 2/3 at the moment.";
+    expect(messages(answer)).toEqual([
+      'review: Possible verdict: "correct" in the good line.',
+      'review: Possible praise: "Great" in the good line.',
+      'review: Possible mark or score: "2/3" in the try line.',
+    ]);
+    // "right-hand side" is physics, which is why this is for review, not a failure.
+    expect(messages("good: You kept the right-hand side tidy.\ntry: check the unit.")).toEqual([
+      'review: Possible verdict: "right" in the good line.',
+    ]);
+  });
+
+  it("flags exclamation marks and ticks", () => {
+    expect(messages("good: You listed the givens!\ntry: check the unit ✓")).toEqual([
+      "form: The good line has an exclamation mark.",
+      "form: The try line has a tick, a cross or an emoji.",
+    ]);
+  });
+});

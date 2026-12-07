@@ -1,0 +1,22 @@
+/**
+ * Interface 3 of 6: the task queue.
+ *
+ * For work that must finish even if the request that started it is long gone,
+ * and that should be retried when it fails. The app sends jobs through
+ * `JobQueue`; the platform delivers each job to `handleJob` in
+ * `src/app/jobs.ts`, at least once, so handlers must be safe to run twice.
+ */
+
+/**
+ * Every kind of background job.
+ *
+ * `delete_files`: remove files from storage after their database rows are
+ * gone. It is a job, not part of the request, so that a failed delete is
+ * retried: a student who deletes a question must not be left with its photo
+ * sitting in storage because one call failed.
+ */
+export type Job = { kind: "delete_files"; keys: string[] };
+
+export interface JobQueue {
+  send(job: Job, options?: { delaySeconds?: number }): Promise<void>;
+}

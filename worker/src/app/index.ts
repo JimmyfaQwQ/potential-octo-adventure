@@ -1,0 +1,39 @@
+import { Hono } from "hono";
+import type { Config } from "../config";
+import type { Ports } from "../ports";
+import { createDevRoutes } from "./dev";
+import { createModelEntry } from "./model-entry";
+
+/**
+ * The backend application: routes and business logic.
+ *
+ * Nothing under `src/app/` imports Cloudflare types or touches `env`. The app
+ * is given the six interfaces from `src/ports/` and reaches a database, a
+ * file store, a queue, email, a realtime room or a model only through them.
+ * Moving off Cloudflare then means a new entry file and a new set of
+ * adapters, with this directory unchanged.
+ */
+
+export interface AppDeps {
+  ports: Ports;
+  config: Config;
+  /** The clock. Tests replace it to move between days. */
+  now?: () => Date;
+}
+
+export function createApp({ ports, config, now = () => new Date() }: AppDeps) {
+  const entry = createModelEntry({ db: ports.db, model: ports.model, config, now });
+
+  const app = new Hono().basePath("/api");
+
+  if (config.devToken) {
+    app.route("/dev", createDevRoutes({ db: ports.db, entry, token: config.devToken, now }));
+  }
+
+  return app
+    .get("/health", (c) => c.json({ ok: true as const }))
+    .notFound((c) => c.json({ error: "not_found" as const }, 404));
+}
+
+/** The route types. The frontend imports this to get a typed client. */
+export type AppType = ReturnType<typeof createApp>;

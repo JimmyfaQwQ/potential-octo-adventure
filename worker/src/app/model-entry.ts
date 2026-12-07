@@ -1,0 +1,195 @@
+import type { Config } from "../config";
+import type { Database, Model, ModelEvent, ModelRequest } from "../ports";
+
+/**
+ * The single entry point for model calls (docs/engineering.md, "模型").
+ *
+ * Nothing else in the backend may call a `Model`. Every call passes through
+ * here so that three things always happen: the call is written to the
+ * accounts with its token counts and cost, the student's daily ceiling is
+ * checked first, and the "how eagerly to prepare ahead" setting is obeyed.
+ */
+
+/** Who the call is for. The time zone decides when their day starts. */
+export interface Caller {
+  userId: string;
+  timezone: string;
+}
+
+export interface EntryCall {
+  /** What the call is for. 'look' is a tap on "Show my working". */
+  purpose: "look";
+  /** True when the call is made ahead of a tap, to have feedback ready. */
+  prepared: boolean;
+  request: ModelRequest;
+  signal?: AbortSignal;
+}
+
+/** The student has used all of today's looks. The site says so, not the companion. */
+export class CeilingReached extends Error {
+  constructor() {
+    super("The daily ceiling has been reached.");
+    this.name = "CeilingReached";
+  }
+}
+
+/** A prepared-ahead call was asked for while the setting is "only on tap". */
+export class PreparingAheadIsOff extends Error {
+  constructor() {
+    super("Preparing ahead is switched off.");
+    this.name = "PreparingAheadIsOff";
+  }
+}
+
+export interface Allowance {
+  used: number;
+  limit: number;
+  /** True when the site should give its one heads-up (the CeilingNear board). */
+  near: boolean;
+  reached: boolean;
+}
+
+export interface ModelEntry {
+  /**
+   * Streams an answer. Throws `CeilingReached` or `PreparingAheadIsOff`
+   * before any model call is made; throws the model's own error if it fails
+   * partway, after recording the failure.
+   */
+  stream(caller: Caller, call: EntryCall): AsyncGenerator<ModelEvent>;
+
+  /** How many of today's looks the student has used. */
+  allowance(caller: Caller): Promise<Allowance>;
+}
+
+export interface ModelEntryDeps {
+  db: Database;
+  model: Model;
+  config: Config;
+  now: () => Date;
+}
+
+/**
+ * The calendar date at `instant` in an IANA time zone, as YYYY-MM-DD. An
+ * unknown zone name falls back to UTC rather than failing the call.
+ */
+export function localDay(instant: Date, timezone: string): string {
+  const format = (zone: string) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(instant);
+  try {
+    return format(timezone);
+  } catch {
+    return format("UTC");
+  }
+}
+
+export function createModelEntry({ db, model, config, now }: ModelEntryDeps): ModelEntry {
+  async function used(caller: Caller, day: string): Promise<number> {
+    const { rows } = await db.query<{ used: number }>(
+      `SELECT COUNT(*) AS used FROM model_calls
+       WHERE user_id = ? AND ceiling_day = ? AND counts_toward_ceiling = 1`,
+      [caller.userId, day],
+    );
+    return rows[0]?.used ?? 0;
+  }
+
+  function cost(inputTokens: number, outputTokens: number): number {
+    const price = config.prices[model.id];
+    if (!price) return 0;
+    // Dollars per million tokens is the same number as micro-dollars per token.
+    return Math.round(inputTokens * price.inputUsdPerMTok + outputTokens * price.outputUsdPerMTok);
+  }
+
+  async function close(
+    id: string,
+    status: "finished" | "failed" | "cancelled",
+    counts: boolean,
+    usage?: { inputTokens: number; outputTokens: number },
+  ) {
+    await db.query(
+      `UPDATE model_calls
+       SET status = ?, counts_toward_ceiling = ?, input_tokens = ?, output_tokens = ?,
+           cost_micro_usd = ?, finished_at = ?
+       WHERE id = ?`,
+      [
+        status,
+        counts ? 1 : 0,
+        usage?.inputTokens ?? null,
+        usage?.outputTokens ?? null,
+        usage ? cost(usage.inputTokens, usage.outputTokens) : null,
+        now().getTime(),
+        id,
+      ],
+    );
+  }
+
+  return {
+    async allowance(caller) {
+      const count = await used(caller, localDay(now(), caller.timezone));
+      const limit = config.dailyLookLimit;
+      return {
+        used: count,
+        limit,
+        near: count < limit && limit - count <= config.nearCeilingRemaining,
+        reached: count >= limit,
+      };
+    },
+
+    async *stream(caller, call) {
+      if (call.prepared && config.eagerness === "on_tap") throw new PreparingAheadIsOff();
+
+      const id = crypto.randomUUID();
+      const day = localDay(now(), caller.timezone);
+
+      // The check and the reservation are one statement, so two requests
+      // arriving together cannot both take the last look of the day.
+      const reserved = await db.query(
+        `INSERT INTO model_calls
+           (id, user_id, purpose, model, prepared, counts_toward_ceiling, ceiling_day, status, started_at)
+         SELECT ?, ?, ?, ?, ?, 1, ?, 'started', ?
+         WHERE (SELECT COUNT(*) FROM model_calls
+                WHERE user_id = ? AND ceiling_day = ? AND counts_toward_ceiling = 1) < ?`,
+        [
+          id,
+          caller.userId,
+          call.purpose,
+          model.id,
+          call.prepared ? 1 : 0,
+          day,
+          now().getTime(),
+          caller.userId,
+          day,
+          config.dailyLookLimit,
+        ],
+      );
+      if (reserved.changes === 0) throw new CeilingReached();
+
+      let outcome: "finished" | "failed" | "cancelled" = "cancelled";
+      let usage: { inputTokens: number; outputTokens: number } | undefined;
+      try {
+        for await (const event of model.stream(call.request, call.signal)) {
+          if (event.type === "finish") {
+            usage = event.usage;
+            outcome = "finished";
+          }
+          yield event;
+        }
+        // A stream that ends without a "finish" event was cut off.
+        if (outcome !== "finished") throw new Error("The model's answer ended early.");
+      } catch (error) {
+        // An abort is the student pressing Cancel; anything else is a failure.
+        outcome = call.signal?.aborted ? "cancelled" : "failed";
+        throw error;
+      } finally {
+        // Reached on success, on failure, and when the caller stops reading
+        // the stream early (which is also a cancel).
+        const counts = outcome === "finished" || (outcome === "cancelled" && config.cancelledLooksCount);
+        await close(id, outcome, counts, usage);
+      }
+    },
+  };
+}

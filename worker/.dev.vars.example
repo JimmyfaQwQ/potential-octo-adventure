@@ -1,0 +1,27 @@
+# Copy this file to worker/.dev.vars and fill in the values.
+# worker/.dev.vars is in .gitignore. Never commit a real key.
+#
+# Local development (`npm run dev`) and the eval scripts (`npm run eval`) both
+# read worker/.dev.vars. Staging gets its own copy through
+# `npx wrangler secret put <NAME> --env staging`, run from worker/.
+
+# Which model implementation answers. "fake" needs no key and no network.
+MODEL=fake
+
+# DeepSeek's own API. Development only, and never for student work: its terms
+# allow using inputs to improve its services. Only needed for MODEL=deepseek:...
+DEEPSEEK_API_KEY=
+
+# Workers AI. The eval scripts run on your laptop and call it over HTTPS, so
+# they need the account id and an API token with Workers AI permission
+# (dashboard: My Profile, API Tokens, Create Token, the Workers AI template).
+# To use it: MODEL=workers-ai:@cf/deepseek-ai/deepseek-v4.1-flash-1017
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
+
+# How hard the model thinks before answering: none, low, medium or high.
+MODEL_REASONING=low
+
+# Switches on the developer-only routes under /api/dev (see src/app/dev.ts).
+# Any value works locally. Leave it unset in production.
+DEV_TOKEN=local-dev-token
