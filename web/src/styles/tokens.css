@@ -9,6 +9,8 @@
   --color-surface: #ffffff;
   --color-text: #1d2026;
   --color-text-secondary: #4a4f5a;
+  /* Body text on cards. Used throughout the boards; design.md does not list it. */
+  --color-text-soft: #33343c;
   --color-divider: #e3dfd4;
   --color-control-border: #b9b3a3;
 

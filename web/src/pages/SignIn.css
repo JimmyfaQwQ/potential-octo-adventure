@@ -1,0 +1,117 @@
+/* Boards: SignUp and SignUpCode. A single card in the middle of the page. */
+
+.sign-in {
+  min-height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 20px;
+  background: var(--color-page);
+}
+
+.sign-in-card {
+  width: 100%;
+  max-width: 460px;
+  margin-top: max(0px, calc(50vh - 280px));
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 18px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sign-in-title {
+  margin: 0;
+  font-family: var(--font-companion);
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 500;
+}
+
+.sign-in-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+.sign-in-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--color-control-border);
+  font-size: 17px;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.sign-in-hint {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.sign-in-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
+
+.sign-in-promise {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--color-text-soft);
+}
+
+.sign-in-consent {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.code-boxes {
+  display: flex;
+  gap: 8px;
+}
+
+.code-box {
+  /* The board's 48 by 58 plus its 1.5px border on each side. */
+  width: 51px;
+  height: 61px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1.5px solid var(--color-control-border);
+  text-align: center;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.sign-in-input:focus-visible,
+.code-box:focus-visible {
+  outline: none;
+  border-color: var(--color-companion);
+}
+
+.sign-in-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+@media (max-width: 400px) {
+  .code-boxes {
+    gap: 6px;
+  }
+  .code-box {
+    width: 40px;
+    height: 52px;
+  }
+}

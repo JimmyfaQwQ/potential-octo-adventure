@@ -1,0 +1,89 @@
+import { createApp } from "../src/app/index";
+import { handleJob } from "../src/app/jobs";
+import { loadConfig } from "../src/config";
+import { buildPorts } from "../src/index";
+import type { EmailMessage, Job } from "../src/ports";
+import { testEnv } from "./env";
+
+/**
+ * The app as the tests use it: real local storage (D1 and R2), a mailbox the
+ * test can read, a clock it can move, and background jobs that run at once
+ * so a test can check their effect.
+ */
+export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
+  const config = loadConfig(vars);
+  const ports = buildPorts(testEnv, config);
+  const mailbox: EmailMessage[] = [];
+  const jobs: Job[] = [];
+  let failMail = false;
+  let time = new Date("2026-12-07T12:00:00Z").getTime();
+
+  const app = createApp({
+    config,
+    now: () => new Date(time),
+    clientAddress: (request) => request.headers.get("x-test-address"),
+    ports: {
+      ...ports,
+      mail: {
+        async send(message) {
+          if (failMail) throw new Error("mail is down");
+          mailbox.push(message);
+        },
+      },
+      jobs: {
+        async send(job) {
+          jobs.push(job);
+          await handleJob(job, ports);
+        },
+      },
+    },
+  });
+
+  const request = (path: string, init: RequestInit = {}) =>
+    app.request(`https://example.test/api${path}`, init);
+
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(body),
+    });
+
+  /** The code in the latest mail. */
+  const code = () => /Your code is (\d{6})\./.exec(mailbox.at(-1)?.text ?? "")?.[1] ?? "";
+
+  return {
+    mailbox,
+    jobs,
+    request,
+    post,
+    code,
+    get: (path: string, cookie?: string) => request(path, { headers: cookie ? { Cookie: cookie } : {} }),
+    advance: (ms: number) => {
+      time += ms;
+    },
+    breakMail: () => {
+      failMail = true;
+    },
+    /** Signs a student in through the real routes and returns their cookie. */
+    async signIn(email: string): Promise<string> {
+      await post("/auth/code", { email });
+      return cookieOf(await post("/auth/verify", { email, code: code() }));
+    },
+  };
+}
+
+/** The "name=value" part of a Set-Cookie header. */
+export const cookieOf = (response: Response) =>
+  (response.headers.get("Set-Cookie") ?? "").split(";")[0] ?? "";
+
+/** Empties every table and the file bucket, since storage is shared by the tests in a file. */
+export async function emptyDatabase() {
+  await testEnv.DB.batch(
+    ["questions", "model_calls", "login_codes", "login_sends", "sessions", "users"].map((table) =>
+      testEnv.DB.prepare(`DELETE FROM ${table}`),
+    ),
+  );
+  const { objects } = await testEnv.FILES.list();
+  if (objects.length > 0) await testEnv.FILES.delete(objects.map((object) => object.key));
+}

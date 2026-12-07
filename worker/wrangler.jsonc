@@ -51,6 +51,10 @@
         }
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "poa-staging-files" }],
+      // Sends the sign-in codes. The sender address (MAIL_FROM) and the list
+      // of addresses staging may mail (SIGN_IN_ALLOWED_EMAILS) are secrets,
+      // so neither appears in this public file.
+      "send_email": [{ "name": "EMAIL" }],
       "queues": {
         "producers": [{ "binding": "JOBS", "queue": "poa-staging-jobs" }],
         // A job that still fails after its retries goes to the dead-letter

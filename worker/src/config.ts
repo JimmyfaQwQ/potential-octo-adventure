@@ -51,6 +51,45 @@ export interface Config {
   mailFrom: string;
 
   /**
+   * Signing in with an emailed code. None of these numbers come from the
+   * design documents; they are first values to be reviewed.
+   */
+  signIn: {
+    /** How long a code works. */
+    codeMinutes: number;
+    /** Wrong guesses allowed before a code stops working. */
+    triesPerCode: number;
+    /** How soon "Send it again" may send another code to the same address. */
+    resendAfterSeconds: number;
+    /** Codes one email address can be sent in an hour. */
+    codesPerEmailPerHour: number;
+    /**
+     * Codes one network address can request in an hour, across all emails.
+     * It stops one visitor from making the site mail many strangers, which
+     * would also get the site's mail blocked.
+     */
+    codesPerAddressPerHour: number;
+    /** How long a browser stays signed in. */
+    sessionDays: number;
+    /**
+     * When not null, codes are only sent to these addresses. Staging sets it:
+     * its "Send the code" is a public endpoint, and without a list anyone
+     * could use it to make the site mail strangers, which would harm the
+     * sending domain. Production leaves it null.
+     */
+    allowedEmails: string[] | null;
+  };
+
+  /** Bringing a question. Not from the design documents; a first value. */
+  upload: {
+    /**
+     * The largest photo the backend accepts. The page shrinks a photo before
+     * sending it, so this is a guard, not something a student should meet.
+     */
+    maxImageBytes: number;
+  };
+
+  /**
    * When set, the /api/dev routes exist and require this token. Unset in
    * production.
    */
@@ -61,6 +100,8 @@ export interface Config {
 export interface ConfigVars {
   MODEL?: string;
   MAIL_FROM?: string;
+  /** Addresses separated by commas or spaces. See `signIn.allowedEmails`. */
+  SIGN_IN_ALLOWED_EMAILS?: string;
   DEV_TOKEN?: string;
 }
 
@@ -83,6 +124,22 @@ export function loadConfig(vars: ConfigVars): Config {
       "deepseek:deepseek-flash": { inputUsdPerMTok: 0.3, outputUsdPerMTok: 1.2 },
     },
     mailFrom: vars.MAIL_FROM || "hello@example.org",
+    signIn: {
+      codeMinutes: 10,
+      triesPerCode: 5,
+      resendAfterSeconds: 60,
+      codesPerEmailPerHour: 5,
+      codesPerAddressPerHour: 20,
+      sessionDays: 30,
+      // Set but empty still means a list: nobody is on it.
+      allowedEmails:
+        vars.SIGN_IN_ALLOWED_EMAILS === undefined
+          ? null
+          : vars.SIGN_IN_ALLOWED_EMAILS.toLowerCase()
+              .split(/[\s,]+/)
+              .filter(Boolean),
+    },
+    upload: { maxImageBytes: 8 * 1024 * 1024 },
     devToken: vars.DEV_TOKEN || undefined,
   };
 }

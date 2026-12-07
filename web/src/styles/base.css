@@ -18,7 +18,8 @@ body {
   color: var(--color-text);
   font-family: var(--font-ui);
   font-size: 16px;
-  line-height: 1.5;
+  /* The boards set a line height only where they need one, so the default stays. */
+  line-height: normal;
 }
 
 button,
@@ -39,4 +40,116 @@ a:hover {
   background-color: var(--color-surface);
   background-image: radial-gradient(var(--paper-dot) 1px, transparent 1px);
   background-size: var(--paper-grid) var(--paper-grid);
+}
+
+/* The companion's dot: a violet circle (docs/design.md, "伴侣的位置"). */
+.companion-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-companion);
+}
+
+.companion-dot-large {
+  width: 52px;
+  height: 52px;
+}
+
+/* The main action on a page. A button's words are said for the student. */
+.button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button-primary:hover {
+  color: var(--color-surface);
+}
+
+.button-primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A secondary action that looks like an underlined link. */
+.link-quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 15px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-quiet:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button-primary:focus-visible,
+.link-quiet:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}
+
+/* A message in the site's voice. See components/SiteNote.tsx. */
+.site-note {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.site-note-from {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.site-note-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
+
+/* A plain button for a choice that is not the page's main action. */
+.button-quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-control-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.button-quiet:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}
+
+.button-quiet:disabled {
+  opacity: 0.45;
+  cursor: default;
 }

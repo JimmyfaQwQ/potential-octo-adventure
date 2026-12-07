@@ -5,7 +5,7 @@ import { r2FileStore } from "./adapters/cloudflare/r2";
 import { type ModelSecrets, selectModel } from "./adapters/model";
 import { createApp } from "./app/index";
 import { handleJob } from "./app/jobs";
-import { type ConfigVars, loadConfig } from "./config";
+import { type Config, type ConfigVars, loadConfig } from "./config";
 import type { FileStore, Job, Mailer, Ports } from "./ports";
 
 /**
@@ -19,7 +19,7 @@ import type { FileStore, Job, Mailer, Ports } from "./ports";
 // Vars and secrets are declared here rather than taken from the generated
 // `Env`, because `wrangler types` only sees the ones present on the machine
 // that runs it.
-type WorkerEnv = Env & ConfigVars & ModelSecrets & { EMAIL?: SendEmail; FILES?: R2Bucket };
+export type WorkerEnv = Env & ConfigVars & ModelSecrets & { EMAIL?: SendEmail; FILES?: R2Bucket };
 
 // A missing binding must not take the whole Worker down, only the feature
 // that needs it. Staging has no sending domain and no R2 bucket yet.
@@ -41,16 +41,23 @@ const filesNotConfigured: FileStore = {
   },
 };
 
-function build(env: WorkerEnv) {
-  const config = loadConfig(env);
-  const ports: Ports = {
+/** The Cloudflare implementations of the interfaces. Tests use this too. */
+export function buildPorts(env: WorkerEnv, config: Config): Ports {
+  return {
     db: d1Database(env.DB),
     files: env.FILES ? r2FileStore(env.FILES) : filesNotConfigured,
     jobs: cloudflareJobQueue(env.JOBS as Queue<Job>),
     mail: env.EMAIL ? cloudflareMailer(env.EMAIL, config.mailFrom) : emailNotConfigured,
     model: selectModel(config.model, env),
   };
-  return { ports, app: createApp({ ports, config }) };
+}
+
+function build(env: WorkerEnv) {
+  const config = loadConfig(env);
+  const ports = buildPorts(env, config);
+  // Cloudflare puts the visitor's address in this header on every request.
+  const clientAddress = (request: Request) => request.headers.get("CF-Connecting-IP");
+  return { ports, app: createApp({ ports, config, clientAddress }) };
 }
 
 // `env` is the same object for the life of an isolate, so the app and its

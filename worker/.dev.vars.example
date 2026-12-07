@@ -22,6 +22,10 @@ CLOUDFLARE_API_TOKEN=
 # How hard the model thinks before answering: none, low, medium or high.
 MODEL_REASONING=low
 
+# Staging only: the addresses a sign-in code may be sent to, separated by
+# commas. Leave it out locally, where no mail is really sent.
+# SIGN_IN_ALLOWED_EMAILS=
+
 # Switches on the developer-only routes under /api/dev (see src/app/dev.ts).
 # Any value works locally. Leave it unset in production.
 DEV_TOKEN=local-dev-token
