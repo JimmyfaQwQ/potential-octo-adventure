@@ -115,4 +115,9 @@ export const drafts = {
    * is used.
    */
   oneThingToTryIn: (part: string) => `One thing to try in ${part}:`,
+  /**
+   * On the short card, which shows each thing to look at on one line so the
+   * notes on the paper are not covered: opens the card to its full length.
+   */
+  readItAll: "Read it all",
 } as const;

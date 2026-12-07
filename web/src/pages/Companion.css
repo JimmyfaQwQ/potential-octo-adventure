@@ -435,3 +435,30 @@
 .site-card:focus {
   outline: none;
 }
+
+/*
+ * The short card (PROGRESS.md, C10): when the full card would cover notes on
+ * the paper that moving the page cannot bring out, the first sentence keeps
+ * two lines and each thing to look at keeps one, ending in "…".
+ */
+.companion-card-short .companion-said p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.companion-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.companion-part {
+  color: var(--color-text-secondary);
+}
+
+button.companion-secondary {
+  font-family: inherit;
+  cursor: pointer;
+}

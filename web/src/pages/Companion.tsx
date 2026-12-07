@@ -111,6 +111,12 @@ export function Companion({
   const [opened, setOpened] = useState<number[]>([]);
   const [reached, setReached] = useState(ceilingReached);
   const cancel = useRef<AbortController | null>(null);
+  /**
+   * The feedback card's length. "auto" until the answer is whole; "short"
+   * when moving the page alone cannot bring every note out from under the
+   * full card (PROGRESS.md, C10); "full" once the student opens it again.
+   */
+  const [cardSize, setCardSize] = useState<"auto" | "short" | "full">("auto");
   const layer = useRef<HTMLDivElement>(null);
 
   // While the companion is reading or has just spoken, its notes are written
@@ -189,22 +195,32 @@ export function Companion({
   // while the words still arrive would make it jump under the student's eyes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the corner reaches an answer, after the notes are placed
   useLayoutEffect(() => {
-    if (corner.at !== "answer" && corner.at !== "same") return;
+    if (corner.at !== "answer" && corner.at !== "same") {
+      setCardSize("auto");
+      return;
+    }
+    if (cardSize === "full") return;
     const notesLayer = layer.current;
     const card = cornerRef.current?.querySelector(".companion-card");
     if (!notesLayer || !card) return;
     const box = (rect: DOMRect): ScreenBox => [rect.left, rect.top, rect.right, rect.bottom];
     const notes = Array.from(notesLayer.children, (note) => box(note.getBoundingClientRect()));
-    const lift = liftClearOfCard(
+    const { lift, clear } = liftClearOfCard(
       notes,
       box(card.getBoundingClientRect()),
       box(notesLayer.getBoundingClientRect()),
     );
+    // First try the card as it is. If the notes cannot all come out from
+    // under it, make it short and try again (this effect runs once more).
+    if (!clear && cardSize === "auto") {
+      setCardSize("short");
+      return;
+    }
     if (lift < 0) {
       view.pan(0, lift);
       redraw();
     }
-  }, [corner.at]);
+  }, [corner.at, cardSize]);
   useLayoutEffect(
     () => () => {
       follow.current = null;
@@ -471,30 +487,50 @@ export function Companion({
 
     const said = shape === "direction" ? text("good") : text(shape ?? "");
     const directions = directionsOf(lines);
+    const short = cardSize === "short";
     return (
       <>
-        <section className="companion-card" aria-label={fromBoards.feedbackLabel}>
+        <section
+          className={short ? "companion-card companion-card-short" : "companion-card"}
+          aria-label={fromBoards.feedbackLabel}
+        >
           <div className="companion-said">
             <span className="corner-dot" aria-hidden="true" />
             <p>{said}</p>
           </div>
           {/* One thing to look at reads as on the boards. Several each get a
               number, which the note beside that line on the paper carries too. */}
-          {directions.map((direction) => (
-            <p className="companion-sentence" key={direction.number}>
-              {directions.length > 1 && <IssueNumber number={direction.number} />}
-              {direction.part && directions.length > 1
-                ? drafts.oneThingToTryIn(direction.part)
-                : fromBoards.oneThingToTry}{" "}
-              {direction.text}
-            </p>
-          ))}
+          {directions.map((direction) =>
+            short ? (
+              // Short: the number, the part and the start of what to look at,
+              // on one line. The whole sentence is still there for a screen
+              // reader, and "Read it all" shows it.
+              <p className="companion-sentence companion-line" key={direction.number}>
+                {directions.length > 1 && <IssueNumber number={direction.number} />}
+                {direction.part && <span className="companion-part">{direction.part} </span>}
+                {sentence(direction.text)}
+              </p>
+            ) : (
+              <p className="companion-sentence" key={direction.number}>
+                {directions.length > 1 && <IssueNumber number={direction.number} />}
+                {direction.part && directions.length > 1
+                  ? drafts.oneThingToTryIn(direction.part)
+                  : fromBoards.oneThingToTry}{" "}
+                {direction.text}
+              </p>
+            ),
+          )}
           {text("more") !== "" && <p className="companion-sentence">{text("more")}</p>}
           {corner.firstLook && (shape === "direction" || shape === "complete") && (
             <p className="companion-aside">{fromBoards.noMarkScheme}</p>
           )}
           <div className="companion-actions">
             {backButton}
+            {short && (
+              <button className="companion-secondary" type="button" onClick={() => setCardSize("full")}>
+                {drafts.readItAll}
+              </button>
+            )}
             {shape === "complete" && (
               <Link className="companion-secondary" to="/desk">
                 {fromBoards.thatsItForNow}

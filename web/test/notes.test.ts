@@ -170,22 +170,23 @@ describe("moving the page so the card does not cover the notes", () => {
   const note = (top: number, left = 500, right = 760): ScreenBox => [left, top, right, top + 30];
 
   it("does not move when no note is under the card", () => {
-    expect(liftClearOfCard([note(40), note(80)], card, paper)).toBe(0);
+    expect(liftClearOfCard([note(40), note(80)], card, paper)).toEqual({ lift: 0, clear: true });
     // Under the card's height but left of it.
-    expect(liftClearOfCard([note(400, 100, 400)], card, paper)).toBe(0);
+    expect(liftClearOfCard([note(400, 100, 400)], card, paper)).toEqual({ lift: 0, clear: true });
   });
 
   it("moves up just far enough to bring the lowest covered note out", () => {
     // The card's top less the margin is 260; the lowest covered note ends at 330.
-    expect(liftClearOfCard([note(120), note(300)], card, paper)).toBe(260 - 330);
+    expect(liftClearOfCard([note(120), note(300)], card, paper)).toEqual({ lift: 260 - 330, clear: true });
   });
 
   it("never pushes a note's line out of the top of the paper", () => {
     // Clearing the note at 600 would take 370px; the top note at 100 can only go up 84px.
-    expect(liftClearOfCard([note(100), note(600)], card, paper)).toBe(16 - 100);
+    // and says the notes are not all clear, so the card can make itself shorter.
+    expect(liftClearOfCard([note(100), note(600)], card, paper)).toEqual({ lift: 16 - 100, clear: false });
   });
 
   it("does not move down", () => {
-    expect(liftClearOfCard([note(-50), note(300)], card, paper)).toBe(0);
+    expect(liftClearOfCard([note(-50), note(300)], card, paper)).toEqual({ lift: 0, clear: false });
   });
 });

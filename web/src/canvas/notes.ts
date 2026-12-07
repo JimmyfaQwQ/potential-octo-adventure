@@ -144,14 +144,21 @@ function overlaps(a: ScreenBox, b: ScreenBox): boolean {
  * the paper. When that limit stops it short, the notes that are still covered
  * stay covered: the card's numbers still say which line each sentence is about.
  *
- * Returns a distance in screen pixels, 0 or less (less is up).
+ * Returns the distance in screen pixels, 0 or less (less is up), and
+ * whether every note is clear of the card after moving that far.
  */
-export function liftClearOfCard(notes: ScreenBox[], card: ScreenBox, paper: ScreenBox, margin = 16): number {
+export function liftClearOfCard(
+  notes: ScreenBox[],
+  card: ScreenBox,
+  paper: ScreenBox,
+  margin = 16,
+): { lift: number; clear: boolean } {
   const guarded: ScreenBox = [card[0] - margin, card[1] - margin, card[2] + margin, card[3] + margin];
   const covered = notes.filter((note) => overlaps(note, guarded));
-  if (covered.length === 0) return 0;
+  if (covered.length === 0) return { lift: 0, clear: true };
   const wanted = guarded[1] - Math.max(...covered.map((note) => note[3]));
   const highest = Math.min(...notes.map((note) => note[1]));
   const furthest = paper[1] + margin - highest;
-  return Math.min(0, Math.max(wanted, furthest));
+  const lift = Math.min(0, Math.max(wanted, furthest));
+  return { lift, clear: lift === Math.min(0, wanted) };
 }
