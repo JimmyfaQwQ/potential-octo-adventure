@@ -41,6 +41,14 @@ export function createQuestionRoutes(deps: QuestionDeps) {
   const { db, files, jobs, config, now } = deps;
   const maxBytes = config.upload.maxImageBytes;
 
+  /** Where a question's page of ink is kept. */
+  const pageKey = (userId: string, id: string) => `users/${userId}/questions/${id}/page`;
+
+  async function owns(userId: string, id: string): Promise<boolean> {
+    const { rows } = await db.query(`SELECT 1 FROM questions WHERE id = ? AND user_id = ?`, [id, userId]);
+    return rows.length > 0;
+  }
+
   return (
     new Hono<SessionEnv>()
       .use(requireSession({ db, now }))
@@ -115,7 +123,39 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         });
       })
 
-      // "学生随时可以删除一道题": the row goes now, the photo right after.
+      // The student's page of ink for this question, as the ink core saved it.
+      // The backend stores the bytes without reading them.
+      .get("/:id/page", async (c) => {
+        const id = c.req.param("id");
+        if (!(await owns(c.var.user.userId, id))) return c.json({ error: "not_found" as const }, 404);
+        const file = await files.get(pageKey(c.var.user.userId, id));
+        // Nothing written yet is an ordinary state, not an error.
+        if (!file) return c.body(null, 204);
+        return new Response(file.body, {
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "Content-Length": String(file.size),
+            "Cache-Control": "no-store",
+          },
+        });
+      })
+
+      .put("/:id/page", async (c) => {
+        const id = c.req.param("id");
+        if (!(await owns(c.var.user.userId, id))) return c.json({ error: "not_found" as const }, 404);
+        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        if (bytes.length === 0) return c.json({ error: "empty" as const }, 400);
+        if (bytes.length > config.upload.maxPageBytes) {
+          return c.json({ error: "too_large" as const, maxBytes: config.upload.maxPageBytes }, 413);
+        }
+        await files.put(pageKey(c.var.user.userId, id), bytes, {
+          contentType: "application/octet-stream",
+          size: bytes.length,
+        });
+        return c.json({ ok: true as const });
+      })
+
+      // "学生随时可以删除一道题": the row goes now, the photo and the ink right after.
       .delete("/:id", async (c) => {
         const deleted = await db.query<{ image_key: string }>(
           `DELETE FROM questions WHERE id = ? AND user_id = ? RETURNING image_key`,
@@ -126,7 +166,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
 
         // The queue retries a failed delete, so the photo is not left behind
         // by one bad call. If even queueing fails, try once directly.
-        const keys = [row.image_key];
+        const keys = [row.image_key, pageKey(c.var.user.userId, c.req.param("id"))];
         try {
           await jobs.send({ kind: "delete_files", keys });
         } catch (error) {

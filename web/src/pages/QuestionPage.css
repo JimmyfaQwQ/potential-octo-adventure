@@ -71,3 +71,9 @@
     border-bottom: 1px solid var(--color-divider);
   }
 }
+
+/* The canvas, the tools and the hint share the paper's box. */
+.question-surface {
+  position: absolute;
+  inset: 0;
+}

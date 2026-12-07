@@ -87,6 +87,11 @@ export interface Config {
      * sending it, so this is a guard, not something a student should meet.
      */
     maxImageBytes: number;
+    /**
+     * The largest saved page of ink. A page of a few thousand strokes is some
+     * hundreds of kilobytes.
+     */
+    maxPageBytes: number;
   };
 
   /**
@@ -139,7 +144,7 @@ export function loadConfig(vars: ConfigVars): Config {
               .split(/[\s,]+/)
               .filter(Boolean),
     },
-    upload: { maxImageBytes: 8 * 1024 * 1024 },
+    upload: { maxImageBytes: 8 * 1024 * 1024, maxPageBytes: 2 * 1024 * 1024 },
     devToken: vars.DEV_TOKEN || undefined,
   };
 }

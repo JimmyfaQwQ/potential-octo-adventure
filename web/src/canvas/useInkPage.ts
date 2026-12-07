@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { InkPage, InkViewport } from "../../../core/pkg/ink_core.js";
+import { loadInk } from "../ink";
+
+/**
+ * Opens the page of ink that belongs to a question and keeps it saved.
+ *
+ * "做题过程按题保存" (docs/spec.md): the student never presses Save.
+ *
+ * - Every change is written to this browser's storage at once, marked as not
+ *   yet sent. That copy is what makes a closed tab, a crash or a dropped
+ *   connection harmless ("断网：草稿保存在本机").
+ * - A moment after the student stops, the page is sent to the backend, and
+ *   the local copy is marked as sent.
+ * - On opening: if the local copy was never sent, it is the newest and wins;
+ *   otherwise the backend's copy is used.
+ *
+ * Known limit: the same question open on two devices at once. Whichever
+ * saves last wins; nothing merges the two (PROGRESS.md, question D8).
+ */
+
+const SAVE_AFTER_MS = 800;
+
+interface LocalCopy {
+  /** The page's bytes in base64. */
+  bytes: string;
+  /** True until the backend has confirmed it holds these bytes. */
+  unsent: boolean;
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function fromBase64(text: string): Uint8Array {
+  return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+}
+
+function readLocal(key: string): LocalCopy | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as LocalCopy) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocal(key: string, copy: LocalCopy) {
+  try {
+    localStorage.setItem(key, JSON.stringify(copy));
+  } catch {
+    // Private window or full storage: saving to the backend still happens.
+  }
+}
+
+export interface OpenInkPage {
+  page: InkPage;
+  view: InkViewport;
+  /** Call after the ink changed. */
+  changed: () => void;
+}
+
+export function useInkPage(questionId: string): OpenInkPage | null {
+  const [open, setOpen] = useState<{ page: InkPage; view: InkViewport } | null>(null);
+  const pageRef = useRef<InkPage | null>(null);
+  const timer = useRef(0);
+  /** Counts changes, so a save that finishes late does not mark newer ink as sent. */
+  const version = useRef(0);
+  const localKey = `page:${questionId}`;
+  const url = `/api/questions/${questionId}/page`;
+
+  const send = useCallback(
+    async (keepalive = false) => {
+      const page = pageRef.current;
+      if (!page) return;
+      const sentVersion = version.current;
+      const bytes = page.toBytes();
+      try {
+        // A copy, because the bytes from the core may sit in memory the core reuses.
+        const response = await fetch(url, { method: "PUT", body: new Uint8Array(bytes), keepalive });
+        if (response.ok && version.current === sentVersion) {
+          writeLocal(localKey, { bytes: toBase64(bytes), unsent: false });
+        }
+      } catch {
+        // Offline: the local copy stays marked as unsent and is sent next time.
+      }
+    },
+    [url, localKey],
+  );
+
+  const changed = useCallback(() => {
+    const page = pageRef.current;
+    if (!page) return;
+    version.current += 1;
+    writeLocal(localKey, { bytes: toBase64(page.toBytes()), unsent: true });
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void send(), SAVE_AFTER_MS);
+  }, [localKey, send]);
+
+  useEffect(() => {
+    let current = true;
+    (async () => {
+      const ink = await loadInk();
+      const local = readLocal(localKey);
+      let bytes: Uint8Array | null = local?.unsent ? fromBase64(local.bytes) : null;
+      if (!bytes) {
+        try {
+          const response = await fetch(url);
+          if (response.status === 200) bytes = new Uint8Array(await response.arrayBuffer());
+        } catch {
+          // Offline: fall back to whatever this browser last held.
+          if (local) bytes = fromBase64(local.bytes);
+        }
+      }
+      let page: InkPage;
+      try {
+        page = bytes ? ink.InkPage.fromBytes(bytes) : new ink.InkPage();
+      } catch {
+        // Bytes this build cannot read must not block the student from working.
+        page = new ink.InkPage();
+      }
+      if (!current) return;
+      pageRef.current = page;
+      setOpen({ page, view: new ink.InkViewport() });
+      // A local copy that was never sent is sent now.
+      if (local?.unsent) void send();
+    })();
+
+    // Leaving the page: send what the timer has not sent yet.
+    const leave = () => {
+      if (readLocal(localKey)?.unsent) void send(true);
+    };
+    window.addEventListener("pagehide", leave);
+    return () => {
+      current = false;
+      window.removeEventListener("pagehide", leave);
+      window.clearTimeout(timer.current);
+      leave();
+      pageRef.current = null;
+    };
+  }, [localKey, url, send]);
+
+  return open ? { ...open, changed } : null;
+}

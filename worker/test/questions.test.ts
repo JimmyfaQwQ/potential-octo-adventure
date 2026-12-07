@@ -100,6 +100,61 @@ describe("a question belongs to one student", () => {
   });
 });
 
+describe("the page of ink that goes with a question", () => {
+  const savePage = (t: App, cookie: string, id: string, bytes: Uint8Array) =>
+    t.request(`/questions/${id}/page`, { method: "PUT", headers: { Cookie: cookie }, body: bytes });
+
+  it("is empty at first, then comes back exactly as saved, and the latest save wins", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+
+    expect((await t.get(`/questions/${id}/page`, ada)).status).toBe(204);
+
+    expect((await savePage(t, ada, id, new Uint8Array([1, 10, 20, 30]))).status).toBe(200);
+    expect((await savePage(t, ada, id, new Uint8Array([1, 40, 50]))).status).toBe(200);
+
+    const page = await t.get(`/questions/${id}/page`, ada);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("Cache-Control")).toBe("no-store");
+    expect(new Uint8Array(await page.arrayBuffer())).toEqual(new Uint8Array([1, 40, 50]));
+  });
+
+  it("cannot be read or written by another student", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    t.advance(2 * 60 * 1000);
+    const eve = await t.signIn("eve@example.com");
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+    await savePage(t, ada, id, new Uint8Array([1, 2, 3]));
+
+    expect((await t.get(`/questions/${id}/page`, eve)).status).toBe(404);
+    expect((await savePage(t, eve, id, new Uint8Array([9, 9]))).status).toBe(404);
+    expect(new Uint8Array(await (await t.get(`/questions/${id}/page`, ada)).arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+  });
+
+  it("refuses an empty or oversized page", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+    expect((await savePage(t, ada, id, new Uint8Array())).status).toBe(400);
+    expect((await savePage(t, ada, id, new Uint8Array(2 * 1024 * 1024 + 1))).status).toBe(413);
+  });
+
+  it("is deleted together with its question", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+    await savePage(t, ada, id, new Uint8Array([1, 2, 3]));
+    expect(await stored()).toHaveLength(2);
+
+    await t.request(`/questions/${id}`, { method: "DELETE", headers: { Cookie: ada } });
+    expect(await stored()).toEqual([]);
+  });
+});
+
 describe("deleting a question", () => {
   it("removes the row at once and the photo through a background job", async () => {
     const t = setupApp();
@@ -112,7 +167,9 @@ describe("deleting a question", () => {
 
     expect(await (await t.get("/questions", ada)).json()).toEqual({ questions: [] });
     expect((await t.get(`/questions/${id}/image`, ada)).status).toBe(404);
-    expect(t.jobs).toEqual([{ kind: "delete_files", keys: [expect.stringContaining(id)] }]);
+    expect(t.jobs).toEqual([
+      { kind: "delete_files", keys: [expect.stringContaining(id), expect.stringContaining(id)] },
+    ]);
     expect(await stored()).toEqual([]);
   });
 

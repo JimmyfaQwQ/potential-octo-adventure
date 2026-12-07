@@ -72,7 +72,7 @@ export function DevInk() {
   const [core, setCore] = useState<{ page: InkPage; view: InkViewport }>();
   const [tool, setTool] = useState<Tool>("pen");
   const [selection, setSelection] = useState<number[]>([]);
-  const [showLines, setShowLines] = useState(true);
+  const [showLines, setShowLines] = useState(false);
   const [revision, setRevision] = useState(0);
   const [pointer, setPointer] = useState("none yet");
   const [counts, setCounts] = useState({ strokes: 0, lines: 0 });
