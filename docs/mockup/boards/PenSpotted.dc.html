@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The first pen stroke on a laptop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="width: 460px; height: 300px; box-sizing: border-box; padding: 20px; background: #F6F4EE">
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 17px; font-weight: 600">That was a pen</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #33343C">Pen on. Write or sketch anywhere; you can still type.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #1D2026; background: #1D2026; color: #FFFFFF; font-size: 14px; font-weight: 500">Got it</button>
+<button type="button" style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #4A4F5A; font-size: 14px; text-decoration: underline">Type only</button>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":460,"height":300}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

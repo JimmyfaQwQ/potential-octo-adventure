@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One of ours: after the guess</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #F6F4EE">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 6px 20px; border-bottom: 1px solid #E3DFD4">
+<a href="Learn.dc.html" style="font-size: 15px; padding: 12px 0; color: #4A4F5A; text-decoration: none">‹ Learn</a>
+<span style="font-size: 14px; color: #4A4F5A; padding: 12px 0">A strange question · one of ours</span>
+</header>
+<section class="paper" aria-label="The page" style="flex: 1; min-width: 0; min-height: 720px; position: relative; box-sizing: border-box; padding: 40px 56px 120px 96px">
+<div role="toolbar" aria-label="Page tools" style="position: absolute; left: 16px; top: 24px; display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 14px; padding: 4px"><button type="button" aria-label="Calculator results" aria-pressed="true" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: #ECE9E1; font-size: 20px; font-weight: 600; color: #1D2026">=</button></div>
+<div style="max-width: 680px; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; font-family: Caveat, cursive; font-weight: 500; font-size: 46px; line-height: 1.1">Could every phone torch in class boil a cup of water?</h1>
+<div style="font-size: 13px; color: #6B4E0F; border-left: 3px solid #B9892E; padding-left: 12px; align-self: flex-start; background: #FFFFFF">Written by [name] · sums checked by [name] · November 2026</div>
+<div role="img" aria-label="Sketch placeholder" style="border: 1.5px dashed #B9B3A3; border-radius: 16px; min-height: 120px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; font-size: 13px; color: #4A4F5A">[HAND-DRAWN SKETCH: thirty phones crowded round one mug]</div>
+
+<section style="display: {{ showPills }}; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Guess: how long would it take?</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ guesses }}" as="item" hint-placeholder-count="4">
+<button type="button" onClick="{{ item.pick }}" style="min-height: 48px; padding: 0 16px; border-radius: 999px; font-size: 15px; color: #1D2026; border: 1.5px solid #B9B3A3; background: #FFFFFF">{{ item.label }}</button>
+</sc-for>
+</div>
+</section>
+
+<p style="display: {{ showSaid }}; margin: 0; font-size: 15px; color: #4A4F5A">Your guess: <strong style="font-weight: 600; color: #1D2026">{{ guessLabel }}</strong></p>
+
+<div style="display: {{ showDoors }}; flex-wrap: wrap; gap: 10px">
+<button type="button" onClick="{{ goOn }}" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 12px; border: 0; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Show me how it goes</button>
+<button type="button" onClick="{{ tryIt }}" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 16px; font-weight: 500; text-decoration: none">Let me try it first</button>
+</div>
+
+<div style="display: {{ showTry }}; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px 14px"><span style="font-size: 22px; font-weight: 500; line-height: 1.35; color: #1F3A6E">water ≈ 300 g, 20 → 100 °C</span></div>
+<div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px 14px"><span style="font-size: 22px; font-weight: 500; line-height: 1.35; color: #1F3A6E">0.30 × 4200 × 80</span><span style="font-size: 15px; color: #636878">= 100 800</span></div>
+<div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px">
+<span style="font-size: 22px; font-weight: 500; line-height: 1.35; color: #1F3A6E">one torch = ?</span>
+<button type="button" onClick="{{ ask }}" aria-label="Ask the companion about this line" style="width: 44px; height: 44px; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; padding: 0; display: {{ showAskDot }}"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 50%; background: #5746D9; box-shadow: 0 0 0 5px #EEEBFC"></span></button>
+<span style="display: {{ showAskHint }}; font-size: 13px; color: #33278F">press the dot to ask</span>
+<span style="display: {{ showAsked }}; font-family: Caveat, cursive; font-size: 26px; line-height: 1.2; color: #5746D9">← about 1 W as light and heat. rough: torches vary a lot</span>
+</div>
+<div style="display: {{ showCaret }}"><span aria-hidden="true" style="display: inline-block; width: 2px; height: 28px; background: #1F3A6E; vertical-align: middle"></span></div>
+<div style="display: {{ showMeetOffer }}; align-items: center; flex-wrap: wrap; gap: 4px 8px"><button type="button" onClick="{{ meet }}" aria-label="Ask where your working and the piece meet" style="width: 44px; height: 44px; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; padding: 0"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 50%; background: #5746D9; box-shadow: 0 0 0 5px #EEEBFC"></span></button><span style="font-size: 13px; color: #33278F">compare my working with the written answer</span></div>
+<div style="display: {{ showMeetNote }}; font-family: Caveat, cursive; font-size: 26px; line-height: 1.2; color: #5746D9">← same method as the written answer. you used 300 g, it uses 250 g: your 100 800 <span style="font-family: Inter, system-ui, sans-serif; font-size: 0.72em; font-weight: 400">J</span> is its 84 000 <span style="font-family: Inter, system-ui, sans-serif; font-size: 0.72em; font-weight: 400">J</span></div>
+</div>
+
+<h2 style="display: {{ showAuthorHead }}; margin: 6px 0 0; font-size: 14px; font-weight: 600; color: #4A4F5A; background: #FFFFFF; box-shadow: 0 0 0 8px #FFFFFF; align-self: flex-start">The written answer</h2>
+
+<p style="display: {{ showB1 }}; margin: 0; background: #FFFFFF; box-shadow: 0 0 0 8px #FFFFFF; border-radius: 2px; font-family: 'Source Serif 4', Georgia, serif; font-size: 19px; line-height: 1.6; color: #1D2026">Start simple. Heating 250 g of water from 20 °C to boiling takes about 84 000 J. Thirty torches at roughly 1 W each hand over 30 J every second. That makes 2800 seconds: 47 minutes, if the mug keeps everything it is given. What has this left out?</p>
+
+<div style="display: {{ showSlot1Ghost }}"><button type="button" onClick="{{ write1 }}" style="width: 100%; min-height: 48px; padding: 0 2px; text-align: left; border: 0; border-bottom: 1.5px dashed #B9B3A3; background: transparent; color: #636878; font-size: 17px">Write your own working here (optional)</button></div>
+<div style="display: {{ showSlot1Caret }}"><span aria-hidden="true" style="display: inline-block; width: 2px; height: 28px; background: #1F3A6E; vertical-align: middle"></span></div>
+
+<p style="display: {{ showB2 }}; margin: 0; background: #FFFFFF; box-shadow: 0 0 0 8px #FFFFFF; border-radius: 2px; font-family: 'Source Serif 4', Georgia, serif; font-size: 19px; line-height: 1.6; color: #1D2026">It doesn't. A hot mug leaks. Say it sheds <button type="button" onClick="{{ pickPhrase }}" style="font: inherit; color: inherit; border: 0; padding: 0 2px; border-radius: 4px; background: {{ phraseBg }}">0.35 W for every degree</button> it sits above the room. Near boiling that is 28 W going out against 30 W coming in. So what happens to the last few degrees?</p>
+
+<div style="display: {{ showPickChip }}"><button type="button" onClick="{{ askPhrase }}" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9C2F2; background: #FFFFFF; color: #33278F; font-size: 14px; font-weight: 500">Ask about this</button></div>
+<div style="display: {{ showPhraseNote }}; align-items: baseline; flex-wrap: wrap; gap: 6px 12px"><span style="font-family: Caveat, cursive; font-size: 26px; line-height: 1.2; color: #5746D9">← a fair guess: a mug of tea 55° above the room loses about 20 W</span><a href="#" style="font-size: 13px; color: #33278F">source</a></div>
+
+<div style="display: {{ showSlot2Ghost }}"><button type="button" onClick="{{ write2 }}" style="width: 100%; min-height: 48px; padding: 0 2px; text-align: left; border: 0; border-bottom: 1.5px dashed #B9B3A3; background: transparent; color: #636878; font-size: 17px">Write your own working here (optional)</button></div>
+<div style="display: {{ showScrib }}; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px 14px"><span style="font-size: 22px; font-weight: 500; line-height: 1.35; color: #1F3A6E">30 − 28</span><span style="font-size: 15px; color: #636878">= 2</span></div>
+<div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px 14px"><span style="font-size: 22px; font-weight: 500; line-height: 1.35; color: #1F3A6E">only 2 W left to do any heating</span></div>
+<div style="display: {{ showScribCaret }}"><span aria-hidden="true" style="display: inline-block; width: 2px; height: 28px; background: #1F3A6E; vertical-align: middle"></span></div>
+</div>
+
+<p style="display: {{ showB3 }}; margin: 0; background: #FFFFFF; box-shadow: 0 0 0 8px #FFFFFF; border-radius: 2px; font-family: 'Source Serif 4', Georgia, serif; font-size: 19px; line-height: 1.6; color: #1D2026">They crawl. It takes about two and a quarter hours, and it only just gets there. Take three phones away and it never boils at all.</p>
+
+<div style="display: {{ showGoOn }}"><button type="button" onClick="{{ goOn }}" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 12px; border: 0; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">{{ nextLabel }}</button></div>
+
+<section style="display: {{ showEnd }}; flex-direction: column; gap: 22px">
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #33278F; background: #EEEBFC; border-radius: 12px; padding: 14px 16px">{{ verdict }}</p>
+<div style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Change the numbers</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 1 1 220px; min-width: 0">
+<label for="phones" style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px"><span>Phones</span><span>{{ phones }}</span></label>
+<input id="phones" type="range" min="5" max="200" step="1" value="{{ phones }}" onChange="{{ onPhones }}" style="width: 100%; accent-color: #5746D9">
+</div>
+<div style="flex: 1 1 220px; min-width: 0">
+<label for="watts" style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px"><span>Watts per torch</span><span>{{ watts }}</span></label>
+<input id="watts" type="range" min="0.5" max="3" step="0.5" value="{{ watts }}" onChange="{{ onWatts }}" style="width: 100%; accent-color: #5746D9">
+</div>
+</div>
+<div style="background: #F6F4EE; border-radius: 12px; padding: 14px 16px">
+<div style="font-size: 14px; color: #4A4F5A">{{ powerLine }}</div>
+<div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 23px; line-height: 1.35; margin-top: 4px">{{ result }}</div>
+</div>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.55; color: #33343C; background: #FFFFFF; box-shadow: 0 0 0 8px #FFFFFF">This is energy coming in against energy leaking out. <a href="Practice.dc.html">Your incline question</a> uses the same idea.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<a href="StrangeStart.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 12px; border: 0; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Bring one of your own</a>
+<a href="StrangeRead.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 16px; font-weight: 500; text-decoration: none">Another one</a>
+<a href="Learn.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 10px; color: #4A4F5A; font-size: 16px">Done</a>
+</div>
+</section>
+</div>
+
+<div style="position: absolute; right: 24px; bottom: 24px; display: {{ showCorner }}; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; max-width: calc(100% - 48px)">
+<button type="button" onClick="{{ goOn }}" style="display: inline-flex; align-items: center; min-height: 48px; border-radius: 999px; background: #FFFFFF; border: 1px solid #C9C2F2; color: #33278F; font-size: 15px; font-weight: 500; text-decoration: none; padding: 0 16px">Show me how it goes</button>
+<button type="button" style="display: inline-flex; align-items: center; min-height: 48px; border-radius: 999px; background: #FFFFFF; border: 1px solid #C9C2F2; color: #33278F; font-size: 15px; font-weight: 500; text-decoration: none; gap: 10px; padding: 0 18px 0 8px"><span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 50%; background: #5746D9"></span>Show my working</button>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = {"guess": "ten", "step": 1, "tried": false, "asked": false, "pick": 0, "w1": false, "w2": false, "met": false, "phones": 30, "watts": 1};
+}
+renderVals() {
+const s = this.state;
+const all = [
+{ id: 'minute', label: 'Under a minute' },
+{ id: 'ten', label: 'About ten minutes' },
+{ id: 'hours', label: 'A couple of hours' },
+{ id: 'never', label: 'It never gets there' }
+];
+const verdicts = {
+minute: 'You said under a minute. A kettle does that, with about two thousand watts.',
+ten: 'You said about ten minutes. That would take around 150 phones.',
+hours: 'You said a couple of hours. That is where it lands.',
+never: 'You said it never gets there. Three phones fewer and you would be right.'
+};
+const pin = s.phones * s.watts;
+const leak = 0.35;
+const need = Math.round(leak * 80);
+let result;
+if (pin > need) {
+const secs = (0.25 * 4200 / leak) * Math.log(pin / (pin - need));
+const mins = Math.round(secs / 60);
+result = mins >= 90 ? 'Boils in about ' + Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min.' : 'Boils in about ' + mins + ' minutes.';
+} else {
+result = 'Levels off near ' + Math.round(20 + pin / leak) + ' °C. It never boils.';
+}
+const chosen = all.find((o) => o.id === s.guess);
+const reading = s.step >= 2;
+const on = (c, d) => (c ? d : 'none');
+return {
+guesses: all.map((o) => ({ label: o.label, pick: () => this.setState({ guess: o.id, step: 1 }) })),
+guessLabel: chosen ? chosen.label : '',
+showPills: on(s.step === 0, 'flex'),
+showSaid: on(s.step >= 1, 'block'),
+showDoors: on(s.step === 1 && !s.tried, 'flex'),
+showTry: on(s.tried, 'flex'),
+showAskDot: on(!s.asked, 'inline-flex'),
+showAskHint: on(!s.asked, 'inline'),
+showAsked: on(s.asked, 'inline'),
+showCaret: on(s.tried && !reading, 'block'),
+showCorner: on(s.tried && !reading, 'flex'),
+showB1: on(s.step >= 2, 'block'),
+showB2: on(s.step >= 3, 'block'),
+showB3: on(s.step >= 4, 'block'),
+showGoOn: on(s.step === 2 || s.step === 3, 'block'),
+showEnd: on(s.step >= 4, 'flex'),
+showMeetOffer: on(s.tried && s.step >= 2 && !s.met, 'flex'),
+showMeetNote: on(s.tried && s.step >= 2 && s.met, 'block'),
+showAuthorHead: on(s.tried && s.step >= 2, 'block'),
+meet: () => this.setState({ met: true }),
+nextLabel: s.step === 2 ? 'Show the next part' : 'Show the ending',
+showSlot1Ghost: on(s.step === 2 && !s.w1, 'block'),
+showSlot1Caret: on(s.step === 2 && s.w1, 'block'),
+showSlot2Ghost: on(s.step === 3 && !s.w2, 'block'),
+showScrib: on(s.step >= 3 && s.w2, 'flex'),
+showScribCaret: on(s.step === 3 && s.w2, 'block'),
+write1: () => this.setState({ w1: true }),
+write2: () => this.setState({ w2: true }),
+phraseBg: s.pick >= 1 ? '#EEEBFC' : 'transparent',
+showPickChip: on(s.step >= 3 && s.pick === 1, 'block'),
+showPhraseNote: on(s.step >= 3 && s.pick === 2, 'flex'),
+verdict: chosen ? verdicts[s.guess] : '',
+phones: s.phones,
+watts: s.watts,
+powerLine: s.phones + ' torches at ' + s.watts + ' W each: ' + pin + ' W going in. The mug needs more than ' + need + ' W to reach boiling.',
+result: result,
+goOn: () => this.setState({ step: Math.min(4, Math.max(2, s.step + 1)) }),
+tryIt: () => this.setState({ tried: true }),
+ask: () => this.setState({ asked: true }),
+pickPhrase: () => this.setState({ pick: s.pick === 0 ? 1 : s.pick }),
+askPhrase: () => this.setState({ pick: 2 }),
+onPhones: (e) => this.setState({ phones: Number(e.target.value) }),
+onWatts: (e) => this.setState({ watts: Number(e.target.value) })
+};
+}
+}
+</script>
+</body>
+</html>

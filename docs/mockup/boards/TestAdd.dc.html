@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adding a test that's coming</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 560px; height: 900px; box-sizing: border-box; padding: 24px; background: #F6F4EE">
+<div style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 20px; padding: 26px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 50%; background: #5746D9; flex-shrink: 0"></span>
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 500; font-size: 24px; line-height: 1.3">Something coming up? Tell me and I'll plan around it.</h1>
+</div>
+<div style="font-size: 14px; font-weight: 500; margin-top: 6px">How big is it?</div><div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" aria-pressed="true" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #5746D9; background: #EEEBFC; color: #1D2026; font-size: 14px">Class test</button>
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">End of term</button>
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">Mock</button>
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">Final exams</button>
+</div><div style="font-size: 14px; font-weight: 500; margin-top: 6px">When?</div><div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">This week</button>
+<button type="button" aria-pressed="true" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #5746D9; background: #EEEBFC; color: #1D2026; font-size: 14px">Thursday</button>
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">Next week</button>
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">Pick a date</button>
+</div><div style="font-size: 14px; font-weight: 500; margin-top: 6px">What's on it? Pick all that apply</div><div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" aria-pressed="true" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #5746D9; background: #EEEBFC; color: #1D2026; font-size: 14px">Forces and momentum</button>
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">Work, energy and power</button>
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">Kinematics</button>
+<button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">More topics</button>
+</div>
+<button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #33278F; font-size: 14px; text-decoration: underline">Have a topic list from your teacher? Add a photo of it instead</button>
+<label for="tname" style="font-size: 14px; font-weight: 500; margin-top: 6px">Call it something, if you like</label>
+<input id="tname" type="text" placeholder="Thursday's test" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #B9B3A3; font-size: 15px; font-family: inherit; box-sizing: border-box; width: 100%">
+<a href="HomeTest.dc.html" style="margin-top: 10px; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 12px; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Add it</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

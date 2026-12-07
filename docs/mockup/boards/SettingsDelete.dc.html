@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings: deleting everything</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="width: 520px; height: 500px; box-sizing: border-box; padding: 20px; background: #F6F4EE"><section role="alertdialog" aria-labelledby="dt" style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 16px; padding: 24px">
+<h1 id="dt" style="margin: 0; font-size: 20px; font-weight: 600">Delete everything?</h1>
+<ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.7; color: #33343C"><li>Every question and paper you brought</li><li>All your working, on screen and photographed</li><li>Everything the companion said about it</li><li>Everything the companion knows about you</li><li>Your account</li></ul>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #1D2026; font-weight: 500">It is gone straight away and can't be brought back.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><a href="Settings.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 0; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Keep it</a><a href="Landing.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 16px; font-weight: 500; text-decoration: none; border-color: #B3261E; color: #8C1D18">Delete everything</a></div>
+</section></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":520,"height":500}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Practice: the Stuck menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 400px; height: 560px; box-sizing: border-box; padding: 20px; background: #F6F4EE">
+<div style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 8px; display: flex; flex-direction: column">
+<h1 style="margin: 0; padding: 12px 14px 8px; font-size: 14px; font-weight: 500; color: #4A4F5A">Stuck?</h1>
+<button type="button" style="min-height: 64px; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; text-align: left; display: flex; flex-direction: column; gap: 2px; justify-content: center"><span style="font-size: 15px; font-weight: 500; color: #1D2026">Skip for now</span></button>
+<button type="button" style="min-height: 64px; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; text-align: left; display: flex; flex-direction: column; gap: 2px; justify-content: center"><span style="font-size: 15px; font-weight: 500; color: #1D2026">Which formulas?</span></button>
+<button type="button" style="min-height: 64px; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; text-align: left; display: flex; flex-direction: column; gap: 2px; justify-content: center"><span style="font-size: 15px; font-weight: 500; color: #1D2026">Read about this</span></button>
+<button type="button" style="min-height: 64px; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; text-align: left; display: flex; flex-direction: column; gap: 2px; justify-content: center"><span style="font-size: 15px; font-weight: 500; color: #1D2026">Another way to see it</span><span style="font-size: 13px; color: #4A4F5A">A comparison with something everyday.</span></button>
+<button type="button" style="min-height: 64px; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; text-align: left; display: flex; flex-direction: column; gap: 2px; justify-content: center"><span style="font-size: 15px; font-weight: 500; color: #1D2026">Show one line of the mark scheme</span></button>
+<button type="button" style="min-height: 64px; padding: 10px 14px; border: 0; border-top: 1px solid #E3DFD4; border-radius: 0 0 10px 10px; background: transparent; text-align: left; display: flex; flex-direction: column; gap: 2px; justify-content: center"><span style="font-size: 15px; font-weight: 500; color: #1D2026">See the full mark scheme</span><span style="font-size: 13px; color: #4A4F5A">Ends this try.</span></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":560}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

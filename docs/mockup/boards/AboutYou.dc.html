@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>About you: everything the companion knows</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F6F4EE">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 40px; border-bottom: 1px solid #E3DFD4">
+<a href="Main.dc.html" style="font-weight: 600; font-size: 16px; text-decoration: none">[Name]</a>
+<nav aria-label="Main" style="display: flex; gap: 28px; font-size: 15px">
+<a href="PracticeHome.dc.html" style="text-decoration: none; padding: 12px 0">Practice</a>
+<a href="Learn.dc.html" style="text-decoration: none; padding: 12px 0">Learn</a>
+<a href="AboutYou.dc.html" aria-current="page" style="text-decoration: none; padding: 12px 0; font-weight: 600; border-bottom: 2px solid #1D2026">You</a>
+</nav>
+</header>
+<main style="max-width: 1100px; margin: 0 auto; padding: 28px 40px 56px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 50%; background: #5746D9; flex-shrink: 0"></span>
+<div><h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 500; font-size: 30px; line-height: 1.2">What I know about you</h1><div style="font-size: 15px; color: #4A4F5A; margin-top: 2px">All of it, where it came from, and how to change it.</div></div>
+<a href="AboutCompanion.dc.html" style="margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: #33278F; font-size: 15px">About the companion</a>
+<a href="Settings.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 15px; text-decoration: none">Settings</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div><h2 style="margin: 0; font-size: 16px; font-weight: 600">Things you told me</h2></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="font-size: 15px">Right now class is on <strong style="font-weight: 600">forces and momentum</strong></span><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #33278F; font-size: 14px">Change</button></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="font-size: 15px">Level</span><div role="group" aria-label="Level" style="display: flex; border: 1px solid #D5D0C3; border-radius: 10px; overflow: hidden; font-size: 14px"><button type="button" aria-pressed="false" style="min-height: 44px; padding: 0 16px; border: 0; background: #FFFFFF; color: #4A4F5A; font-size: 14px">Standard</button><button type="button" aria-pressed="true" style="min-height: 44px; padding: 0 16px; border: 0; background: #1D2026; color: #FFFFFF; font-size: 14px">Higher</button></div></div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div><h2 style="margin: 0; font-size: 16px; font-weight: 600">What's coming up</h2><div style="font-size: 14px; line-height: 1.45; color: #4A4F5A; margin-top: 2px">Tests of any size. The nearest one shapes what I say on the home page.</div></div>
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 12px 8px 12px 16px; background: #FBFAF6; border: 1px solid #E3DFD4; border-radius: 12px"><div><div style="font-size: 15px; font-weight: 500">Thursday's test</div><div style="font-size: 14px; color: #4A4F5A">class test · this Thursday · forces and momentum</div></div><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #33278F; font-size: 14px">Change</button></div><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 12px 8px 12px 16px; background: #FBFAF6; border: 1px solid #E3DFD4; border-radius: 12px"><div><div style="font-size: 15px; font-weight: 500">End of term</div><div style="font-size: 14px; color: #4A4F5A">18 December · everything so far</div></div><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #33278F; font-size: 14px">Change</button></div><div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 12px 8px 12px 16px; background: #FBFAF6; border: 1px solid #E3DFD4; border-radius: 12px"><div><div style="font-size: 15px; font-weight: 500">Final exams</div><div style="font-size: 14px; color: #4A4F5A">May, two years from now · Higher</div></div><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #33278F; font-size: 14px">Change</button></div><a href="TestAdd.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #B9B3A3; background: #FFFFFF; font-size: 14px; text-decoration: none">Add a test</a>
+</section>
+</div>
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div><h2 style="margin: 0; font-size: 16px; font-weight: 600">Things I've noticed</h2><div style="font-size: 14px; line-height: 1.45; color: #4A4F5A; margin-top: 2px">Each comes from your own work. Tell me when one is off.</div></div>
+<div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid #E3DFD4"><div style="flex: 1 1 280px; min-width: 0"><div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.45; color: #1D2026">You reach for energy conservation first.</div><div style="font-size: 13px; color: #4A4F5A; margin-top: 2px">from 6 questions</div></div><div style="display: flex; gap: 4px"><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #33278F; font-size: 14px">Why?</button><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #4A4F5A; font-size: 14px">Not right</button></div></div><div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid #E3DFD4"><div style="flex: 1 1 280px; min-width: 0"><div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.45; color: #1D2026">Units tend to slip when the numbers go in.</div><div style="font-size: 13px; color: #4A4F5A; margin-top: 2px">from 3 questions</div></div><div style="display: flex; gap: 4px"><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #33278F; font-size: 14px">Why?</button><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #4A4F5A; font-size: 14px">Not right</button></div></div><div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid #E3DFD4"><div style="flex: 1 1 280px; min-width: 0"><div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.45; color: #1D2026">Comparisons to people and jobs land with you.</div><div style="font-size: 13px; color: #4A4F5A; margin-top: 2px">from 2 analogies</div></div><div style="display: flex; gap: 4px"><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #33278F; font-size: 14px">Why?</button><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #4A4F5A; font-size: 14px">Not right</button></div></div><div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid #E3DFD4"><div style="flex: 1 1 280px; min-width: 0"><div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.45; color: #1D2026">Fields: the picture is still forming.</div><div style="font-size: 13px; color: #4A4F5A; margin-top: 2px">from 1 exploration</div></div><div style="display: flex; gap: 4px"><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #33278F; font-size: 14px">Why?</button><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #4A4F5A; font-size: 14px">Not right</button></div></div><div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid #E3DFD4"><div style="flex: 1 1 280px; min-width: 0"><div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.45; color: #4A4F5A">Graphs: you read gradients more easily than areas.</div><div style="font-size: 13px; color: #4A4F5A; margin-top: 2px">from 2 questions in October · fading unless I see it again</div></div><div style="display: flex; gap: 4px"><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #33278F; font-size: 14px">Why?</button><button type="button" style="min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #4A4F5A; font-size: 14px">Not right</button></div></div>
+</section>
+<section id="words" style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 10px">
+<div><h2 style="margin: 0; font-size: 16px; font-weight: 600">What these words mean</h2><div style="font-size: 14px; line-height: 1.45; color: #4A4F5A; margin-top: 2px">I use them to describe how a topic is going. They are not grades.</div></div>
+<dl style="margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; font-size: 14px; line-height: 1.45">
+<dt style="font-weight: 600">Not seen yet</dt><dd style="margin: 0; color: #33343C">You haven't done any work on this topic here yet.</dd>
+<dt style="font-weight: 600">Still forming</dt><dd style="margin: 0; color: #33343C">Your answers show something you haven't understood yet, and I can tell you what it is.</dd>
+<dt style="font-weight: 600">Getting there</dt><dd style="margin: 0; color: #33343C">You have the main idea right but still make mistakes in the details.</dd>
+<dt style="font-weight: 600">Steady</dt><dd style="margin: 0; color: #33343C">You have got it right every time I've seen you use it.</dd>
+<dt style="font-weight: 600; padding-top: 8px; border-top: 1px solid #EFECE4">On track</dt><dd style="margin: 0; color: #33343C; padding-top: 8px; border-top: 1px solid #EFECE4">If you keep going like this, the topics in your next test should be steady by the test date.</dd>
+<dt style="font-weight: 600">A little behind</dt><dd style="margin: 0; color: #33343C">Some topics in your next test probably won't be steady by the test date. I will tell you which ones.</dd>
+</dl>
+<p style="margin: 0; font-size: 14px; line-height: 1.45; color: #4A4F5A">If you have no test coming up, I compare with what your class is studying now.</p>
+</section>
+<button type="button" style="align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #4A4F5A; font-size: 14px; text-decoration: underline">Delete everything you know about me</button>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1200}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stuck: working next to the mark scheme</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+summary{cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #F6F4EE">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 6px 20px; border-bottom: 1px solid #E3DFD4">
+<a href="PracticeHome.dc.html" style="font-size: 15px; padding: 12px 0; color: #4A4F5A; text-decoration: none">‹ Your desk</a>
+</header>
+<div style="flex: 1; display: flex; flex-wrap: wrap">
+<section aria-label="Your working" style="flex: 1 1 460px; min-width: 0; box-sizing: border-box; padding: 28px 32px; border-right: 1px solid #E3DFD4; background: #FFFFFF; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; font-size: 14px; font-weight: 500; color: #4A4F5A">Your working</h1>
+<span style="font-family: Caveat, cursive; font-size: 32px; line-height: 1.2; color: #1F3A6E">Ep = mgh = 0.40 × 9.81 × 85</span>
+<span style="font-family: Caveat, cursive; font-size: 32px; line-height: 1.2; color: #1F3A6E">Ek = ½ mv² = ½ × 0.40 × 3.2²</span>
+<span style="font-family: Caveat, cursive; font-size: 32px; line-height: 1.2; color: #1F3A6E">W = Ep − Ek</span>
+</section>
+<section aria-label="Your mark scheme" style="flex: 1 1 460px; min-width: 0; min-height: 640px; box-sizing: border-box; padding: 28px 32px 150px; background: #E9E5DB; position: relative">
+<h2 style="margin: 0 0 14px; font-size: 14px; font-weight: 500; color: #4A4F5A">Your mark scheme, as you uploaded it</h2>
+<div style="background: #FFFFFF; border: 1px solid #D9D4C7; border-radius: 4px; padding: 28px; font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.7">
+<p style="margin: 0 0 6px"><strong>(a)</strong></p>
+<p style="margin: 0">change in E<sub>p</sub> = 0.40 × 9.81 × 0.85 [1]</p>
+<p style="margin: 0">E<sub>k</sub> at bottom = ½ × 0.40 × 3.2² [1]</p>
+<p style="margin: 0 0 14px">work done against friction = difference [1]</p>
+<p style="margin: 0; font-family: Inter, system-ui, sans-serif; font-size: 13px; color: #4A4F5A">[YOUR MARK SCHEME IMAGE]</p>
+</div>
+<div style="position: absolute; left: 32px; right: 32px; bottom: 28px; background: #EEEBFC; border: 1px solid #C9C2F2; border-radius: 18px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0"><span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 50%; background: #5746D9; flex-shrink: 0"></span><p style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.45">This one comes back blank in a few days.</p></div>
+<a href="Explore.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; background: #FFFFFF; border: 1px solid #C9C2F2; color: #33278F; font-size: 14px; font-weight: 500; text-decoration: none">Explore this concept</a>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

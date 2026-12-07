@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arriving 2: your email</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="width: 500px; height: 600px; box-sizing: border-box; padding: 20px; background: #F6F4EE"><section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; line-height: 1.25; font-weight: 500">What's your email?</h1>
+<div>
+<label for="em" style="display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px">Email</label>
+<input id="em" type="email" value="ada@example.com" style="width: 100%; box-sizing: border-box; min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #B9B3A3; font-family: inherit; font-size: 17px; color: #1D2026; background: #FFFFFF">
+<p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #4A4F5A">You'll get a six-digit code.</p>
+</div>
+<a href="SignUpCode.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 0; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Send the code</a>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #33343C">No person sees what you bring. An AI model reads it to answer you. It isn't used for training, and you can delete all of it.</p>
+<p style="margin: 0; font-size: 13px; color: #4A4F5A">By continuing you confirm that you are 16 or over, or have a parent's or guardian's OK, and you agree to the <a href="#">terms</a>. <a href="Privacy.dc.html">What happens to what you bring</a></p>
+</section></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":500,"height":600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone 3: connected</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #16181D; color: #FFFFFF; display: flex; flex-direction: column; padding: 28px 24px; gap: 18px">
+<div style="font-size: 15px; color: #C7CAD3">Connected to your laptop</div>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px">
+<h1 style="margin: 0; font-size: 26px; line-height: 1.25; font-weight: 600">This phone is a camera now.</h1>
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #C7CAD3">Keep this page open while you work.</p>
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #C7CAD3">Your phone will ask to use the camera. Tap Allow.</p>
+</div>
+<a href="PaperPhone.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 54px; border-radius: 14px; border: 0; background: #FFFFFF; color: #16181D; font-size: 17px; font-weight: 600; text-decoration: none">Open the camera</a></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

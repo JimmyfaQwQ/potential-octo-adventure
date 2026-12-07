@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The data card: a counted line and a signed one</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="width: 440px; height: 480px; box-sizing: border-box; padding: 20px; background: #F6F4EE; display: flex; flex-direction: column; gap: 12px"><section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px"><h1 style="margin: 0; font-size: 15px; font-weight: 600">About this kind of question</h1><div><div style="font-size: 15px; line-height: 1.5; color: #636878">In 3 of the last 4 exams. Usually 4 to 6 marks.</div><a href="#" style="font-size: 13px; color: #4A4F5A; display: inline-flex; align-items: center; min-height: 44px">Where this count comes from</a></div><details open style="border-top: 1px solid #EFECE4; padding-top: 6px"><summary style="cursor: pointer; padding: 10px 0; font-size: 15px; font-weight: 500">What gets the marks</summary><div style="border-left: 3px solid #B9892E; padding: 2px 0 2px 14px"><p style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.5">Marks go to setting up the energy balance, not to the final number. A correct method with a wrong unit usually keeps two of the three.</p><div style="font-size: 13px; color: #6B4E0F; margin-top: 2px">Written by [name], physics teacher · checked November 2026</div></div></details></section></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":440,"height":480}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

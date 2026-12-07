@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>For maintainers: the pool and how eagerly to prepare ahead</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #F6F4EE">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 40px">
+<span style="font-weight: 600; font-size: 16px">[Name] <span style="font-weight: 400; color: #4A4F5A">· maintainers</span></span>
+<nav aria-label="Maintainers" style="display: flex; gap: 28px; font-size: 15px"><span aria-current="page" style="padding: 12px 0; font-weight: 600">Pool</span><a href="#" style="padding: 12px 0; color: #4A4F5A; text-decoration: none">Ledger</a></nav>
+</header>
+<main style="flex: 1; width: 100%; max-width: 980px; box-sizing: border-box; margin: 0 auto; padding: 16px 40px 56px; display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0 0 4px; font-family: 'Source Serif 4', Georgia, serif; font-size: 30px; line-height: 1.2; font-weight: 500">The pool</h1>
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 40px">
+<div><div style="font-size: 14px; color: #4A4F5A">In the pool</div><div style="font-size: 28px; font-weight: 600">$418</div></div>
+<div><div style="font-size: 14px; color: #4A4F5A">Spent, last 7 days</div><div style="font-size: 28px; font-weight: 600">{{ spent }}</div></div>
+<div><div style="font-size: 14px; color: #4A4F5A">At this rate it lasts</div><div style="font-size: 28px; font-weight: 600">{{ days }}</div></div>
+</div>
+<p style="margin: 0; font-size: 14px; color: #4A4F5A">Sample figures. The last two follow the setting below.</p>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px">
+<div><h2 style="margin: 0; font-size: 17px; font-weight: 600">How eagerly to prepare answers ahead</h2><p style="margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: #33343C">Preparing ahead makes the companion answer at once. Whatever is prepared and never asked for is spent anyway. Below 30 days left, the automatic cut-back takes over.</p></div>
+<div role="group" aria-label="Eagerness" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ levels }}" as="item" hint-placeholder-count="3">
+<button type="button" onClick="{{ item.pick }}" aria-pressed="{{ item.pressed }}" style="min-height: 48px; padding: 0 20px; border-radius: 12px; font-size: 16px; font-weight: 500; border: 1.5px solid {{ item.border }}; background: {{ item.bg }}; color: {{ item.fg }}">{{ item.label }}</button>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #1D2026">{{ effect }}</p>
+<div style="display: flex; flex-direction: column; font-size: 15px; line-height: 1.45">
+<sc-for list="{{ rows }}" as="item" hint-placeholder-count="5">
+<div style="display: flex; flex-wrap: wrap; gap: 2px 24px; padding: 12px 0; border-top: 1px solid #EFECE4"><span style="flex: 1 1 300px; min-width: 0">{{ item.what }}</span><span style="flex: 1 1 300px; min-width: 0; color: {{ item.color }}">{{ item.now }}</span></div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A4F5A">At every setting: everything about a question is prepared once, when it is uploaded. Only what a student taps counts against the daily ceiling.</p>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Cut back automatically when donations run low</h2><button type="button" role="switch" aria-checked="true" aria-label="Step down by itself" style="width: 52px; height: 44px; border: 0; background: transparent; padding: 0; display: flex; align-items: center"><span style="width: 52px; height: 30px; border-radius: 999px; background: #5746D9; display: flex; align-items: center; justify-content: flex-end; padding: 3px; box-sizing: border-box"><span style="width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF"></span></span></button></div><p style="margin: 0; font-size: 15px; line-height: 1.5; color: #33343C">In this order, the same for everyone. Each step is said on Home. It overrides the setting above, and never steps back up by itself.</p><div><div style="display: flex; flex-wrap: wrap; gap: 2px 24px; padding: 10px 0; border-top: 1px solid #EFECE4; font-size: 15px; line-height: 1.45"><span style="flex: 0 0 150px; color: #4A4F5A">Under 30 days</span><span style="flex: 1 1 380px; min-width: 0">Prepare ahead: Sparing</span></div><div style="display: flex; flex-wrap: wrap; gap: 2px 24px; padding: 10px 0; border-top: 1px solid #EFECE4; font-size: 15px; line-height: 1.45"><span style="flex: 0 0 150px; color: #4A4F5A">Under 14 days</span><span style="flex: 1 1 380px; min-width: 0">Prepare ahead: Only on tap</span></div><div style="display: flex; flex-wrap: wrap; gap: 2px 24px; padding: 10px 0; border-top: 1px solid #EFECE4; font-size: 15px; line-height: 1.45"><span style="flex: 0 0 150px; color: #4A4F5A">Under 10 days</span><span style="flex: 1 1 380px; min-width: 0">Strange questions: 2 asks a day. Analogies: one a question.</span></div><div style="display: flex; flex-wrap: wrap; gap: 2px 24px; padding: 10px 0; border-top: 1px solid #EFECE4; font-size: 15px; line-height: 1.45"><span style="flex: 0 0 150px; color: #4A4F5A">Under 5 days</span><span style="flex: 1 1 380px; min-width: 0">Daily ceiling halved</span></div></div></section>
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Daily ceiling for each account</h2><p style="margin: 0; font-size: 15px; line-height: 1.5; color: #33343C">A guard against scripts, set well above what a hard-working student does. Students see no running count. A tap on a page that hasn't changed isn't counted.</p><div style="display: flex; flex-wrap: wrap; gap: 16px 40px"><div><label for="fb" style="display: block; font-size: 14px; color: #4A4F5A; margin-bottom: 6px">Looks from the companion, a day</label><input id="fb" type="number" value="120" style="width: 120px; box-sizing: border-box; min-height: 48px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #B9B3A3; font-family: inherit; font-size: 17px"></div><div><label for="sq" style="display: block; font-size: 14px; color: #4A4F5A; margin-bottom: 6px">Asks on strange questions, a day</label><input id="sq" type="number" value="5" style="width: 120px; box-sizing: border-box; min-height: 48px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #B9B3A3; font-family: inherit; font-size: 17px"></div></div></section>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 4px"><button type="button" style="min-height: 48px; padding: 0 22px; border-radius: 12px; border: 0; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500">Save changes</button><button type="button" style="min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 16px">Cancel</button><span style="font-size: 14px; color: #4A4F5A">Nothing changes until saved. Saved changes are listed publicly with their date.</span></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1520}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { level: 1 };
+}
+renderVals() {
+const L = this.state.level;
+const names = ['Only on tap', 'Sparing', 'Eager'];
+const mult = [1, 1.6, 3][L];
+const weekly = 38 * mult;
+const days = Math.round(418 / (weekly / 7));
+const table = [
+['Draft feedback while a student writes', ['Not prepared', 'When a line looks like a final answer', 'Every time the writing stops for a few seconds']],
+['Reading a photographed page', ['Starts at the tap', 'Starts at the shutter', 'Starts at the shutter']],
+['Analogies', ['Made at the tap', 'Two, when the Stuck menu opens', 'Two, when the Stuck menu opens or the check-in fires']],
+['Exploring a topic: the next probe', ['Made after the answer', 'Made after the answer', 'One for every option, while the student reads']],
+['Strange questions: the dot beside a question mark', ['Answered at the tap', 'Answered at the tap', 'Worked out as soon as the dot appears']]
+];
+return {
+spent: '$' + Math.round(weekly),
+days: 'about ' + days + ' days',
+levels: names.map((n, i) => ({
+label: n,
+pressed: i === L ? 'true' : 'false',
+border: i === L ? '#1D2026' : '#B9B3A3',
+bg: i === L ? '#1D2026' : '#FFFFFF',
+fg: i === L ? '#FFFFFF' : '#1D2026',
+pick: () => this.setState({ level: i })
+})),
+effect: ['Nothing is prepared ahead. Students see the companion reading every time.', 'Prepared only where it is almost sure to be used. About 1.6 times the calls of "Only on tap".', 'Prepared wherever it might be used. About 3 times the calls of "Only on tap"; most taps answer at once.'][L],
+rows: table.map((r) => ({ what: r[0], now: r[1][L], color: r[1][L] === r[1][0] ? '#4A4F5A' : '#1D2026' }))
+};
+}
+}
+</script>
+</body>
+</html>

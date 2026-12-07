@@ -1,0 +1,20 @@
+# 给 Claude Code
+
+开工前按顺序读：
+
+1. `docs/rules.md`：不能破的规矩。
+2. `docs/milestones.md`：现在该做哪一步、做到哪算完。
+3. `docs/engineering.md`：已经定下的工程决定。
+4. `docs/spec.md`：要做什么，按板块列。
+5. `docs/mockup/boards.md`：每个界面长什么样，对应的 HTML 在 `docs/mockup/boards/`。
+
+三者冲突时：`spec.md` 优先，其次是画板，最后是画板索引里的便签。
+
+做事的约定：
+
+- 界面文案是英文，照画板里的原文写；改文案要先问。用语见 `docs/spec.md` 的“用语”一节。
+- 新写的界面句子用平实的完整句子，不写对仗短句和排比。
+- `docs/open.md` 里标着占位的名字和数字，写成配置，不写死在代码里。
+- 后端只通过 `docs/engineering.md` 里列的六个接口碰外部服务，不直接调用 Cloudflare 的 API，不用 Node 专有的库。
+- 真实学生的作答和题目照片不进仓库。测试数据放 `evals/data/`，已经在 `.gitignore` 里。
+- 每个里程碑之外的功能不提前做。发现 spec 没覆盖的情况，停下来问，不自己补设计。

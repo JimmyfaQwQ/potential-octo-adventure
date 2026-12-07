@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waiting 7: a second analogy, already waiting</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+summary{cursor:pointer}
+</style>
+</helmet>
+<div style="width: 480px; height: 640px; box-sizing: border-box; padding: 20px; background: #F6F4EE">
+<div style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600">A different one</h1>
+<p style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 18px; line-height: 1.55">A courier leaves the depot with a full bag. At the last door some parcels are still in the bag. The rest were dropped off along the route. The question is asking how many were dropped off.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 6px 12px; border-radius: 999px; background: #F6F4EE; font-size: 14px">full bag at the depot = mgh</span>
+<span style="padding: 6px 12px; border-radius: 999px; background: #F6F4EE; font-size: 14px">still in the bag = ½mv²</span>
+<span style="padding: 6px 12px; border-radius: 999px; background: #F6F4EE; font-size: 14px">dropped off = work against friction</span>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4A4F5A">Where it stops working: parcels come one at a time. Energy drains away smoothly, all the way down.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; font-weight: 500">Now look at your third line again.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">That helps</button>
+<button type="button" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 14px">Try a different one</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":480,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

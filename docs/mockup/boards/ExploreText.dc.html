@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learn: exploring a topic that has no picture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F6F4EE">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 40px">
+<a href="Learn.dc.html" style="font-size: 15px; padding: 12px 0; color: #4A4F5A">Leave for now</a>
+<div style="display: flex; align-items: center; gap: 12px; font-size: 14px; color: #4A4F5A">
+<span>Thermal energy transfers</span>
+<span aria-label="Question 2 of 4" role="img" style="display: flex; gap: 6px">
+<span style="width: 28px; height: 6px; border-radius: 3px; background: #5746D9"></span>
+<span style="width: 28px; height: 6px; border-radius: 3px; background: #5746D9"></span>
+<span style="width: 28px; height: 6px; border-radius: 3px; background: #D5D0C3"></span>
+<span style="width: 28px; height: 6px; border-radius: 3px; background: #D5D0C3"></span>
+</span>
+<span>2 of 4</span>
+</div>
+</header>
+<main style="max-width: 980px; margin: 0 auto; padding: 32px 40px 64px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; align-items: flex-start; gap: 16px">
+<div aria-hidden="true" style="width: 40px; height: 40px; border-radius: 50%; background: #5746D9; flex-shrink: 0; margin-top: 4px"></div>
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 500; font-size: 28px; line-height: 1.35">A metal spoon and a wooden spoon have lain in the same room all night. You pick up both. Which one is at the higher temperature?</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: center">
+
+<div style="flex: 1 1 300px; min-width: 0; max-width: 620px; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{ options }}" as="item" hint-placeholder-count="3">
+<button type="button" onClick="{{ item.pick }}" aria-pressed="{{ item.pressed }}" style="min-height: 56px; padding: 12px 18px; border-radius: 12px; text-align: left; font-size: 17px; color: #1D2026; border: 1.5px solid {{ item.border }}; background: {{ item.bg }}">{{ item.label }}</button>
+</sc-for>
+<label for="why" style="font-size: 14px; font-weight: 500; margin-top: 8px">Add a sentence if you like</label>
+<input id="why" type="text" placeholder="Why?" style="min-height: 48px; padding: 0 16px; border-radius: 10px; border: 1px solid #B9B3A3; font-size: 16px; font-family: inherit; box-sizing: border-box; width: 100%">
+</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+<a href="Topic.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 10px; background: #5746D9; color: #FFFFFF; font-size: 15px; font-weight: 500; text-decoration: none">Next</a>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { picked: 'C' };
+}
+renderVals() {
+const all = [
+{ id: 'A', label: 'A · the wooden one' },
+{ id: 'B', label: 'B · the metal one' },
+{ id: 'C', label: 'C · neither: they are the same' }
+];
+const picked = this.state.picked;
+const ink = (id) => (id === picked ? '#5746D9' : '#1D2026');
+return {
+sA: ink('A'),
+sB: ink('B'),
+sC: ink('C'),
+options: all.map((o) => ({
+label: o.label,
+pressed: o.id === picked ? 'true' : 'false',
+border: o.id === picked ? '#5746D9' : '#B9B3A3',
+bg: o.id === picked ? '#EEEBFC' : '#FFFFFF',
+pick: () => this.setState({ picked: o.id })
+}))
+};
+}
+}
+</script>
+</body>
+</html>

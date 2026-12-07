@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Whole paper: before you start</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 640px; height: 770px; box-sizing: border-box; padding: 28px; background: #F6F4EE">
+<div style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<div>
+<div style="font-size: 14px; color: #4A4F5A">Paper from 7 December · 9 questions · saved for a mock</div>
+<div aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; background: #5746D9; flex-shrink: 0; margin: 10px 0 6px"></div>
+<h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.3">Before you start</h1>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+<span id="where-label" style="font-size: 15px; font-weight: 500">Where are you writing?</span>
+<div role="group" aria-labelledby="where-label" style="display: flex; border: 1px solid #D5D0C3; border-radius: 10px; overflow: hidden; font-size: 14px">
+<span aria-current="true" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; background: #1D2026; color: #FFFFFF">On paper</span>
+<a href="WholeScreen.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; text-decoration: none; color: #4A4F5A">On screen</a>
+</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div>
+<div id="clock-label" style="font-size: 15px; font-weight: 500">Time it like the exam</div>
+<div style="font-size: 14px; color: #4A4F5A">Shows a clock.</div>
+</div>
+<button type="button" role="switch" aria-checked="{{ timedAria }}" aria-labelledby="clock-label" onClick="{{ toggleTimed }}" style="width: 56px; height: 44px; border: 0; background: transparent; padding: 6px 0; display: flex; align-items: center"><span style="width: 56px; height: 32px; border-radius: 999px; background: {{ trackBg }}; display: flex; align-items: center; padding: 3px; box-sizing: border-box; justify-content: {{ knobSide }}"><span style="width: 26px; height: 26px; border-radius: 50%; background: #FFFFFF"></span></span></button>
+</div>
+<div style="border-top: 1px solid #EFECE4; padding-top: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 15px; font-weight: 500">Before you hand in, check these three things</div>
+<ol style="margin: 0; padding-left: 22px; font-family: 'Source Serif 4', Georgia, serif; font-size: 17px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px"><li>The units, each time you put numbers in.</li><li>Lengths given in cm: change them to metres first.</li><li>When the question says "explain", give the reason as well as the result.</li></ol>
+<div style="font-size: 14px; color: #4A4F5A">These are the three things that have gone wrong most often in your own work.</div>
+</div>
+<a href="WholeOnPaper.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 12px; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Start</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":640,"height":770}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { way: 'through', timed: false };
+}
+renderVals() {
+const all = [
+{ id: 'through', title: 'Straight through', sub: "I stay quiet until you say you're done. Then we look at it together." },
+{ id: 'steps', title: 'A bit at a time', sub: 'One question, a word from me, then the next. Stop whenever you like.' }
+];
+const way = this.state.way;
+const timed = this.state.timed;
+return {
+ways: all.map((w) => ({
+title: w.title,
+sub: w.sub,
+pressed: w.id === way ? 'true' : 'false',
+border: w.id === way ? '#5746D9' : '#B9B3A3',
+bg: w.id === way ? '#EEEBFC' : '#FFFFFF',
+pick: () => this.setState({ way: w.id })
+})),
+timedAria: timed ? 'true' : 'false',
+trackBg: timed ? '#5746D9' : '#767B88',
+knobSide: timed ? 'flex-end' : 'flex-start',
+toggleTimed: () => this.setState({ timed: !timed })
+};
+}
+}
+</script>
+</body>
+</html>

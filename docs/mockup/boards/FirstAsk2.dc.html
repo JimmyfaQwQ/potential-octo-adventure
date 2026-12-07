@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>After the first feedback: question 2 of 3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="width: 580px; height: 560px; box-sizing: border-box; padding: 20px; background: #F6F4EE">
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; gap: 12px"><span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; background: #5746D9; flex-shrink: 0; display: inline-block"></span><p style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 19px; line-height: 1.45">{{ lead }}</p></div>
+<div style="display: {{ showQ }}; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><h1 style="margin: 0; font-size: 18px; font-weight: 600">{{ question }}</h1><span style="font-size: 13px; color: #4A4F5A; white-space: nowrap">{{ count }}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ options }}" as="item" hint-placeholder-count="3">
+<button type="button" onClick="{{ item.pick }}" style="min-height: 48px; padding: 0 18px; border-radius: 999px; border: 1.5px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-size: 16px">{{ item.label }}</button>
+</sc-for>
+</div>
+<div style="display: {{ showSyllabus }}"><a href="Syllabus.dc.html" style="font-size: 15px; color: #33278F; display: inline-flex; align-items: center; min-height: 44px">Pick from the whole syllabus</a></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A4F5A">{{ why }}</p>
+<div><button type="button" onClick="{{ notNow }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #4A4F5A; font-size: 15px; text-decoration: underline">Not now</button></div>
+</div>
+<div style="display: {{ showDone }}; flex-direction: column; gap: 14px">
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #33343C">{{ doneLine }}</p>
+<div><a href="Main.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 0; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Close</a></div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":580,"height":560}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = {"step": 1};
+}
+renderVals() {
+const s = this.state;
+const qs = [
+{ q: 'Which level are you taking?', opts: ['Standard', 'Higher', 'Not sure yet'], why: 'So I leave out what your course leaves out.' },
+{ q: 'When are your final exams?', opts: ['May 2027', 'November 2027', 'May 2028', 'Later, or not sure'], why: 'So I know how much time there is. I will not count down at you.' },
+{ q: "What's class on right now?", opts: ['Work, energy and power', 'Forces and momentum', 'Thermal energy transfers', 'Not sure'], why: 'The first one is my guess from the questions you have done.' }
+];
+const cur = qs[Math.min(s.step, 2)];
+const asking = !s.answered && !s.skipped;
+return {
+lead: asking ? ['Can I ask you one question?', 'Can I ask you one more question?', 'This is the last question I will ask.'][Math.min(s.step, 2)] : (s.skipped ? "No problem. I'll ask once more another day, then leave it." : 'Thanks.'),
+question: cur.q,
+count: '',
+options: cur.opts.map((o) => ({ label: o, pick: () => this.setState({ answered: true }) })),
+why: cur.why,
+showQ: asking ? 'flex' : 'none',
+showSyllabus: asking && s.step === 2 ? 'block' : 'none',
+showDone: asking ? 'none' : 'flex',
+doneLine: "You can change your answer on the About you page.",
+notNow: () => this.setState({ skipped: true })
+};
+}
+}
+</script>
+</body>
+</html>

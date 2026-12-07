@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arriving 1: before signing in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #F6F4EE">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 40px">
+<span style="font-weight: 600; font-size: 16px">[Name]</span>
+<a href="SignUp.dc.html" style="font-size: 15px; padding: 12px 0; color: #4A4F5A">I've been here before</a>
+</header>
+<main style="flex: 1; width: 100%; max-width: 860px; box-sizing: border-box; margin: 0 auto; padding: 40px 40px 40px; display: flex; flex-direction: column; gap: 20px">
+<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; background: #5746D9; flex-shrink: 0; display: inline-block"></span>
+<h1 style="margin: 8px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 500; font-size: 40px; line-height: 1.2">Bring a physics question. I'll keep you company while you work on it.</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #33343C; max-width: 640px">Show me your working whenever you like, finished or not. I don't give marks.</p>
+<div><a href="SignUp.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 0; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Start</a></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px">
+<div style="flex: 1 1 200px; min-width: 0; background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 14px; padding: 18px"><div style="font-size: 13px; color: #4A4F5A">First</div><div style="font-size: 17px; font-weight: 600; margin: 4px 0 6px">Bring it</div><div style="font-size: 15px; line-height: 1.5; color: #33343C">A photo or a PDF of whatever you are working on.</div></div><div style="flex: 1 1 200px; min-width: 0; background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 14px; padding: 18px"><div style="font-size: 13px; color: #4A4F5A">Then</div><div style="font-size: 17px; font-weight: 600; margin: 4px 0 6px">Work on it</div><div style="font-size: 15px; line-height: 1.5; color: #33343C">On your own paper, or on the page here.</div></div><div style="flex: 1 1 200px; min-width: 0; background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 14px; padding: 18px"><div style="font-size: 13px; color: #4A4F5A">Whenever</div><div style="font-size: 17px; font-weight: 600; margin: 4px 0 6px">Show me</div><div style="font-size: 15px; line-height: 1.5; color: #33343C">One thing that worked, one thing to try.</div></div>
+</div>
+<p style="margin: auto 0 0; padding-top: 24px; font-size: 14px; line-height: 1.6; color: #4A4F5A">Free for students, paid for by donations. <a href="#">See where the money goes</a> · <a href="#">Open source</a></p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

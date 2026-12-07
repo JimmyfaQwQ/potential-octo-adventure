@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your own strange question: asking it</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.paper{background-color:#FFFFFF;background-image:radial-gradient(#DAD6CB 1px,transparent 1px);background-size:24px 24px}
+</style>
+</helmet>
+<div style="width: 600px; height: 600px; box-sizing: border-box; padding: 20px; background: #F6F4EE">
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; font-family: Caveat, cursive; font-weight: 500; font-size: 42px; line-height: 1.1">What have you always wondered?</h1>
+<div>
+<label for="q" style="display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px">Your question</label>
+<input id="q" type="text" value="Could I charge my phone by dropping it?" style="width: 100%; box-sizing: border-box; min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #5746D9; font-family: inherit; font-size: 17px; color: #1D2026; background: #FFFFFF">
+<p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #4A4F5A">Any wording.</p>
+</div>
+<div>
+<p style="margin: 0 0 8px; font-size: 14px; font-weight: 500">Or take one of these</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-family: Caveat, cursive; font-size: 22px">How many balloons would lift me?</button><button type="button" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-family: Caveat, cursive; font-size: 22px">Could I outrun a raindrop?</button><button type="button" style="min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid #B9B3A3; background: #FFFFFF; color: #1D2026; font-family: Caveat, cursive; font-size: 22px">How hot is a pencil tip while I write?</button></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<a href="StrangePadEmpty.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 12px; background: #1D2026; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Start</a>
+<a href="StrangePadPen.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; font-size: 15px; color: #4A4F5A">Start with a pen</a>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

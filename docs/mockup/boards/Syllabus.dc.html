@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learn: pick from the syllabus</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F6F4EE;font-family:Inter,system-ui,sans-serif;color:#1D2026}
+a{color:#1D2026}a:hover{color:#5746D9}
+button{font-family:inherit;cursor:pointer}
+.t{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #B9B3A3;background:#FFFFFF;font-size:14px;text-decoration:none;color:#1D2026}
+.hl{font-size:12px;color:#4A4F5A}
+.pg{width:8px;height:8px;border-radius:50%;background:#5746D9}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F6F4EE">
+<header style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 40px; border-bottom: 1px solid #E3DFD4">
+<a href="Main.dc.html" style="font-weight: 600; font-size: 16px; text-decoration: none">[Name]</a>
+<nav aria-label="Main" style="display: flex; gap: 28px; font-size: 15px">
+<a href="PracticeHome.dc.html" style="text-decoration: none; padding: 12px 0">Practice</a>
+<a href="Learn.dc.html" aria-current="page" style="text-decoration: none; padding: 12px 0; font-weight: 600; border-bottom: 2px solid #1D2026">Learn</a>
+<a href="AboutYou.dc.html" style="text-decoration: none; padding: 12px 0">You</a>
+</nav>
+</header>
+<main style="max-width: 1100px; margin: 0 auto; padding: 28px 40px 56px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px">
+<div>
+<a href="Learn.dc.html" style="font-size: 14px; color: #4A4F5A; display: inline-block; padding: 8px 0">Back</a>
+<h1 style="margin: 0; font-size: 28px; font-weight: 600">Pick what you want to look at</h1>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; font-size: 14px; color: #4A4F5A">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span class="pg" aria-hidden="true"></span>you have a page</span>
+<label for="find" style="position: absolute; left: -9999px">Find a topic</label>
+<input id="find" type="text" placeholder="Find a topic" style="min-height: 44px; width: 200px; padding: 0 14px; border-radius: 10px; border: 1px solid #B9B3A3; font-size: 15px; font-family: inherit; box-sizing: border-box">
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px">
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Space, time and motion</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="t" href="Explore.dc.html">Kinematics</a>
+<a class="t" href="#forces" aria-expanded="true" style="border-color: #5746D9; background: #EEEBFC">Forces and momentum</a>
+<a class="t" href="Explore.dc.html"><span class="pg" aria-hidden="true"></span>Work, energy and power</a>
+<a class="t" href="Explore.dc.html">Rigid body mechanics <span class="hl">Higher</span></a>
+<a class="t" href="Explore.dc.html">Relativity <span class="hl">Higher</span></a>
+</div>
+<div id="forces" style="background: #F6F4EE; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #4A4F5A">Which part of forces and momentum?</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="t" href="Explore.dc.html">Newton's laws</a>
+<a class="t" href="Explore.dc.html">Momentum and impulse</a>
+<a class="t" href="Explore.dc.html"><span class="pg" aria-hidden="true"></span>Circular motion</a>
+<a class="t" href="Explore.dc.html">Not sure, start anywhere</a>
+</div>
+</div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">The particulate nature of matter</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="t" href="Explore.dc.html">Thermal energy transfers</a>
+<a class="t" href="Explore.dc.html">Greenhouse effect</a>
+<a class="t" href="Explore.dc.html">Gas laws</a>
+<a class="t" href="Explore.dc.html">Thermodynamics <span class="hl">Higher</span></a>
+<a class="t" href="Explore.dc.html">Current and circuits</a>
+</div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Wave behaviour</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="t" href="Explore.dc.html"><span class="pg" aria-hidden="true"></span>Simple harmonic motion</a>
+<a class="t" href="Explore.dc.html">Wave model</a>
+<a class="t" href="Explore.dc.html">Wave phenomena</a>
+<a class="t" href="Explore.dc.html">Standing waves and resonance</a>
+<a class="t" href="Explore.dc.html">Doppler effect</a>
+</div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Fields</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="t" href="Explore.dc.html">Gravitational fields</a>
+<a class="t" href="Explore.dc.html"><span class="pg" aria-hidden="true"></span>Electric and magnetic fields</a>
+<a class="t" href="Explore.dc.html">Motion in electromagnetic fields</a>
+<a class="t" href="Explore.dc.html">Induction <span class="hl">Higher</span></a>
+</div>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #E3DFD4; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Nuclear and quantum physics</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="t" href="Explore.dc.html">Structure of the atom</a>
+<a class="t" href="Explore.dc.html">Quantum physics <span class="hl">Higher</span></a>
+<a class="t" href="Explore.dc.html">Radioactive decay</a>
+<a class="t" href="Explore.dc.html">Fission</a>
+<a class="t" href="Explore.dc.html">Fusion and stars</a>
+</div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
