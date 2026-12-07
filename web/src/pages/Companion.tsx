@@ -454,7 +454,7 @@ export function Companion({
     if (corner.at === "same") {
       // Board: SamePage. The direction is what the student was left with; a
       // reply without one is quoted whole.
-      const last = readAnswer(corner.answer, true).lines;
+      const { lines: last, shape: lastShape } = readAnswer(corner.answer, true);
       const directions = directionsOf(last);
       const whole = last.find((line) => line.tag !== "note");
       return (
@@ -471,7 +471,17 @@ export function Companion({
           {directions.length === 0 && whole && "text" in whole && (
             <p className="companion-sentence">“{sentence(whole.text)}”</p>
           )}
-          <div className="companion-actions">{backButton}</div>
+          {/* The board draws this card for a direction only. When what still
+              stands is "Nothing I'd change", the way out that PracticeComplete
+              gave stays: otherwise one "Back to it" loses it for good. */}
+          <div className="companion-actions">
+            {backButton}
+            {lastShape === "complete" && (
+              <Link className="companion-secondary" to="/desk">
+                {fromBoards.thatsItForNow}
+              </Link>
+            )}
+          </div>
         </section>
       );
     }
