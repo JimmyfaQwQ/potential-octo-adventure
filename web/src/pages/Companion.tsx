@@ -1,0 +1,396 @@
+import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
+import { type Note, placeNotes, sentLines } from "../canvas/notes";
+import { linesOf, renderPageImage } from "../canvas/page-image";
+import { measured } from "../canvas/typed";
+import type { OpenInkPage } from "../canvas/useInkPage";
+import { PRODUCT_NAME } from "../config";
+import { changedFromBoards, drafts, fromBoards } from "../copy/practice";
+import { look, readAnswer } from "../look";
+import "./Companion.css";
+
+/**
+ * The companion's corner of the question page, and its notes on the paper
+ * (docs/spec.md, "伴侣的角落", "反馈", "等待").
+ *
+ * Boards: Practice (the button), PracticeReading and PracticeReading2 (it is
+ * reading), PracticeFeedback, PracticeOffTrack and PracticeComplete (what it
+ * says), PracticeNotes (its notes folded away), ReadFail, TapEmpty,
+ * CeilingNear and CeilingHit.
+ *
+ * Who speaks: the companion says what it sees in the working, in its own
+ * card. That it could not finish, that today's looks are used up, and what
+ * to do when someone may be in danger are said by the site, in a white card
+ * marked "From [Name]" (docs/rules.md, "谁在说话").
+ *
+ * Left out because their features are not built yet: Explore this concept,
+ * Another way to see it, Didn't help, On to (b), Compare with the mark
+ * scheme, Stuck?, and the links on CeilingHit. A note sits beside its line;
+ * the underline the boards draw under one number inside a line is not drawn,
+ * because the companion can only point at a whole line.
+ */
+
+type Corner =
+  | { at: "idle" }
+  /** The page has been sent. `answer` is what has arrived so far. */
+  | { at: "reading"; answer: string }
+  /** `firstLook`: the companion's first feedback on this question. `near`: the site's heads-up is due. */
+  | { at: "answer"; answer: string; firstLook: boolean; near: boolean }
+  | { at: "failed" }
+  | { at: "ceiling" }
+  /** Nothing on the page: the companion asks instead of reading. No look is used. */
+  | { at: "empty" };
+
+/** Kept in this browser: the day the site last gave its "a few more times today" heads-up. */
+const NEAR_SAID = "ceiling-near-said";
+
+function nearSaidToday(): boolean {
+  try {
+    return localStorage.getItem(NEAR_SAID) === new Date().toDateString();
+  } catch {
+    return false;
+  }
+}
+
+function rememberNearSaid() {
+  try {
+    localStorage.setItem(NEAR_SAID, new Date().toDateString());
+  } catch {
+    // Without storage the heads-up may be given again today.
+  }
+}
+
+export interface CompanionProps {
+  questionId: string;
+  ink: OpenInkPage;
+  /** Today's looks were already used up when the page opened. */
+  ceilingReached: boolean;
+  /** Goes up whenever the ink or the typing changed, so the notes find their lines again. */
+  changes: number;
+  /** The page calls what is put here on every redraw, so the notes follow the paper. */
+  follow: RefObject<(() => void) | null>;
+  /** Another card is using the bottom left corner. */
+  cornerTaken: boolean;
+}
+
+export function Companion({ questionId, ink, ceilingReached, changes, follow, cornerTaken }: CompanionProps) {
+  const { page, typed, view, companion, changed } = ink;
+  const [corner, setCorner] = useState<Corner>({ at: "idle" });
+  const [notes, setNotes] = useState<Note[]>(companion.notes);
+  /** Folded notes the student has opened to read again, by their place in `notes`. */
+  const [opened, setOpened] = useState<number[]>([]);
+  const [reached, setReached] = useState(ceilingReached);
+  const cancel = useRef<AbortController | null>(null);
+  const layer = useRef<HTMLDivElement>(null);
+
+  // While the companion is reading or has just spoken, its notes are written
+  // out on the paper. Afterwards each folds into a "note" tag on its line.
+  const unfolded = corner.at === "reading" || corner.at === "answer";
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` says the page, which is changed in place, is different now
+  const placed = useMemo(
+    () => placeNotes(notes, linesOf(page, measured(typed.lines)), typed.lines),
+    [notes, page, typed, changes],
+  );
+
+  /** Puts each note beside its line, wherever the paper has been moved or zoomed to. */
+  const place = useCallback(() => {
+    const elements = layer.current?.children;
+    if (!elements) return;
+    placed.forEach(({ rect }, index) => {
+      const element = elements[index] as HTMLElement | undefined;
+      if (!element) return;
+      const [right, middle] = view.toScreen(rect[2], (rect[1] + rect[3]) / 2) as unknown as [number, number];
+      element.style.left = `${right + 14 * view.scale}px`;
+      element.style.top = `${middle}px`;
+      // The notes are handwriting on the paper, so they grow and shrink with it.
+      element.style.setProperty("--note-size", `${26 * view.scale}px`);
+    });
+  }, [placed, view]);
+
+  // After every render, not only when the lines moved: folding a note into a
+  // tag, or opening one, puts a new element on the page that has no place yet.
+  useLayoutEffect(() => {
+    follow.current = place;
+    place();
+  });
+  useLayoutEffect(
+    () => () => {
+      follow.current = null;
+    },
+    [follow],
+  );
+
+  /** Replaces the notes, here and in what gets saved with the page. */
+  function keepNotes(next: Note[]) {
+    companion.notes = next;
+    setNotes(next);
+    setOpened([]);
+  }
+
+  async function show() {
+    if (page.isEmpty() && typed.lines.length === 0) {
+      setCorner({ at: "empty" });
+      return;
+    }
+    if (reached) {
+      setCorner({ at: "ceiling" });
+      return;
+    }
+    const typedNow = typed.lines;
+    const image = await renderPageImage(page, { typed: measured(typedNow) });
+    if (!image) {
+      setCorner({ at: "empty" });
+      return;
+    }
+    // The companion's line numbers mean the lines as they are in this image.
+    // The student may go on writing while it reads.
+    const sent = sentLines(image.lines, typedNow);
+    const firstLook = !companion.looked;
+
+    const notesIn = (answer: string, whole: boolean): Note[] => {
+      const { lines } = readAnswer(answer, whole);
+      const arrow = !lines.some((line) => line.tag === "complete");
+      return lines.flatMap((line) => {
+        const beside = line.tag === "note" ? sent[line.line - 1] : undefined;
+        return line.tag === "note" && beside ? [{ text: line.text, arrow, ...beside }] : [];
+      });
+    };
+
+    // The notes from the last look were about the page as it was then. They
+    // come off while the companion reads, and stay off once it has answered.
+    // A look that is cancelled or fails puts them back, since nothing replaced them.
+    const before = companion.notes;
+    keepNotes([]);
+    const controller = new AbortController();
+    cancel.current = controller;
+    setCorner({ at: "reading", answer: "" });
+
+    let latest = "";
+    let shown = 0;
+    const result = await look(questionId, image.blob, controller.signal, (answer) => {
+      latest = answer;
+      setCorner({ at: "reading", answer });
+      const arrived = notesIn(answer, false);
+      if (arrived.length !== shown) {
+        shown = arrived.length;
+        setNotes(arrived);
+      }
+    });
+    cancel.current = null;
+
+    if (result.kind === "done" && readAnswer(latest, true).shape) {
+      const { shape } = readAnswer(latest, true);
+      keepNotes(notesIn(latest, true));
+      if (shape === "direction" || shape === "complete") companion.looked = true;
+      const near = result.near && !nearSaidToday();
+      if (near) rememberNearSaid();
+      if (result.reached) setReached(true);
+      setCorner({ at: "answer", answer: latest, firstLook, near });
+    } else if (result.kind === "ceiling") {
+      keepNotes(before);
+      setReached(true);
+      setCorner({ at: "ceiling" });
+    } else if (result.kind === "cancelled") {
+      keepNotes(before);
+      setCorner({ at: "idle" });
+    } else {
+      // The companion could not finish, or what came back was not an answer it is allowed to give.
+      keepNotes(before);
+      setCorner({ at: "failed" });
+    }
+    changed();
+  }
+
+  const backToIt = () => setCorner({ at: "idle" });
+
+  function clearNotes() {
+    keepNotes([]);
+    changed();
+  }
+
+  const backButton = (
+    <button className="companion-primary" type="button" onClick={backToIt}>
+      {fromBoards.backToIt}
+    </button>
+  );
+
+  /** A card in the site's voice. */
+  const siteCard = (title: string | null, sentences: string[], actions: React.ReactNode) => (
+    <section className="site-card" aria-label={`From ${PRODUCT_NAME}`} aria-live="polite">
+      <div className="site-card-from">From {PRODUCT_NAME}</div>
+      {title && <h2>{title}</h2>}
+      {sentences.map((sentence) => (
+        <p key={sentence}>{sentence}</p>
+      ))}
+      <div className="companion-actions">{actions}</div>
+    </section>
+  );
+
+  const siteBack = (
+    <button className="site-card-primary" type="button" onClick={backToIt}>
+      {fromBoards.backToIt}
+    </button>
+  );
+
+  const emptyCard = (
+    <div className="empty-bubble-row">
+      <div className="empty-bubble" role="status">
+        <p>{fromBoards.emptyPage.question}</p>
+        <div className="companion-actions">
+          <button className="empty-bubble-answer" type="button" onClick={backToIt}>
+            {fromBoards.emptyPage.justThinking}
+          </button>
+        </div>
+      </div>
+      <span className="corner-dot corner-dot-large" aria-hidden="true" />
+    </div>
+  );
+
+  function cornerContent() {
+    if (corner.at === "idle") {
+      return (
+        <button className="show-working" type="button" onClick={() => void show()}>
+          <span className={reached ? "corner-dot corner-dot-hollow" : "corner-dot"} aria-hidden="true" />
+          {fromBoards.showWorking}
+        </button>
+      );
+    }
+
+    if (corner.at === "reading") {
+      const first = readAnswer(corner.answer, false).lines.find(
+        (line) => line.tag !== "note" && line.tag !== "safety" && line.tag !== "empty",
+      );
+      // Board PracticeReading: nothing has arrived yet, and the student can still cancel.
+      if (!first) {
+        return (
+          <div className="reading-pill" role="status">
+            <span className="corner-dot" aria-hidden="true" />
+            {fromBoards.reading}
+            <button className="reading-cancel" type="button" onClick={() => cancel.current?.abort()}>
+              {fromBoards.cancel}
+            </button>
+          </div>
+        );
+      }
+      // Board PracticeReading2: the first sentence is here, more is coming.
+      return (
+        <section className="companion-card" aria-label={fromBoards.companionLabel} aria-live="polite">
+          <div className="companion-said">
+            <span className="corner-dot" aria-hidden="true" />
+            <p>{first.text}</p>
+          </div>
+          <p className="companion-more" role="img" aria-label={fromBoards.moreIsComing}>
+            <span />
+            <span />
+            <span />
+          </p>
+        </section>
+      );
+    }
+
+    if (corner.at === "failed") {
+      return siteCard(
+        null,
+        [changedFromBoards.readFail, fromBoards.readFail.unchanged],
+        <>
+          <button className="site-card-primary" type="button" onClick={() => void show()}>
+            {fromBoards.readFail.tryAgain}
+          </button>
+          <button className="site-card-quiet" type="button" onClick={backToIt}>
+            {fromBoards.readFail.notNow}
+          </button>
+        </>,
+      );
+    }
+
+    if (corner.at === "ceiling") {
+      return siteCard(
+        fromBoards.ceilingHit.title,
+        [fromBoards.ceilingHit.body, fromBoards.ceilingHit.unchanged],
+        siteBack,
+      );
+    }
+
+    if (corner.at === "empty") return emptyCard;
+
+    const { lines, shape } = readAnswer(corner.answer, true);
+    const text = (tag: string) => {
+      const line = lines.find((each) => each.tag === tag);
+      return line && "text" in line ? line.text : "";
+    };
+
+    if (shape === "empty") return emptyCard;
+    if (shape === "safety") return siteCard(null, [drafts.safety], siteBack);
+
+    const said = shape === "direction" ? text("good") : text(shape ?? "");
+    return (
+      <>
+        <section className="companion-card" aria-label={fromBoards.feedbackLabel} aria-live="polite">
+          <div className="companion-said">
+            <span className="corner-dot" aria-hidden="true" />
+            <p>{said}</p>
+          </div>
+          {shape === "direction" && (
+            <p className="companion-sentence">
+              {fromBoards.oneThingToTry} {text("try")}
+            </p>
+          )}
+          {corner.firstLook && (shape === "direction" || shape === "complete") && (
+            <p className="companion-aside">{fromBoards.noMarkScheme}</p>
+          )}
+          <div className="companion-actions">
+            {backButton}
+            {shape === "complete" && (
+              <Link className="companion-secondary" to="/desk">
+                {fromBoards.thatsItForNow}
+              </Link>
+            )}
+          </div>
+        </section>
+        {corner.near && (
+          <section className="site-card" aria-label={`From ${PRODUCT_NAME}`}>
+            <div className="site-card-from">From {PRODUCT_NAME}</div>
+            <p>{fromBoards.ceilingNear}</p>
+          </section>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div ref={layer} className="notes-layer">
+        {placed.map(({ note }, index) => {
+          const key = `${note.strokes.join(",")}|${note.typed.map((each) => each.id).join(",")}|${note.text}`;
+          const words = `${note.arrow ? "← " : ""}${note.text}`;
+          if (unfolded) {
+            return (
+              <span key={key} className="paper-note">
+                {words}
+              </span>
+            );
+          }
+          const isOpen = opened.includes(index);
+          return (
+            <button
+              key={key}
+              type="button"
+              className={isOpen ? "paper-note paper-note-open" : "note-tag"}
+              aria-label={isOpen ? drafts.noteLabel : fromBoards.noteTagLabel}
+              onClick={() => setOpened(isOpen ? opened.filter((each) => each !== index) : [...opened, index])}
+            >
+              {isOpen ? words : fromBoards.noteTag}
+            </button>
+          );
+        })}
+      </div>
+      {corner.at === "idle" && placed.length > 0 && !cornerTaken && (
+        <button className="button-quiet clear-notes" type="button" onClick={clearNotes}>
+          {fromBoards.clearNotes}
+        </button>
+      )}
+      <div className="corner">{cornerContent()}</div>
+    </>
+  );
+}

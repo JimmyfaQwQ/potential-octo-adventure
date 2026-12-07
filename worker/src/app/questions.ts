@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import type { Config } from "../config";
-import type { Database, FileStore, JobQueue } from "../ports";
+import type { Database, FileStore, JobQueue, ModelEvent } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
+import { type LookEvent, lookRequest } from "./look";
+import { CeilingReached, type ModelEntry } from "./model-entry";
 
 /**
  * The questions a student brought (docs/spec.md, "带题来" and "我的题").
@@ -19,6 +21,10 @@ export interface QuestionDeps {
   db: Database;
   files: FileStore;
   jobs: JobQueue;
+  /** The only way to the model. */
+  entry: ModelEntry;
+  /** companion/instructions.md, whole. */
+  instructions: string;
   config: Config;
   now: () => Date;
 }
@@ -38,7 +44,7 @@ function sniff(bytes: Uint8Array): ImageType | null {
 }
 
 export function createQuestionRoutes(deps: QuestionDeps) {
-  const { db, files, jobs, config, now } = deps;
+  const { db, files, jobs, entry, instructions, config, now } = deps;
   const maxBytes = config.upload.maxImageBytes;
 
   /** Where a question's page of ink is kept. */
@@ -101,7 +107,93 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         );
         const row = rows[0];
         if (!row) return c.json({ error: "not_found" as const }, 404);
-        return c.json({ id: row.id, createdAt: row.created_at });
+        // The page shows the companion's dot hollow once the day's looks are
+        // used up. It is told only that, never a count (docs/rules.md).
+        const { reached } = await entry.allowance(c.var.user);
+        return c.json({ id: row.id, createdAt: row.created_at, ceilingReached: reached });
+      })
+
+      // "Show my working". The request body is the page of working as a PNG,
+      // which the browser rendered (docs/engineering.md, "给伴侣看一页"). The
+      // companion's answer streams back as one LookEvent per line.
+      .post("/:id/look", async (c) => {
+        const { rows } = await db.query<{ image_key: string }>(
+          `SELECT image_key FROM questions WHERE id = ? AND user_id = ?`,
+          [c.req.param("id"), c.var.user.userId],
+        );
+        const photo = rows[0] ? await files.get(rows[0].image_key) : null;
+        if (!photo) return c.json({ error: "not_found" as const }, 404);
+
+        const page = new Uint8Array(await c.req.arrayBuffer());
+        if (sniff(page) !== "image/png") return c.json({ error: "not_a_page" as const }, 400);
+        if (page.length > maxBytes) return c.json({ error: "too_large" as const, maxBytes }, 413);
+
+        const events = entry.stream(c.var.user, {
+          purpose: "look",
+          prepared: false,
+          request: lookRequest(
+            instructions,
+            {
+              mediaType: photo.contentType as ImageType,
+              data: new Uint8Array(await new Response(photo.body).arrayBuffer()),
+            },
+            { mediaType: "image/png", data: page },
+          ),
+          // The student pressing Cancel closes the request, which stops the model.
+          signal: c.req.raw.signal,
+        });
+
+        // The first event is awaited before anything is sent, so that the two
+        // refusals a look can meet at its start have a proper status.
+        let waiting: IteratorResult<ModelEvent> | null;
+        try {
+          waiting = await events.next();
+        } catch (error) {
+          if (error instanceof CeilingReached) return c.json({ error: "ceiling_reached" as const }, 429);
+          console.error("a look failed before its first word", error);
+          return c.json({ error: "read_failed" as const }, 502);
+        }
+
+        const encoder = new TextEncoder();
+        const line = (event: LookEvent) => encoder.encode(`${JSON.stringify(event)}\n`);
+        const user = c.var.user;
+
+        const body = new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            try {
+              const next = waiting ?? (await events.next());
+              waiting = null;
+              if (next.done) {
+                controller.close();
+              } else if (next.value.type === "text") {
+                controller.enqueue(line({ type: "text", text: next.value.text }));
+              } else {
+                // The answer is whole. Let the entry point write it to the
+                // accounts before asking how many looks are left.
+                await events.next();
+                const allowance = await entry.allowance(user);
+                controller.enqueue(line({ type: "done", near: allowance.near, reached: allowance.reached }));
+                controller.close();
+              }
+            } catch (error) {
+              // The entry point has already recorded the failure, and that this look does not count.
+              console.error("a look failed partway", error);
+              try {
+                controller.enqueue(line({ type: "failed" }));
+                controller.close();
+              } catch {
+                // The student cancelled: nobody is reading any more.
+              }
+            }
+          },
+          async cancel() {
+            await events.return(undefined);
+          },
+        });
+
+        return new Response(body, {
+          headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+        });
       })
 
       // The photo, as it was uploaded.

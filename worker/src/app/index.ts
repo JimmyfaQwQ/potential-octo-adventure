@@ -19,6 +19,12 @@ import { createQuestionRoutes } from "./questions";
 export interface AppDeps {
   ports: Ports;
   config: Config;
+  /**
+   * The companion's instruction file (companion/instructions.md), whole. It
+   * is handed in because reading a file is something each platform does its
+   * own way.
+   */
+  instructions: string;
   /** The clock. Tests replace it to move between days. */
   now?: () => Date;
   /**
@@ -28,7 +34,13 @@ export interface AppDeps {
   clientAddress?: (request: Request) => string | null;
 }
 
-export function createApp({ ports, config, now = () => new Date(), clientAddress = () => null }: AppDeps) {
+export function createApp({
+  ports,
+  config,
+  instructions,
+  now = () => new Date(),
+  clientAddress = () => null,
+}: AppDeps) {
   const entry = createModelEntry({ db: ports.db, model: ports.model, config, now });
 
   const app = new Hono().basePath("/api");
@@ -42,7 +54,15 @@ export function createApp({ ports, config, now = () => new Date(), clientAddress
     .route("/auth", createAuthRoutes({ db: ports.db, mail: ports.mail, config, now, clientAddress }))
     .route(
       "/questions",
-      createQuestionRoutes({ db: ports.db, files: ports.files, jobs: ports.jobs, config, now }),
+      createQuestionRoutes({
+        db: ports.db,
+        files: ports.files,
+        jobs: ports.jobs,
+        entry,
+        instructions,
+        config,
+        now,
+      }),
     )
     .notFound((c) => c.json({ error: "not_found" as const }, 404));
 }

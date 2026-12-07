@@ -1,3 +1,6 @@
+// The instruction file is bundled into the Worker as text. It lives at the
+// top of the repository because it is public and the eval scripts read it too.
+import instructions from "../../companion/instructions.md?raw";
 import { d1Database } from "./adapters/cloudflare/d1";
 import { cloudflareMailer } from "./adapters/cloudflare/email";
 import { cloudflareJobQueue, consumeBatch } from "./adapters/cloudflare/queues";
@@ -48,7 +51,7 @@ export function buildPorts(env: WorkerEnv, config: Config): Ports {
     files: env.FILES ? r2FileStore(env.FILES) : filesNotConfigured,
     jobs: cloudflareJobQueue(env.JOBS as Queue<Job>),
     mail: env.EMAIL ? cloudflareMailer(env.EMAIL, config.mailFrom) : emailNotConfigured,
-    model: selectModel(config.model, env),
+    model: selectModel(config.model, env, { fakeWordDelayMs: config.fakeWordDelayMs }),
   };
 }
 
@@ -57,7 +60,7 @@ function build(env: WorkerEnv) {
   const ports = buildPorts(env, config);
   // Cloudflare puts the visitor's address in this header on every request.
   const clientAddress = (request: Request) => request.headers.get("CF-Connecting-IP");
-  return { ports, app: createApp({ ports, config, clientAddress }) };
+  return { ports, app: createApp({ ports, config, instructions, clientAddress }) };
 }
 
 // `env` is the same object for the life of an isolate, so the app and its

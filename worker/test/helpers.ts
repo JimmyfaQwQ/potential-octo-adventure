@@ -20,6 +20,7 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
 
   const app = createApp({
     config,
+    instructions: "The instruction file, as the tests know it.",
     now: () => new Date(time),
     clientAddress: (request) => request.headers.get("x-test-address"),
     ports: {

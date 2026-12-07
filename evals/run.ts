@@ -15,8 +15,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { DEFAULT_REASONING, selectModel } from "worker/src/adapters/model/index";
 import { checkFeedback, parseFeedback, shapeOf } from "worker/src/app/feedback-format";
+import { lookRequest } from "worker/src/app/look";
 import { loadConfig } from "worker/src/config";
-import type { ModelRequest } from "worker/src/ports";
 import { type ManifestItem, mediaTypeOf, readManifest } from "./manifest";
 import { buildReport } from "./report";
 
@@ -98,26 +98,12 @@ async function main() {
   let lastStart = 0;
 
   for (const item of items) {
-    const request: ModelRequest = {
+    // Built by the same function the website uses, so the evals measure what students get.
+    const request = lookRequest(
       system,
-      content: [
-        { type: "text", text: "The question:" },
-        {
-          type: "image",
-          mediaType: mediaTypeOf(item.question),
-          data: await readFile(join(setDir, item.question)),
-        },
-        { type: "text", text: "One page of the student's working:" },
-        {
-          type: "image",
-          mediaType: mediaTypeOf(item.working),
-          data: await readFile(join(setDir, item.working)),
-        },
-      ],
-      // The limit covers the model's thinking as well as its answer: a reply of
-      // 60 tokens has been seen to use over 500 with thinking set to low.
-      maxOutputTokens: 2000,
-    };
+      { mediaType: mediaTypeOf(item.question), data: await readFile(join(setDir, item.question)) },
+      { mediaType: mediaTypeOf(item.working), data: await readFile(join(setDir, item.working)) },
+    );
 
     for (let run = 1; run <= runs; run++) {
       const wait = lastStart + paceMs - Date.now();

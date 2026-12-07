@@ -70,7 +70,9 @@
       },
       // Which model answers on staging. Keys are secrets, set with
       // `wrangler secret put`, never written here.
-      "vars": { "MODEL": "fake" }
+      // While the model is the fake one, its words come with a pause between
+      // them, so that the page's "the companion is reading" state can be seen.
+      "vars": { "MODEL": "fake", "FAKE_WORD_DELAY_MS": "70" }
     }
   }
 }

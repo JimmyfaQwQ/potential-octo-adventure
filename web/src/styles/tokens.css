@@ -21,6 +21,8 @@
   --color-companion-text: #33278f; /* its sentences and links */
   --color-companion-surface: #eeebfc;
   --color-companion-border: #c9c2f2;
+  /* The middle of the three "more is coming" dots (board: PracticeReading2). */
+  --color-companion-mid: #9a93ee;
   --color-signed-rule: #b9892e;
   --color-signed-name: #6b4e0f;
 

@@ -1,0 +1,344 @@
+/*
+ * The companion's corner and its notes. Values are the boards': Practice,
+ * PracticeReading, PracticeReading2, PracticeFeedback, PracticeComplete,
+ * PracticeNotes, ReadFail, TapEmpty, CeilingNear and CeilingHit.
+ */
+
+/* The bottom right of the paper belongs to the companion. */
+.corner {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  width: 400px;
+  max-width: calc(100% - 48px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  /* The paper under the empty part of the corner can still be written on. */
+  pointer-events: none;
+}
+
+.corner > * {
+  pointer-events: auto;
+}
+
+.corner-dot {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--color-companion);
+}
+
+.corner-dot-large {
+  width: 40px;
+  height: 40px;
+}
+
+/* Today's looks are used up: "伴侣的圆点变为空心" (docs/spec.md, "上限与资金"). */
+.corner-dot-hollow {
+  background: transparent;
+  border: 2px solid var(--color-companion);
+}
+
+/* Board: Practice. */
+.show-working {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 18px 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--color-companion-border);
+  background: var(--color-surface);
+  color: var(--color-companion-text);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Board: PracticeReading. */
+.reading-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 6px 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--color-companion-border);
+  background: var(--color-companion-surface);
+  color: var(--color-companion-text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.reading-cancel {
+  min-height: var(--size-tap);
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--color-companion-text);
+  font-size: 14px;
+  font-weight: 400;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Boards: PracticeReading2, PracticeFeedback, PracticeComplete. What the companion says. */
+.companion-card {
+  width: 380px;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: var(--color-companion-surface);
+  border: 1px solid var(--color-companion-border);
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.companion-said {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.companion-said p,
+.companion-sentence {
+  margin: 0;
+  font-family: var(--font-companion);
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--color-text);
+}
+
+/* Board: NoScheme. */
+.companion-aside {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
+
+/* Board: PracticeReading2, the three dots that say more is coming. */
+.companion-more {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.companion-more span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-companion);
+}
+
+.companion-more span:nth-child(2) {
+  background: var(--color-companion-mid);
+}
+
+.companion-more span:nth-child(3) {
+  background: var(--color-companion-border);
+}
+
+.companion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.companion-primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-companion);
+  color: var(--color-surface);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.companion-secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-companion-border);
+  background: var(--color-surface);
+  color: var(--color-companion-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.companion-secondary:hover {
+  color: var(--color-companion-text);
+}
+
+/* Boards: CeilingHit, CeilingNear. What the site says, in the companion's corner. */
+.site-card {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.site-card-from {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.site-card h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.site-card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
+
+.site-card-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-tap);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.site-card-quiet {
+  min-height: var(--size-tap);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Board: TapEmpty. */
+.empty-bubble-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.empty-bubble {
+  min-width: 0;
+  background: var(--color-companion-surface);
+  border: 1px solid var(--color-companion-border);
+  border-radius: 18px 18px 4px 18px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.empty-bubble p {
+  margin: 0;
+  font-family: var(--font-companion);
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.empty-bubble-answer {
+  min-height: var(--size-tap);
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--color-companion-border);
+  background: var(--color-surface);
+  color: var(--color-companion-text);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* The notes sit over the paper. Companion.tsx puts each beside its line. */
+.notes-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Board: PracticeFeedback. The companion's handwriting beside a line. */
+.paper-note {
+  position: absolute;
+  transform: translateY(-50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-hand);
+  font-size: var(--note-size, 26px);
+  line-height: 1.2;
+  color: var(--color-companion);
+  white-space: nowrap;
+}
+
+/* A folded note the student opened again; pressing it folds it back. */
+.paper-note-open {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Board: PracticeNotes. */
+.note-tag {
+  position: absolute;
+  transform: translateY(-50%);
+  min-height: var(--size-tap);
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-companion-border);
+  background: var(--color-companion-surface);
+  color: var(--color-companion-text);
+  font-size: 13px;
+  font-weight: 500;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.clear-notes {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+}
+
+.show-working:focus-visible,
+.reading-cancel:focus-visible,
+.companion-primary:focus-visible,
+.companion-secondary:focus-visible,
+.site-card-primary:focus-visible,
+.site-card-quiet:focus-visible,
+.empty-bubble-answer:focus-visible,
+.note-tag:focus-visible,
+.paper-note-open:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}

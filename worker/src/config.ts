@@ -28,11 +28,17 @@ export interface Config {
 
   /**
    * Whether a look the student cancelled still uses up one of the day's
-   * looks. Not decided yet. It defaults to true because the ceiling exists to
-   * guard the pool against scripts, and a script could otherwise cancel every
-   * call just before it ends.
+   * looks. Decided on 2026-12-07: it does. The request has already gone to
+   * the model and been paid for, and a script could otherwise cancel every
+   * call just before it ends and never reach the ceiling.
    */
   cancelledLooksCount: boolean;
+
+  /**
+   * Development only: the pause between the fake model's words, so that the
+   * page's "the companion is reading" state can be seen. 0 in tests.
+   */
+  fakeWordDelayMs: number;
 
   /** Fixed at "on_tap" for the first milestone: nothing is prepared ahead. */
   eagerness: Eagerness;
@@ -108,14 +114,17 @@ export interface ConfigVars {
   /** Addresses separated by commas or spaces. See `signIn.allowedEmails`. */
   SIGN_IN_ALLOWED_EMAILS?: string;
   DEV_TOKEN?: string;
+  /** Milliseconds. See `fakeWordDelayMs`. */
+  FAKE_WORD_DELAY_MS?: string;
 }
 
 export function loadConfig(vars: ConfigVars): Config {
   return {
     productName: "[Name]",
     dailyLookLimit: 120,
-    nearCeilingRemaining: 5,
+    nearCeilingRemaining: 10,
     cancelledLooksCount: true,
+    fakeWordDelayMs: Number(vars.FAKE_WORD_DELAY_MS) || 0,
     eagerness: "on_tap",
     model: vars.MODEL || "fake",
     prices: {

@@ -14,6 +14,7 @@ import { type OpenInkPage, useInkPage } from "../canvas/useInkPage";
 import { Toolbar } from "../components/Toolbar";
 import { fromBoards as deskCopy } from "../copy/desk";
 import { drafts, firstMilestone, fromBoards } from "../copy/practice";
+import { Companion } from "./Companion";
 import "./QuestionPage.css";
 
 /** The dots on the paper are this far apart at zoom 1 (docs/design.md). */
@@ -44,7 +45,8 @@ function remember(key: string, on: boolean) {
 /**
  * Boards: Practice, UploadOpen, ToolsHint and PenSpotted. The way back to
  * the desk, the student's own photo of the question on the left, and the
- * scratch paper with its tools on the right. "Show my working" comes in T8.
+ * scratch paper with its tools on the right. The companion's corner of the
+ * paper is in Companion.tsx.
  *
  * Left out because their features are not built yet: the On paper / On
  * screen switch, the formula sheet, "About this kind of question", the strip
@@ -53,12 +55,19 @@ function remember(key: string, on: boolean) {
 export function QuestionPage() {
   const { id = "" } = useParams();
   const [state, setState] = useState<"loading" | "found" | "missing">("loading");
+  /** Today's looks were already used up when the page opened. */
+  const [ceilingReached, setCeilingReached] = useState(false);
 
   useEffect(() => {
     let current = true;
     api.questions[":id"]
       .$get({ param: { id } })
-      .then((response) => current && setState(response.ok ? "found" : "missing"))
+      .then(async (response) => {
+        const question = response.ok ? await response.json() : null;
+        if (!current) return;
+        setCeilingReached(question?.ceilingReached ?? false);
+        setState(question ? "found" : "missing");
+      })
       .catch(() => current && setState("missing"));
     return () => {
       current = false;
@@ -88,23 +97,28 @@ export function QuestionPage() {
           </div>
         </aside>
         {/* Keyed by question, so each one opens with its own ink and tools. */}
-        {state === "found" && <Paper key={id} questionId={id} />}
+        {state === "found" && <Paper key={id} questionId={id} ceilingReached={ceilingReached} />}
       </div>
     </div>
   );
 }
 
-function Paper({ questionId }: { questionId: string }) {
+function Paper({ questionId, ceilingReached }: { questionId: string; ceilingReached: boolean }) {
   const ink = useInkPage(questionId);
   return (
     <section className="paper question-paper" aria-label={fromBoards.paperLabel}>
-      {ink && <Working ink={ink} />}
+      {ink && <Working ink={ink} questionId={questionId} ceilingReached={ceilingReached} />}
     </section>
   );
 }
 
-function Working({ ink }: { ink: OpenInkPage }) {
+function Working(props: { ink: OpenInkPage; questionId: string; ceilingReached: boolean }) {
+  const { ink } = props;
   const { page, typed, view, changed } = ink;
+  /** Goes up with every change to the ink or the typing, for what has to look at the page again. */
+  const [changes, setChanges] = useState(0);
+  /** The companion's notes put their own redraw here, so they follow the paper. */
+  const followPaper = useRef<(() => void) | null>(null);
   const [tool, setTool] = useState<Tool>("pen");
   const [selection, setSelection] = useState<Selection>(NOTHING_SELECTED);
   const [revision, setRevision] = useState(0);
@@ -128,6 +142,7 @@ function Working({ ink }: { ink: OpenInkPage }) {
   const onChange = useCallback(() => {
     setCanUndo(page.canUndo());
     setEmpty(page.isEmpty() && typed.lines.length === 0);
+    setChanges((count) => count + 1);
     changed();
   }, [page, typed, changed]);
 
@@ -202,6 +217,7 @@ function Working({ ink }: { ink: OpenInkPage }) {
     const size = DOT_GRID * current.scale;
     element.style.backgroundSize = `${size}px ${size}px`;
     element.style.backgroundPosition = `${current.offsetX}px ${current.offsetY}px`;
+    followPaper.current?.();
   }, []);
 
   function closeHint() {
@@ -244,6 +260,14 @@ function Working({ ink }: { ink: OpenInkPage }) {
             {drafts.deleteSelection}
           </button>
         }
+      />
+      <Companion
+        questionId={props.questionId}
+        ink={ink}
+        ceilingReached={props.ceilingReached}
+        changes={changes}
+        follow={followPaper}
+        cornerTaken={penCard}
       />
       <Toolbar tool={tool} onTool={pickTool} onUndo={undo} canUndo={canUndo} penOff={typeOnly} />
       {/* One card at a time: the pen card waits for the tools' card to be closed. */}

@@ -26,6 +26,59 @@ export const fromBoards = {
     ok: "Got it",
     typeOnly: "Type only",
   },
+
+  // The companion's corner, at the bottom right of the paper.
+  /** Board: Practice. The button that shows the page to the companion. */
+  showWorking: "Show my working",
+  /** Board: PracticeReading. */
+  reading: "Reading your working",
+  cancel: "Cancel",
+  /** Board: PracticeReading2. Read out for the three dots under the first sentence. */
+  moreIsComing: "More is coming",
+  companionLabel: "Companion",
+  /** Board: PracticeFeedback. */
+  feedbackLabel: "Companion feedback",
+  /** The words the page puts before the companion's one direction. */
+  oneThingToTry: "One thing to try:",
+  backToIt: "Back to it",
+  /** Board: PracticeComplete. */
+  thatsItForNow: "That's it for now",
+  /** Board: NoScheme. */
+  noMarkScheme:
+    "There is no mark scheme with this one, so this is my own reading of what the question wants.",
+  /** Board: PracticeNotes. */
+  noteTag: "note",
+  noteTagLabel: "Companion note on this line. Open it.",
+  clearNotes: "Clear the notes",
+  /** Board: TapEmpty. */
+  emptyPage: { question: "Not sure where to start?", justThinking: "Just thinking" },
+  /** Board: CeilingNear. Said by the site. */
+  ceilingNear: "The companion can look a few more times today. More tomorrow.",
+  /** Board: CeilingHit. Said by the site. */
+  ceilingHit: {
+    title: "The companion is done for today",
+    body: "Back tomorrow morning. There is a daily limit so the donations last for everyone.",
+    unchanged: "Your working is unchanged.",
+  },
+  /** Board: ReadFail. Its first sentence is replaced: see `changedFromBoards`. */
+  readFail: {
+    original: "I couldn't finish reading that.",
+    unchanged: "Your working is unchanged.",
+    tryAgain: "Try again",
+    notNow: "Not now",
+  },
+} as const;
+
+/**
+ * Sentences that differ from the boards on purpose.
+ *
+ * ReadFail: the board has the companion say "I couldn't finish reading
+ * that." docs/spec.md ("谁在说话") and docs/rules.md have faults said by the
+ * site, without "I", and the spec comes before the boards. So the site says
+ * it (2026-12-08; PROGRESS.md, question G3).
+ */
+export const changedFromBoards = {
+  readFail: "The companion couldn't finish reading that.",
 } as const;
 
 /**
@@ -46,4 +99,14 @@ export const drafts = {
   deleteSelection: "Delete",
   /** What a screen reader calls the box a line is typed into. Never shown. */
   typingLabel: "A line of your working",
+  /**
+   * What the site says when the companion saw that someone may be in danger
+   * and gave no feedback (companion/instructions.md, "Safety"). A draft: the
+   * project owner writes the final words and checks the address before
+   * launch (PROGRESS.md, question I2).
+   */
+  safety:
+    "The companion has not given feedback on this page. If you are in danger, or thinking about hurting yourself, please tell an adult you trust or contact a helpline near you now. You can find one for your country at findahelpline.com.",
+  /** Read out for a note that is open on the paper. Never shown. */
+  noteLabel: "Companion note on this line. Close it.",
 } as const;

@@ -1,0 +1,83 @@
+/**
+ * "Show my working": sends the page to the companion and reads its answer as
+ * it arrives (docs/spec.md, "等待": "第一句先出现，批注逐条落下，学生可以取消").
+ */
+import { type FeedbackLine, parseFeedback, shapeOf } from "worker/src/app/feedback-format";
+import type { LookEvent } from "worker/src/app/look";
+
+export type LookResult =
+  /** The answer is whole. `near`: the site's heads-up is due. `reached`: that was today's last look. */
+  | { kind: "done"; near: boolean; reached: boolean }
+  /** The companion could not finish. This look did not count. */
+  | { kind: "failed" }
+  /** Today's looks are used up. */
+  | { kind: "ceiling" }
+  | { kind: "cancelled" };
+
+/**
+ * Sends the page image and calls `onAnswer` with the whole answer so far
+ * each time more of it arrives. Aborting `signal` is the student pressing
+ * Cancel.
+ */
+export async function look(
+  questionId: string,
+  image: Blob,
+  signal: AbortSignal,
+  onAnswer: (answerSoFar: string) => void,
+): Promise<LookResult> {
+  try {
+    const response = await fetch(`/api/questions/${questionId}/look`, {
+      method: "POST",
+      body: image,
+      signal,
+    });
+    if (response.status === 429) return { kind: "ceiling" };
+    if (!response.ok || !response.body) return { kind: "failed" };
+
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let unread = "";
+    let answer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      unread += value;
+      const lines = unread.split("\n");
+      unread = lines.pop() ?? "";
+      for (const line of lines) {
+        if (line === "") continue;
+        const event = JSON.parse(line) as LookEvent;
+        if (event.type === "text") {
+          answer += event.text;
+          onAnswer(answer);
+        } else if (event.type === "done") {
+          return { kind: "done", near: event.near, reached: event.reached };
+        } else {
+          return { kind: "failed" };
+        }
+      }
+    }
+    // The connection closed before the answer was whole.
+    return { kind: "failed" };
+  } catch {
+    return signal.aborted ? { kind: "cancelled" } : { kind: "failed" };
+  }
+}
+
+export interface AnswerSoFar {
+  /** The lines that have arrived. While `whole` is false the last one may still be growing. */
+  lines: FeedbackLine[];
+  /** Which reply this is, once that can be told; null for an answer that does not follow the format. */
+  shape: ReturnType<typeof shapeOf>;
+}
+
+/**
+ * Reads an answer that may still be arriving. A note is held back until its
+ * line has ended, so that it is not placed beside a line and then moved; a
+ * sentence is shown as it grows.
+ */
+export function readAnswer(answer: string, whole: boolean): AnswerSoFar {
+  const parsed = parseFeedback(answer);
+  const lines = [...parsed.lines];
+  if (!whole && !answer.endsWith("\n") && lines.at(-1)?.tag === "note") lines.pop();
+  return { lines, shape: shapeOf(parsed) };
+}
