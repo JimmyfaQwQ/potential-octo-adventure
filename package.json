@@ -16,13 +16,14 @@
     "dev": "npm run migrate:local --workspace worker && npm run dev --workspace web",
     "build": "npm run build:core && npm run build --workspace web",
     "typecheck": "npm run typecheck --workspaces",
-    "lint": "biome check .",
-    "format": "biome check --write .",
+    "lint": "biome check . && npm run lint:core",
+    "format": "biome check --write . && cargo fmt --manifest-path core/Cargo.toml",
     "test": "npm run test:core && npm run test:ts",
     "test:core": "cargo test --manifest-path core/Cargo.toml",
     "test:ts": "npm run test --workspaces",
     "deploy:staging": "npm run build:core && npm run migrate:staging --workspace worker && npm run deploy:staging --workspace web",
-    "eval": "npm run eval --workspace evals --"
+    "eval": "npm run eval --workspace evals --",
+    "lint:core": "cargo fmt --manifest-path core/Cargo.toml -- --check && cargo clippy --manifest-path core/Cargo.toml --all-targets -- -D warnings"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
