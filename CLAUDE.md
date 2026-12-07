@@ -18,6 +18,8 @@
 - 后端只通过 `docs/engineering.md` 里列的六个接口碰外部服务，不直接调用 Cloudflare 的 API，不用 Node 专有的库。
 - 真实学生的作答和题目照片不进仓库。测试数据放 `evals/data/`，已经在 `.gitignore` 里。
 - 每个里程碑之外的功能不提前做。发现 spec 没覆盖的情况，停下来问，不自己补设计。
+- 改了 `companion/instructions.md`，要在 staging 正在用的模型上重跑 `npm run eval`，确认原有样例的回答形态没变，再部署。指令文件是打进 Worker 的，不部署不生效。
+- 伴侣的固定句子在 `companion/instructions.md` 和 `worker/src/app/feedback-format.ts` 里各有一份，改的时候两处要一字不差。
 
 Fluent 2（2026-12-07 定）：
 

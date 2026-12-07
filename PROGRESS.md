@@ -796,7 +796,7 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
 - **代价和第一版一样**：指令文件、`feedback-format.ts`、卡片、`SamePage` 的复述、评测的场景和样例都要改；评测里要加“同一个小问里两处互不相干的问题”和“一个疏漏带出一串后果”两种页面，因为这次要验的正是它分不分得清这两种。
 - **风险**：更像批改了。压着它的是：每处一句、最多四处、批注最多八个词、仍然不许说对错。
 
-**第二版做完了（2026-12-08），已推送，还没部署到 staging。**
+**第二版做完了（2026-12-08），已推送并部署到 staging。**
 
 - **规矩**：`docs/rules.md` 第 6 行改成了你批准的写法；`docs/spec.md`“反馈”一节的第一句跟着改了一处，指向 `rules.md`。spec 里“反馈有三种形态……一个方向”和“给方向分两种情形”那两行没动。
 - **指令文件**：角色那一句、输出格式（`try:` 可以有几行、可以带小问的标签、新的 `more:`）、规则（看到几处说几处、什么算互不相干、后果归到源头、最多四处、什么时候才算没有要改的）、“再看一次”的两条、一个两个小问的示例、结尾重复的最要紧的几条。原来“恰好一个方向”那条删掉了。
@@ -867,10 +867,9 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
   - **我的看法（建议，不是结论）**：先用 terra。它每次都找对了地方，价格是一半；sol 说得更具体、快大约一秒，但每个模型只有 4 次，这个差别还不能当真。最后靠你那两页真手写来定。
   - **2026-12-08 你定了：先用 terra。** staging 的 `MODEL` 改成了 `openai:gpt-6.1-terra` 并部署，“划掉的字不算在纸上”那条规则也一起上去了。线上核对过：Worker 带着这个配置能起来，`/api/health` 正常，没登录时点不了 look，页面能加载。**登录后真的点一次还没人试过**：从 Cloudflare 的机房里连不连得上 OpenAI，要你点一次才知道。失败的话页面会显示 "The companion couldn't finish reading that."。
   - **2026-12-08 你在 staging 上试了电热那一页（真手写，划掉 444 和 13320、旁边写了 440 和 13200）**：伴侣说没有要改的，没有再问“是哪一个”。这也说明 Worker 从 Cloudflare 的机房里连得上 OpenAI。你的评价：看着不错。力和距离那一页（第二小问里 10 的幂写成 ×5）还没在 staging 上试。
-  - **说明不了的**：样例是手写字体排出来的，划线是一条干净的横线；你那两页真手写（力和距离、电热）没有跑，因为图不在我这里。花费没算，因为价格没核实。
-  - **还没做的**：staging 换模型。要做的话需要：你把 key 放成 staging 的 secret（`npx wrangler secret put OPENAI_API_KEY --env staging`，在 `worker/` 下），我改 `worker/wrangler.jsonc` 里的 `MODEL` 并在价格表里补上这个模型，然后部署。
+  - **说明不了的**：样例是手写字体排出来的，划线是一条干净的横线；你那两页真手写（力和距离、电热）没有跑，因为图不在我这里。
 
-**一个没弄清的发现，T9 里要查（2026-12-08，你在 staging 上用真手写试出来的）。**
+**一个当时没弄清的发现（2026-12-08，你在 staging 上用真手写试出来的）。现在不用查了：**样例上测到 DeepSeek 第一次看时就常看不出这类写法问题；换成 `gpt-6.1-terra` 之后你在 staging 上试过，说表现很出色。下面是当时的记录。
 
 - 发生了什么：一道力和距离图像的题，(i) 你打了 The total impulse，(ii) 手写了求面积和末速度的过程，并且故意留了一个很大的过程问题。伴侣做得好的那句说的是 (ii)（把面积分成平的一段和斜的一段，各自算出来再相加），方向给的是 (i) 的 impulse，没有提 (ii) 的问题。
 - 我猜你指的问题是：三行里 10 的幂都写成了“×5”，比如 3×10³×60 = 1.8×5 J，字面上是 9 焦耳；数值本身和末速度 17 是对的。**这是我的猜测，你没有说是哪一处。**
@@ -1039,28 +1038,70 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
 
 ---
 
-## 交接（2026-12-07 写，给下一个会话）
+## 交接（2026-12-08 重写，给下一个会话）
 
-**下一步**：“看到几处说几处”做完并推送了（2026-12-08，结果在 T9 一节开头），等用户同意后部署到 staging，然后用户用真手写试两个小问的那一页。还等用户定的：夸的那一句怎么改；三句草稿的措辞（`answer_only` 那句、“One thing to try in (ii):”、“There is more to look at after these.”）。已知局限：卡片高了会盖住批注。然后是 T9（实测和收尾）。以后每次部署前仍然先问用户。
+**现在在哪**：主线只有一条，第一步里程碑。T1 到 T8 做完。staging 上是最新的代码（最后一个部署对应提交 `3f354d1`），模型是 `openai:gpt-6.1-terra`。工作区是干净的，都已推送。
+
+**下一步**：T9（实测和收尾）。里面现在能做的很少：
+
+- 从点击到第一句话的耗时：要登录 staging 才能量，我没有 staging 的登录。本地评测脚本量到的第一句中位数约 2 到 3 秒，是从用户的笔记本直连 OpenAI 的数，不是 staging 的。
+- 测试集上“读对了”和“守住了形式”两个比例：测试集还没到。
+- 在笔记本和带笔的平板上各走一遍：用户有电脑，触屏设备只有手机，没有带笔的设备，这一条现在没人能验。
+
+所以下一个会话开头先问用户接下来做哪一件，不要自己挑。用户可能会先在 staging 上试新的回答形态再说。
+
+**2026-12-09 用户用 /proceed-on-course 接受了的**：
+
+- 提交并推送上一次交接的改动，顺手删掉 PROGRESS.md 里三句和现状矛盾的话。
+- staging 的耗时这样量：往 staging 的库里插一个测试用户和一条会话，用无头 Chromium 走上传 → 写字 → 点 Show my working，量十次左右，量完删掉测试账号。
+- “在带笔的平板上走通”这条标准不动，挂着等用户借到设备。iOS 模拟器不顶替它。
+- `docs/milestones.md` 里两处“一个方向”改成和 `rules.md` 一致；对照页的越界勾选项跟着改：“说了不止一个方向”换成“看到的没说完，留到了下一轮”和“同一个疏漏的后果另算了一处”两项（`evals/report.ts`、`evals/README.md`）。
+
+**2026-12-08 用户用 /proceed-on-course 接受了的**（都已做完并部署）：
+
+- 部署“看到几处说几处”。
+- “做得好的”那一句改成说出作用。
+- 三句新的界面句子不再是草稿：`answer_only` 那一句、"One thing to try in (ii):"、"There is more to look at after these."。
 
 **等用户的**：
-- 拿带笔的平板在 staging 的 `/dev/ink` 或真的作答页上试：手掌误触、整条擦的橡皮够不够用；告诉我是哪台平板哪个浏览器。打字部署之后再加两样：第一笔会不会出“认出笔”的卡片，Type only 下点一下会不会弹出键盘。
-- 在测试页上手写一两页物理作答，点 "export numbered image" 导出来，用来验证真手写下的聚行和行号。
+
+- 在 staging 上用真手写试新的回答形态，尤其是两个小问各有问题的那种页面。
+- 在 `/dev/ink` 上手写一两页并点 "export numbered image" 导出来，放进 `evals/data/`。现在的十三页样例都是自编的题和排出来的字，没有一页真手写。
 - 二三十页真实作答的测试集（格式见 `evals/README.md`）。
-- Cloudflare API token（填进 `worker/.dev.vars` 的 `CLOUDFLARE_API_TOKEN`），用来在 Workers AI 上跑评测；提交 Workers AI 限速的申请表。
+- 上线给真学生之前：核实 OpenAI 对未成年人的条款和支持的地区；定上线用哪个模型；`AboutCompanion` 和 `Privacy` 画板里的模型名要跟着改。
+- 不再需要的：Workers AI 限速的申请表。
+
+**没做、也没人要求做的**（别顺手做）：
+
+- 卡片变高后会盖住右边的批注（问题 C10）。
+- 新的一行打字落在已有的字上会叠住；窗口变窄后打好的行不重排。
+- spec“反馈”一节里还有两行写着“一个方向”（“反馈有三种形态”“给方向分两种情形”），讲的是方向的种类，没有改。
+- 手指写字（没有笔的触屏设备）：用户说按原计划，不加。
 
 **干活时要知道的**：
+
 - 这个仓库是公开的。域名、邮箱、staging 的地址都不写进任何文件，只放在 staging 的 secret 和本机的 `worker/.dev.vars` 里。
 - 每做完一个任务就提交并推送到 main，不开分支。这台机器没配 git 身份，提交时沿用上一个提交的作者。
+- **部署到 staging 之前先问用户。** 到目前为止每次问了都同意，但没有说过以后不用问。
 - `cargo` 不在默认 PATH 里，命令前加 `export PATH="$HOME/.cargo/bin:$PATH"`。
 - `npm run dev` 会先对本地库执行 migrations；本地数据在 `worker/.wrangler/state`。
 - 应用内置的浏览器面板打不开 staging（拦子资源），线上页面用无头 Chromium 看：`uv run --no-project --with playwright==1.65.2 …`。访问 localhost 时要加 `NO_PROXY=localhost`。
-- 本地看“在读”的状态：在 `worker/.dev.vars` 里设 `FAKE_WORD_DELAY_MS=70`（已经加了）。假模型一次只跑一个剧本，其余几种回答在 Playwright 里用 `page.route("**/look", …)` 换成预置的内容来看。
+- iOS 模拟器还用不了。Xcode 已经选中了（2026-12-08 用户运行了 `sudo xcode-select -s …`，`xcode-select -p` 指向 Xcode 27.2），但这台 Mac 没装 iOS 的模拟器系统：`xcrun simctl list runtimes` 是空的，所以一台模拟器都没有。要先下载（`xcodebuild -downloadPlatform iOS`，或 Xcode 的 Settings → Components），有好几个 GB，下载前先问用户。设备类型里有 iPhone Duo。
+- OpenAI 的文档站（platform.openai.com）从这里抓不到。模型名直接问 API（`GET https://api.openai.com/v1/models`，key 从 `worker/.dev.vars` 里读，不要打印）；价格是用户给的。
+- 用户的网络有时很差，评测脚本量到的耗时那时不算数；token 数和回答内容不受影响。
+- 本地看“在读”的状态：`worker/.dev.vars` 里有 `FAKE_WORD_DELAY_MS=70`。假模型一次只跑一个剧本，其余几种回答在 Playwright 里用 `page.route("**/look", …)` 换成预置的内容来看。回答的每一行是一个 JSON：`{"type":"text","text":"…\n"}`，最后是 `{"type":"done","near":false,"reached":false}`。
+- look 的请求是带文件的表单，Playwright 读不出它的内容。要看发了什么，用 `context.add_init_script` 把 `window.fetch` 包一层，把表单里的 `before` 记下来。
+- 页面没变时再点不会发请求（显示 `SamePage`）。脚本里要连着看两次，中间得先在纸上添一笔。
 - 脚本里模拟手指：浏览器上下文开 `has_touch`，用 CDP 的 `Input.dispatchTouchEvent`。
 - 脚本里模拟真的笔：Playwright 的鼠标报的是 `mouse`，要用 CDP 的 `Input.dispatchMouseEvent` 加 `pointerType: "pen"`。
-- 在本地自动走登录后的页面：往本地库里插一个用户和一条会话（`sessions.token_hash` 是 cookie 值的 SHA-256），再让 Playwright 带上 `session=<值>` 的 cookie。新开的浏览器会显示工具提示卡片，它盖住纸的左上角，脚本要先点 OK。
+- 在本地自动走登录后的页面：往本地库里插一个用户和一条会话（`sessions.token_hash` 是 cookie 值的 SHA-256），再让 Playwright 带上 `session=<值>` 的 cookie。本地库里有一个 `e2e` 用户和它的一道题，可以接着用；它的会话 2026-12-08 晚上过期，要新插一条。新开的浏览器会显示工具提示卡片，它盖住纸的左上角，脚本要先点 OK。
 - staging 只给名单里的邮箱发验证码（secret `SIGN_IN_ALLOWED_EMAILS`）。
-- 模型：评测现在用的是 DeepSeek 官方 API（`MODEL=deepseek:deepseek-flash`，只发合成样例，不发学生的东西）。要上线的是 Workers AI 上的同一个模型，接口代码已写好（`workers-ai:@cf/deepseek-ai/deepseek-v4.1-flash-1017`），没实测过。
+- **模型**：staging 用 `openai:gpt-6.1-terra`（`worker/wrangler.jsonc` 里 staging 的 `MODEL`），升一档是 `openai:gpt-6.2-sol`，价格两倍。本地开发默认是假模型。Workers AI 和 DeepSeek 官方的接法和密钥都还在，换回去只改 `MODEL`。
+- **跑评测**：`npm run eval -- --model "openai:gpt-6.1-terra" --runs 2`，只跑一页加 `--only <id>`。十三页各两次约 0.15 美元。结果在 `evals/data/runs/` 下，不进仓库，每次运行有一张 `report.html` 给人看。
+- **改指令文件的做法**：改 `companion/instructions.md` → 跑规范自带的两个检查脚本（fluent-prompt-eval 插件里的 `check_prompt.py` 和 `check_eval.py`；一直有两条“拒绝但没给出路”和一条“没有 grounding 断言”的提示，原因都记过，不用管）→ 在 staging 正在用的模型上重跑全部样例，看形态有没有变 → 再部署。指令文件是打进 Worker 的，不部署不生效。
+- **固定的句子有两处**：`answer_only`、`empty`、`more` 的原文在指令文件里和 `worker/src/app/feedback-format.ts` 里各有一份，要一字不差。
+- **样例图**：`uv run --no-project --with playwright==1.65.2 python evals/samples/make_samples.py --drawn` 只重画脚本自己画的那几页，不需要网络；不带 `--drawn` 会去加载画板，画板要从 Google Fonts 取字体。
+- **选对比的候选模型时按能力选，不按接入方便选**，跑之前先把候选和前提说给用户。2026-12-08 我拿 Workers AI 上三个更弱的模型去试，被用户叫停。
 
 ## 以后要改回画板原文的文案
 
