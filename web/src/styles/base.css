@@ -1,0 +1,42 @@
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+a {
+  color: var(--color-text);
+}
+
+a:hover {
+  color: var(--color-companion);
+}
+
+/* The dotted scratch paper used by every page a student writes on. */
+.paper {
+  background-color: var(--color-surface);
+  background-image: radial-gradient(var(--paper-dot) 1px, transparent 1px);
+  background-size: var(--paper-grid) var(--paper-grid);
+}

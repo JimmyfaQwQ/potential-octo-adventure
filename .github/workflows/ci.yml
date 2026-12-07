@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      # Installs the toolchain and target named in rust-toolchain.toml.
+      - name: Install the Rust toolchain
+        run: rustup toolchain install
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/bin/wasm-pack
+            ~/.cargo/registry
+            core/target
+          key: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'core/Cargo.lock') }}
+
+      - name: Install wasm-pack
+        run: command -v wasm-pack || cargo install wasm-pack --version 0.15.1 --locked
+
+      - run: npm ci
+
+      # The frontend imports core/pkg, so the core is built before anything else.
+      - run: npm run build:core
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build --workspace web

@@ -1,0 +1,32 @@
+{
+  "name": "potential-octo-adventure",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "web",
+    "worker",
+    "evals"
+  ],
+  "scripts": {
+    "build:core": "wasm-pack build core --target web --release",
+    "dev": "npm run migrate:local --workspace worker && npm run dev --workspace web",
+    "build": "npm run build:core && npm run build --workspace web",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "npm run test:core && npm run test:ts",
+    "test:core": "cargo test --manifest-path core/Cargo.toml",
+    "test:ts": "npm run test --workspaces",
+    "deploy:staging": "npm run build:core && npm run migrate:staging --workspace worker && npm run deploy:staging --workspace web",
+    "eval": "npm run eval --workspace evals --"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
