@@ -4,8 +4,8 @@
  * `fromBoards` is copied word for word from the boards (PracticeHome,
  * UploadOpen, SettingsDelete) and must not be changed without asking.
  *
- * `drafts` covers what the boards do not draw: deleting one question, and an
- * upload that fails. They are first drafts waiting for review (PROGRESS.md,
+ * `drafts` covers what the boards do not draw: deleting one question, an
+ * upload that fails, and a desk or question that could not be loaded. They are first drafts waiting for review (PROGRESS.md,
  * questions E3 and E4). The delete sentences follow the wording of the
  * SettingsDelete board.
  */
@@ -54,4 +54,12 @@ export const drafts = {
   tooLarge: "That photo is too large to send. Try a smaller one.",
   uploadFailed: "The photo didn't arrive, and nothing was saved. Try again.",
   deleteFailed: "The question could not be deleted. It is still on your desk. Try again.",
+  /** The desk's list did not arrive (PROGRESS.md, interface review, item 2). */
+  deskFailed:
+    "Your desk could not be loaded. Your questions are still saved. Check your connection and try again.",
+  /** A question page that could not be opened, for a reason other than the question being gone. */
+  questionFailed:
+    "This question could not be opened. It is still on your desk. Check your connection and try again.",
+  /** The same words as the ReadFail board's button. */
+  tryAgain: "Try again",
 } as const;

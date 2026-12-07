@@ -163,3 +163,9 @@
   outline: 2px solid var(--color-companion);
   outline-offset: 2px;
 }
+
+/* The question could not be opened: the site's note where the page would be. */
+.question-failed {
+  padding: 24px;
+  max-width: 520px;
+}

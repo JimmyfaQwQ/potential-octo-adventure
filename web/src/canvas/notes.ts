@@ -127,3 +127,31 @@ export function changesSince(before: SentLine[], now: SentLine[]): Changes {
 function sameIds(a: number[], b: number[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));
 }
+
+/** A box on the screen: left, top, right, bottom, in CSS pixels. */
+export type ScreenBox = [number, number, number, number];
+
+function overlaps(a: ScreenBox, b: ScreenBox): boolean {
+  return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+}
+
+/**
+ * How far to move the page up so that no note sits under the companion's
+ * card (PROGRESS.md, question C10). The card grows up from the bottom right
+ * of the paper, and on a laptop or tablet it covers the notes of the lower
+ * lines. Moving the page up, as far as it takes and no further, brings them
+ * out; the page never moves so far that a line with a note leaves the top of
+ * the paper. When that limit stops it short, the notes that are still covered
+ * stay covered: the card's numbers still say which line each sentence is about.
+ *
+ * Returns a distance in screen pixels, 0 or less (less is up).
+ */
+export function liftClearOfCard(notes: ScreenBox[], card: ScreenBox, paper: ScreenBox, margin = 16): number {
+  const guarded: ScreenBox = [card[0] - margin, card[1] - margin, card[2] + margin, card[3] + margin];
+  const covered = notes.filter((note) => overlaps(note, guarded));
+  if (covered.length === 0) return 0;
+  const wanted = guarded[1] - Math.max(...covered.map((note) => note[3]));
+  const highest = Math.min(...notes.map((note) => note[1]));
+  const furthest = paper[1] + margin - highest;
+  return Math.min(0, Math.max(wanted, furthest));
+}

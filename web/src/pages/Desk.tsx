@@ -42,14 +42,22 @@ export function Desk() {
   const navigate = useNavigate();
   const { signOut } = useSession();
   const [questions, setQuestions] = useState<DeskQuestion[]>();
+  /** The list did not arrive. Without saying so the desk would look empty, as if the questions were gone. */
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string>();
   const [confirming, setConfirming] = useState<string>();
   const picker = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
-    const response = await api.questions.$get();
-    if (response.ok) setQuestions((await response.json()).questions);
+    try {
+      const response = await api.questions.$get();
+      if (!response.ok) throw new Error(`questions: ${response.status}`);
+      setQuestions((await response.json()).questions);
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -154,6 +162,18 @@ export function Desk() {
           </div>
           {note && <SiteNote>{note}</SiteNote>}
         </section>
+
+        {loadFailed && (
+          <SiteNote
+            action={
+              <button className="button-quiet" type="button" onClick={() => void load()}>
+                {drafts.tryAgain}
+              </button>
+            }
+          >
+            {drafts.deskFailed}
+          </SiteNote>
+        )}
 
         {questions && questions.length > 0 && (
           <section className="desk-list" aria-labelledby="on-your-desk">

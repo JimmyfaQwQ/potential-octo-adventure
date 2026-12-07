@@ -188,3 +188,7 @@ a:focus-visible {
   white-space: nowrap;
   border: 0;
 }
+
+.site-note-action {
+  margin-top: 4px;
+}

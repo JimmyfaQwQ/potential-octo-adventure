@@ -1,7 +1,14 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { directionsOf } from "worker/src/app/feedback-format";
-import { changesSince, type Note, placeNotes, sentLines } from "../canvas/notes";
+import {
+  changesSince,
+  liftClearOfCard,
+  type Note,
+  placeNotes,
+  type ScreenBox,
+  sentLines,
+} from "../canvas/notes";
 import { linesOf, renderPageImage } from "../canvas/page-image";
 import { measured } from "../canvas/typed";
 import type { OpenInkPage } from "../canvas/useInkPage";
@@ -84,9 +91,19 @@ export interface CompanionProps {
   follow: RefObject<(() => void) | null>;
   /** Another card is using the bottom left corner. */
   cornerTaken: boolean;
+  /** Redraws the paper after the companion moved the page. */
+  redraw: () => void;
 }
 
-export function Companion({ questionId, ink, ceilingReached, changes, follow, cornerTaken }: CompanionProps) {
+export function Companion({
+  questionId,
+  ink,
+  ceilingReached,
+  changes,
+  follow,
+  cornerTaken,
+  redraw,
+}: CompanionProps) {
   const { page, typed, view, companion, changed } = ink;
   const [corner, setCorner] = useState<Corner>({ at: "idle" });
   const [notes, setNotes] = useState<Note[]>(companion.notes);
@@ -114,7 +131,8 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
       const element = elements[index] as HTMLElement | undefined;
       if (!element) return;
       const [right, middle] = view.toScreen(rect[2], (rect[1] + rect[3]) / 2) as unknown as [number, number];
-      element.style.left = `${right + 14 * view.scale}px`;
+      const left = right + 14 * view.scale;
+      element.style.left = `${left}px`;
       element.style.top = `${middle}px`;
       // The notes are handwriting on the paper, so they grow and shrink with it.
       element.style.setProperty("--note-size", `${26 * view.scale}px`);
@@ -165,6 +183,28 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
     follow.current = place;
     place();
   });
+
+  // Once the answer is whole (or said again), move the page up if the card
+  // covers any of its notes (PROGRESS.md, C10). Only then: moving the page
+  // while the words still arrive would make it jump under the student's eyes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the corner reaches an answer, after the notes are placed
+  useLayoutEffect(() => {
+    if (corner.at !== "answer" && corner.at !== "same") return;
+    const notesLayer = layer.current;
+    const card = cornerRef.current?.querySelector(".companion-card");
+    if (!notesLayer || !card) return;
+    const box = (rect: DOMRect): ScreenBox => [rect.left, rect.top, rect.right, rect.bottom];
+    const notes = Array.from(notesLayer.children, (note) => box(note.getBoundingClientRect()));
+    const lift = liftClearOfCard(
+      notes,
+      box(card.getBoundingClientRect()),
+      box(notesLayer.getBoundingClientRect()),
+    );
+    if (lift < 0) {
+      view.pan(0, lift);
+      redraw();
+    }
+  }, [corner.at]);
   useLayoutEffect(
     () => () => {
       follow.current = null;

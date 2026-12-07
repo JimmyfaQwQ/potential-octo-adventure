@@ -11,8 +11,9 @@ import {
   undo as undoStep,
 } from "../canvas/typed";
 import { type OpenInkPage, useInkPage } from "../canvas/useInkPage";
+import { SiteNote } from "../components/SiteNote";
 import { Toolbar } from "../components/Toolbar";
-import { fromBoards as deskCopy } from "../copy/desk";
+import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
 import { drafts, firstMilestone, fromBoards } from "../copy/practice";
 import { Companion } from "./Companion";
 import "./QuestionPage.css";
@@ -54,25 +55,34 @@ function remember(key: string, on: boolean) {
  */
 export function QuestionPage() {
   const { id = "" } = useParams();
-  const [state, setState] = useState<"loading" | "found" | "missing">("loading");
+  const [state, setState] = useState<"loading" | "found" | "missing" | "failed">("loading");
+  /** Goes up on "Try again", to ask for the question once more. */
+  const [attempt, setAttempt] = useState(0);
   /** Today's looks were already used up when the page opened. */
   const [ceilingReached, setCeilingReached] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is how "Try again" asks for the question once more
   useEffect(() => {
     let current = true;
     api.questions[":id"]
       .$get({ param: { id } })
       .then(async (response) => {
-        const question = response.ok ? await response.json() : null;
         if (!current) return;
-        setCeilingReached(question?.ceilingReached ?? false);
-        setState(question ? "found" : "missing");
+        // Only "not found" means the question is gone. Anything else (no
+        // connection, a server error) says nothing about the question, so the
+        // page says it could not open it instead of leaving for the desk.
+        if (response.status === 404) return setState("missing");
+        if (!response.ok) return setState("failed");
+        const question = await response.json();
+        if (!current) return;
+        setCeilingReached(question.ceilingReached);
+        setState("found");
       })
-      .catch(() => current && setState("missing"));
+      .catch(() => current && setState("failed"));
     return () => {
       current = false;
     };
-  }, [id]);
+  }, [id, attempt]);
 
   // Deleted, someone else's, or never existed: back to the desk.
   if (state === "missing") return <Navigate to="/desk" replace />;
@@ -84,21 +94,43 @@ export function QuestionPage() {
           {deskCopy.question.back}
         </Link>
       </header>
-      <div className="question-body">
-        <aside className="question-aside">
-          <div className="question-card">
-            {state === "found" && (
-              <img
-                className="question-photo"
-                src={`/api/questions/${id}/image`}
-                alt={deskCopy.question.photoLabel}
-              />
-            )}
-          </div>
-        </aside>
-        {/* Keyed by question, so each one opens with its own ink and tools. */}
-        {state === "found" && <Paper key={id} questionId={id} ceilingReached={ceilingReached} />}
-      </div>
+      {state === "failed" && (
+        <main className="question-failed">
+          <SiteNote
+            action={
+              <button
+                className="button-quiet"
+                type="button"
+                onClick={() => {
+                  setState("loading");
+                  setAttempt((value) => value + 1);
+                }}
+              >
+                {deskDrafts.tryAgain}
+              </button>
+            }
+          >
+            {deskDrafts.questionFailed}
+          </SiteNote>
+        </main>
+      )}
+      {state !== "failed" && (
+        <div className="question-body">
+          <aside className="question-aside">
+            <div className="question-card">
+              {state === "found" && (
+                <img
+                  className="question-photo"
+                  src={`/api/questions/${id}/image`}
+                  alt={deskCopy.question.photoLabel}
+                />
+              )}
+            </div>
+          </aside>
+          {/* Keyed by question, so each one opens with its own ink and tools. */}
+          {state === "found" && <Paper key={id} questionId={id} ceilingReached={ceilingReached} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -122,6 +154,8 @@ function Working(props: { ink: OpenInkPage; questionId: string; ceilingReached: 
   const [tool, setTool] = useState<Tool>("pen");
   const [selection, setSelection] = useState<Selection>(NOTHING_SELECTED);
   const [revision, setRevision] = useState(0);
+  /** For the companion, which moves the page so its card does not cover its notes. */
+  const redrawPaper = useCallback(() => setRevision((value) => value + 1), []);
   const [canUndo, setCanUndo] = useState(false);
   /** Nothing written or typed yet: the paper says what it is for. */
   const [empty, setEmpty] = useState(() => page.isEmpty() && typed.lines.length === 0);
@@ -280,6 +314,7 @@ function Working(props: { ink: OpenInkPage; questionId: string; ceilingReached: 
         changes={changes}
         follow={followPaper}
         cornerTaken={penCard}
+        redraw={redrawPaper}
       />
       <Toolbar tool={tool} onTool={pickTool} onUndo={undo} canUndo={canUndo} penOff={typeOnly} />
       {/* One card at a time: the pen card waits for the tools' card to be closed. */}
