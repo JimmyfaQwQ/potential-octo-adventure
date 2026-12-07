@@ -112,6 +112,15 @@ export function Companion({
   const [reached, setReached] = useState(ceilingReached);
   const cancel = useRef<AbortController | null>(null);
   /**
+   * The page's change count when the companion last looked. A student often
+   * keeps the card and the notes open while changing the working; once the
+   * count has moved on, the card offers to look again from where it is,
+   * instead of "Back to it" and then "Show my working".
+   */
+  const changesNow = useRef(changes);
+  changesNow.current = changes;
+  const lookedAt = useRef(changes);
+  /**
    * The feedback card's length. "auto" until the answer is whole; "short"
    * when moving the page alone cannot bring every note out from under the
    * full card (PROGRESS.md, C10); "full" once the student opens it again.
@@ -245,6 +254,7 @@ export function Companion({
       return;
     }
     const typedNow = typed.lines;
+    lookedAt.current = changesNow.current;
     const image = await renderPageImage(page, { typed: measured(typedNow) });
     if (!image) {
       setCorner({ at: "empty" });
@@ -349,6 +359,13 @@ export function Companion({
   const backButton = (
     <button className="companion-primary" type="button" onClick={backToIt}>
       {fromBoards.backToIt}
+    </button>
+  );
+
+  /** On a card that is still open after the working changed: look at the page as it is now. */
+  const lookAgain = changes !== lookedAt.current && !reached && (
+    <button className="companion-secondary" type="button" onClick={() => void show()}>
+      {fromBoards.showWorking}
     </button>
   );
 
@@ -476,6 +493,7 @@ export function Companion({
               gave stays: otherwise one "Back to it" loses it for good. */}
           <div className="companion-actions">
             {backButton}
+            {lookAgain}
             {lastShape === "complete" && (
               <Link className="companion-secondary" to="/desk">
                 {fromBoards.thatsItForNow}
@@ -536,6 +554,7 @@ export function Companion({
           )}
           <div className="companion-actions">
             {backButton}
+            {lookAgain}
             {short && (
               <button className="companion-secondary" type="button" onClick={() => setCardSize("full")}>
                 {drafts.readItAll}
