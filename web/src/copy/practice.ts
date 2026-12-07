@@ -109,6 +109,12 @@ export const drafts = {
    */
   safety:
     "The companion has not given feedback on this page. If you are in danger, or thinking about hurting yourself, please tell an adult you trust or contact a helpline near you now. You can find one for your country at findahelpline.com.",
+  /**
+   * Before each sentence when the reply lists several things to look at and
+   * the question has parts. With one thing, the boards' "One thing to try:"
+   * is used.
+   */
+  oneThingToTryIn: (part: string) => `One thing to try in ${part}:`,
   /** Read out for a note that is open on the paper. Never shown. */
   noteLabel: "Companion note on this line. Close it.",
 } as const;

@@ -342,3 +342,26 @@
   outline: 2px solid var(--color-companion);
   outline-offset: 2px;
 }
+
+/*
+ * The number that ties a sentence in the card to its note on the paper, when
+ * the companion lists several things to look at. It is the companion's own
+ * violet: a different colour for each would stop reading as the companion,
+ * since colour here says who is speaking (docs/design.md).
+ */
+.issue-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--color-companion);
+  color: var(--color-surface);
+  font-family: var(--font-ui);
+  font-size: 0.72em;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: 0.12em;
+}

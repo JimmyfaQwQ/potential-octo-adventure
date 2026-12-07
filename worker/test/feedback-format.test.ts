@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAKE_SCRIPTS } from "../src/adapters/model/fake";
-import { checkFeedback, parseFeedback, shapeOf } from "../src/app/feedback-format";
+import { checkFeedback, directionsOf, parseFeedback, shapeOf } from "../src/app/feedback-format";
 
 const ANSWER_ONLY =
   "I can only see your answer on this page, and I don't say whether an answer is right. If you write a line on how you got there, I'll look at that.";
@@ -56,11 +56,71 @@ describe("checking the form of an answer", () => {
     ]);
   });
 
-  it("flags two directions", () => {
-    const answer = "good: You listed the givens.\ntry: check the unit.\ntry: also check the sign.";
-    expect(messages(answer)).toContain(
-      "form: The tags do not make one of the allowed replies (found: good, try, try).",
+  it("takes several things to look at, each with the part it belongs to and its own notes", () => {
+    const answer = [
+      "good: You wrote the relation in symbols first.",
+      "note 2: symbols before numbers",
+      "try (a): the axes are distance and time.",
+      "note 1: what do these two axes give?",
+      "try (b)(ii): check how the power of ten is written.",
+      "note 3: where does the 5 belong?",
+      "note 4: and here",
+      "try: your last line has no unit.",
+    ].join("\n");
+    const parsed = parseFeedback(answer);
+    expect(parsed.unknown).toEqual([]);
+    expect(shapeOf(parsed)).toBe("direction");
+    expect(messages(answer)).toEqual([]);
+    // A note belongs to the line it comes after; the one after `good:` is nobody's direction.
+    expect(directionsOf(parsed.lines)).toEqual([
+      {
+        number: 1,
+        part: "(a)",
+        text: "the axes are distance and time.",
+        notes: [{ line: 1, text: "what do these two axes give?" }],
+      },
+      {
+        number: 2,
+        part: "(b)(ii)",
+        text: "check how the power of ten is written.",
+        notes: [
+          { line: 3, text: "where does the 5 belong?" },
+          { line: 4, text: "and here" },
+        ],
+      },
+      { number: 3, text: "your last line has no unit.", notes: [] },
+    ]);
+  });
+
+  it("holds several things to one short sentence each, and to four at most", () => {
+    const long =
+      "check the unit on that value and then go through each of the lines after it to see what the change does to them one by one";
+    // On its own a direction has room for forty words; among several, twenty-five.
+    expect(messages(`good: You listed the givens.\ntry: ${long}.`)).toEqual([]);
+    expect(messages(`good: You listed the givens.\ntry: ${long}.\ntry: check the sign.`)[0]).toContain(
+      "the limit is 25",
     );
+
+    const five = [
+      "good: You listed the givens.",
+      ...Array.from({ length: 5 }, (_, i) => `try: check line ${i + 1}.`),
+    ];
+    expect(shapeOf(parseFeedback(five.join("\n")))).toBeNull();
+    expect(messages(five.join("\n"))).toContain("form: There are 5 try lines; at most 4 are allowed.");
+  });
+
+  it("lets a reply say there is more only after four things, and only in the fixed words", () => {
+    const four = [
+      "good: You listed the givens.",
+      ...Array.from({ length: 4 }, (_, i) => `try: check line ${i + 1}.`),
+    ];
+    const more = "more: There is more to look at after these.";
+    expect(messages([...four, more].join("\n"))).toEqual([]);
+    expect(messages([...four, "more: And two other things."].join("\n"))[0]).toContain("must read exactly");
+    expect(messages([...four.slice(0, 3), more].join("\n"))).toContain(
+      "form: The more line is only for a reply that already has 4 try lines.",
+    );
+    expect(shapeOf(parseFeedback(more))).toBeNull();
   });
 
   it("flags notes on a photo, notes on missing lines, and too many notes", () => {
@@ -70,8 +130,9 @@ describe("checking the form of an answer", () => {
     expect(messages(direction, 2)).toContain(
       "form: A note points at line 3, which is not printed on the page.",
     );
-    expect(messages(`${direction}\nnote 2: one more`, 3)).toContain(
-      "form: There are 3 notes; at most 2 are allowed.",
+    const seven = Array.from({ length: 5 }, () => "note 2: one more").join("\n");
+    expect(messages(`${direction}\n${seven}`, 3)).toContain(
+      "form: There are 7 notes; at most 6 are allowed.",
     );
   });
 

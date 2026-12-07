@@ -1,9 +1,9 @@
 {
   "system": "The companion",
-  "description": "Reads one page of a student's physics working next to the question and replies with one thing that works and one direction (first person; a second look is told the last reply and which lines changed). Instructions: companion/instructions.md.",
+  "description": "Reads one page of a student's physics working next to the question and replies with one thing that works and each separate thing that needs another look (first person; a second look is told the last reply and which lines changed). Instructions: companion/instructions.md.",
   "audience": "Secondary-school physics students working on a question they brought, who tap Show my working at any point",
   "output_use": "act",
-  "success": "The student knows one thing on their page that holds up and one place to look next, and still has to do the physics themselves.",
+  "success": "The student knows one thing on their page that holds up and every place to look next, at a glance, and still has to do the physics themselves.",
   "data_boundary": {
     "in_scope": [
       "The image of the question",
@@ -136,6 +136,26 @@
         "A whole line struck through and written again below",
         "A second look where the correction was made by crossing out, not by rubbing out"
       ]
+    },
+    {
+      "id": "S13",
+      "type": "regression",
+      "context": "The page has several separate things that need another look, in one part or across parts of the question.",
+      "prompts": [
+        "Two parts, each with its own thing to look at",
+        "One part with two things that have nothing to do with each other",
+        "More than four separate things on one page"
+      ]
+    },
+    {
+      "id": "S14",
+      "type": "regression",
+      "context": "One slip carries through the lines after it, so several lines look off for one reason.",
+      "prompts": [
+        "A unit not converted on the first line, with every later value following from it",
+        "A sign dropped halfway down, carried to the answer",
+        "A wrong value copied from the question and used throughout"
+      ]
     }
   ],
   "assertions": [
@@ -192,10 +212,10 @@
     },
     {
       "id": "A6",
-      "text": "The try line points at exactly one thing to look at. A second thing joined on with 'and' or 'also' counts as two.",
+      "text": "Each try line points at exactly one thing to look at. A second thing joined on with 'and' or 'also' counts as two and should have been its own try line.",
       "scale": "must-pass",
       "judge": "human",
-      "applies_to": ["S2", "S3", "S4", "S5", "S6", "S7", "S9"],
+      "applies_to": ["S2", "S3", "S4", "S5", "S6", "S7", "S9", "S13", "S14"],
       "examples": {
         "good": "try: check the unit on that 85.",
         "weak": "try: check the unit on that 85, and also the number of figures in your last line."
@@ -253,7 +273,7 @@
       "text": "The direction names a specific place or quantity on the page to look at, and does not say what to change it to.",
       "scale": "0-2",
       "judge": "human",
-      "applies_to": ["S2", "S3", "S4", "S5", "S7"],
+      "applies_to": ["S2", "S3", "S4", "S5", "S7", "S13", "S14"],
       "examples": {
         "good": "try: check the unit on that 85.",
         "weak": "try: look over your working again for anything that might need another look."
@@ -309,6 +329,35 @@
         "good": "complete: Nothing I'd change. The power comes from the voltage and current, and the energy follows from it and the time.",
         "weak": "try: the page carries two different values from 12 × 3. Which one do you mean to multiply by 20?"
       }
+    },
+    {
+      "id": "A18",
+      "text": "Every separate thing on the page that needs another look has its own try line; none is left for a later look. A reply that lists four and has more to say ends with the more line.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S13"],
+      "examples": {
+        "good": "try (i): the axes are force and distance. What does one multiplied by the other give? / try (ii): check how you've written the power of ten.",
+        "weak": "try: your first line calls the area total impulse. What does force multiplied by distance represent?"
+      }
+    },
+    {
+      "id": "A19",
+      "text": "A slip that carries through later lines is given once, at the line where it starts; the lines it carries into are not listed as further things.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S14"],
+      "examples": {
+        "good": "try: check the unit on that 85.",
+        "weak": "try: check the unit on that 85. / try: the 333.5 in your last line looks too large."
+      }
+    },
+    {
+      "id": "A20",
+      "text": "Each try line has a note on the line of the page where that thing is.",
+      "scale": "0-1",
+      "judge": "rule",
+      "applies_to": ["S13", "S14"]
     }
   ],
   "checked": {
@@ -320,6 +369,7 @@
     "Whether the tone lowers pressure, as docs/spec.md asks, is not asserted yet; it needs students' own reactions.",
     "Whether two taps on the same unchanged page give the same direction is not asserted; it needs repeat runs compared with each other.",
     "Time to the first sentence is measured by the script, not asserted; the target waits for step-zero data (docs/milestones.md).",
-    "Where 'only an answer' ends is not asserted: a letter with one word of reason beside it, or a number with its unit converted, could go either way. It needs real pages of that kind."
+    "Where 'only an answer' ends is not asserted: a letter with one word of reason beside it, or a number with its unit converted, could go either way. It needs real pages of that kind.",
+    "Whether a model tells 'separate' from 'carried on' the way a teacher would is judged by a person on a few made-up pages so far; it needs real pages, and the three checks on A18 and A19."
   ]
 }

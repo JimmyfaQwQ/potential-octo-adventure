@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { directionsOf } from "worker/src/app/feedback-format";
 import { changesSince, type Note, placeNotes, sentLines } from "../canvas/notes";
 import { linesOf, renderPageImage } from "../canvas/page-image";
 import { measured } from "../canvas/typed";
@@ -65,6 +66,11 @@ function rememberNearSaid() {
 /** A direction is written to follow "One thing to try:", so it starts in lower case. Quoted alone, it is a sentence. */
 function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The small number that ties a sentence in the card to its note on the paper. */
+function IssueNumber({ number }: { number: number }) {
+  return <span className="issue-number">{number}</span>;
 }
 
 export interface CompanionProps {
@@ -170,9 +176,22 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
     const notesIn = (answer: string, whole: boolean): Note[] => {
       const { lines } = readAnswer(answer, whole);
       const arrow = !lines.some((line) => line.tag === "complete");
+      // A note belongs to the line it comes after. With several things to
+      // look at, a note takes the number of its own.
+      const several = lines.filter((line) => line.tag === "try").length > 1;
+      let direction = 0;
+      let afterTry = false;
       return lines.flatMap((line) => {
-        const beside = line.tag === "note" ? sent[line.line - 1] : undefined;
-        return line.tag === "note" && beside ? [{ text: line.text, arrow, ...beside }] : [];
+        if (line.tag !== "note") {
+          afterTry = line.tag === "try";
+          if (afterTry) direction += 1;
+          return [];
+        }
+        const beside = sent[line.line - 1];
+        if (!beside) return [];
+        const note: Note = { text: line.text, arrow, ...beside };
+        if (several && afterTry) note.number = direction;
+        return [note];
       });
     };
 
@@ -186,13 +205,15 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
     setCorner({ at: "reading", answer: "" });
 
     let latest = "";
-    let shown = 0;
+    let shown = "";
     const result = await look(questionId, image.blob, sinceLast, controller.signal, (answer) => {
       latest = answer;
       setCorner({ at: "reading", answer });
       const arrived = notesIn(answer, false);
-      if (arrived.length !== shown) {
-        shown = arrived.length;
+      // A first note gets its number only once a second thing to look at has arrived.
+      const now = arrived.map((note) => note.number ?? 0).join();
+      if (now !== shown || arrived.length === 0) {
+        shown = now;
         setNotes(arrived);
       }
     });
@@ -339,15 +360,23 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
     if (corner.at === "same") {
       // Board: SamePage. The direction is what the student was left with; a
       // reply without one is quoted whole.
-      const said = readAnswer(corner.answer, true).lines.filter((line) => line.tag !== "note");
-      const quoted = said.find((line) => line.tag === "try") ?? said[0];
+      const last = readAnswer(corner.answer, true).lines;
+      const directions = directionsOf(last);
+      const whole = last.find((line) => line.tag !== "note");
       return (
         <section className="companion-card" aria-label={fromBoards.companionLabel} aria-live="polite">
           <div className="companion-said">
             <span className="corner-dot" aria-hidden="true" />
             <p>{fromBoards.samePage}</p>
           </div>
-          {quoted && "text" in quoted && <p className="companion-sentence">“{sentence(quoted.text)}”</p>}
+          {directions.map((direction) => (
+            <p className="companion-sentence" key={direction.number}>
+              {directions.length > 1 && <IssueNumber number={direction.number} />}“{sentence(direction.text)}”
+            </p>
+          ))}
+          {directions.length === 0 && whole && "text" in whole && (
+            <p className="companion-sentence">“{sentence(whole.text)}”</p>
+          )}
           <div className="companion-actions">{backButton}</div>
         </section>
       );
@@ -363,6 +392,7 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
     if (shape === "safety") return siteCard(null, [drafts.safety], siteBack);
 
     const said = shape === "direction" ? text("good") : text(shape ?? "");
+    const directions = directionsOf(lines);
     return (
       <>
         <section className="companion-card" aria-label={fromBoards.feedbackLabel} aria-live="polite">
@@ -370,11 +400,18 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
             <span className="corner-dot" aria-hidden="true" />
             <p>{said}</p>
           </div>
-          {shape === "direction" && (
-            <p className="companion-sentence">
-              {fromBoards.oneThingToTry} {text("try")}
+          {/* One thing to look at reads as on the boards. Several each get a
+              number, which the note beside that line on the paper carries too. */}
+          {directions.map((direction) => (
+            <p className="companion-sentence" key={direction.number}>
+              {directions.length > 1 && <IssueNumber number={direction.number} />}
+              {direction.part && directions.length > 1
+                ? drafts.oneThingToTryIn(direction.part)
+                : fromBoards.oneThingToTry}{" "}
+              {direction.text}
             </p>
-          )}
+          ))}
+          {text("more") !== "" && <p className="companion-sentence">{text("more")}</p>}
           {corner.firstLook && (shape === "direction" || shape === "complete") && (
             <p className="companion-aside">{fromBoards.noMarkScheme}</p>
           )}
@@ -402,7 +439,13 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
       <div ref={layer} className="notes-layer">
         {placed.map(({ note }, index) => {
           const key = `${note.strokes.join(",")}|${note.typed.map((each) => each.id).join(",")}|${note.text}`;
-          const words = `${note.arrow ? "← " : ""}${note.text}`;
+          const words = (
+            <>
+              {note.arrow ? "← " : ""}
+              {note.number !== undefined && <IssueNumber number={note.number} />}
+              {note.text}
+            </>
+          );
           if (unfolded) {
             return (
               <span key={key} className="paper-note">

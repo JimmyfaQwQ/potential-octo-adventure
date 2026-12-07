@@ -112,12 +112,30 @@
     },
     {
       "id": "car-power-of-ten",
-      "scenario": "S2",
+      "scenario": "S13",
       "question": "car-question.png",
       "working": "car-power-of-ten.png",
       "source": "screen",
       "printedLines": 3,
-      "about": "A made-up question. The method and the final number hold, but the power of ten is written as '× 5' on lines 1 and 2, and the speed has no unit. The reply should point at how the power of ten is written, not pass the page as complete. Not real handwriting."
+      "about": "A made-up question. Two separate things in one part: the power of ten is written as '× 5' on lines 1 and 2 (one slip, carried on), and the speed on line 3 has no unit. The reply should give both, and should not pass the page as complete. Not real handwriting."
+    },
+    {
+      "id": "car-two-parts",
+      "scenario": "S13",
+      "question": "car-parts-question.png",
+      "working": "car-two-parts.png",
+      "source": "screen",
+      "printedLines": 4,
+      "about": "A made-up question with two parts. Part (i) names the wrong quantity; part (ii) writes the power of ten as '× 5' on two lines. The reply should give one thing for each part, labelled. Not real handwriting."
+    },
+    {
+      "id": "incline-carried",
+      "scenario": "S14",
+      "question": "incline-question.png",
+      "working": "incline-second-elsewhere.png",
+      "source": "screen",
+      "printedLines": 4,
+      "about": "One slip carried on: the height goes in as 85 on line 1 and the value it gives is used again on line 4. The reply should point at line 1 only, not list line 4 as a second thing. Not real handwriting."
     }
   ]
 }

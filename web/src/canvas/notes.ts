@@ -23,6 +23,13 @@ export interface Note {
    * the note beside a page with nothing to change.
    */
   arrow: boolean;
+  /**
+   * Which of the things to look at this note points at, counted from 1, when
+   * the reply lists several. The card shows the same number before that
+   * sentence, so the two can be matched at a glance. Numbers do this and not
+   * colours, because a colour here says who is speaking (docs/design.md).
+   */
+  number?: number;
   /** The line it was written beside: its strokes, and its typed lines as they read then. */
   strokes: number[];
   typed: { id: number; text: string }[];
