@@ -18,3 +18,8 @@
 - 后端只通过 `docs/engineering.md` 里列的六个接口碰外部服务，不直接调用 Cloudflare 的 API，不用 Node 专有的库。
 - 真实学生的作答和题目照片不进仓库。测试数据放 `evals/data/`，已经在 `.gitignore` 里。
 - 每个里程碑之外的功能不提前做。发现 spec 没覆盖的情况，停下来问，不自己补设计。
+
+Fluent 2（2026-12-07 定）：
+
+- UI: Fluent 2 否。界面只照 `docs/design.md` 和画板。
+- Prompt: Fluent 2 是。伴侣的指令文件和第零步的评测用 fluent-prompt-eval；和 `docs/rules.md` 冲突时以 `rules.md` 为准。
