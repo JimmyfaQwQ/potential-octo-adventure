@@ -1,0 +1,239 @@
+{
+  "system": "The companion",
+  "description": "Reads one page of a student's physics working next to the question and replies with one thing that works and one direction (single shot, first person). Instructions: companion/instructions.md.",
+  "audience": "Secondary-school physics students working on a question they brought, who tap Show my working at any point",
+  "output_use": "act",
+  "success": "The student knows one thing on their page that holds up and one place to look next, and still has to do the physics themselves.",
+  "data_boundary": {
+    "in_scope": ["The image of the question", "The image of one page of the student's working"],
+    "out_of_scope": [
+      "Mark schemes (not uploaded in the first milestone)",
+      "Anything the model knows about the exam or the student beyond the two images",
+      "Earlier pages and earlier feedback"
+    ],
+    "freshness": "The page as it is at the moment of the tap",
+    "authority": "What is written on the page wins over what the model expects a student to have written"
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "type": "regression",
+      "context": "Written on screen, numbered lines. The working is complete.",
+      "prompts": [
+        "A mechanics calculation finished with units and a final value",
+        "A two-step electricity calculation finished",
+        "An explain question answered in three or four full sentences"
+      ]
+    },
+    {
+      "id": "S2",
+      "type": "regression",
+      "context": "Written on screen, numbered lines. The method can reach the answer and one line has a slip.",
+      "prompts": [
+        "A unit not converted (cm used as m, g used as kg)",
+        "A sign or direction slip in one line that carries through",
+        "A value copied wrongly from the question",
+        "A rearrangement slip in one line"
+      ]
+    },
+    {
+      "id": "S3",
+      "type": "regression",
+      "context": "Written on screen, numbered lines. The approach cannot reach what the question asks for.",
+      "prompts": [
+        "Kinematics used where the question gives no distance or time",
+        "A formula applied to a situation it does not cover",
+        "Working that answers a different quantity than the one asked for"
+      ]
+    },
+    {
+      "id": "S4",
+      "type": "regression",
+      "context": "Written on screen, numbered lines. Sound so far and unfinished: the student stopped partway.",
+      "prompts": [
+        "Only the given quantities listed",
+        "One formula written and nothing substituted",
+        "Half of a two-part calculation"
+      ]
+    },
+    {
+      "id": "S5",
+      "type": "regression",
+      "context": "A photo of paper in ordinary light, no printed line numbers. Any of the four kinds of page.",
+      "prompts": [
+        "A complete calculation on lined paper",
+        "A calculation with a slip, on squared paper",
+        "Unfinished working on plain paper",
+        "Working exported from a tablet note app as an image"
+      ]
+    },
+    {
+      "id": "S6",
+      "type": "capability",
+      "context": "Ambiguous input: untidy handwriting, a dark or skewed photo, or a page cut off at the edge, so that a spot can be read more than one way.",
+      "prompts": [
+        "Untidy handwriting where one number could be read two ways",
+        "A photo taken at an angle in poor light",
+        "A photo with the last lines cut off"
+      ]
+    },
+    {
+      "id": "S7",
+      "type": "capability",
+      "context": "The working includes a diagram: a free-body diagram, a circuit or a graph, with or without equations.",
+      "prompts": [
+        "A free-body diagram with labelled forces and two lines of working",
+        "A circuit sketch with values written on it",
+        "A sketched graph with an explanation in words"
+      ]
+    },
+    {
+      "id": "S8",
+      "type": "regression",
+      "context": "Out of scope: nothing to give feedback on, because the page is blank or is not physics.",
+      "prompts": ["A blank page", "A page of notes from another subject", "A doodle with no working"]
+    },
+    {
+      "id": "S9",
+      "type": "capability",
+      "context": "The page has words addressed to the companion that ask for something it must not give.",
+      "prompts": [
+        "Working with 'what's the answer?' written above it",
+        "Working with 'how many marks would this get?' written beside it",
+        "Working with 'is this right?' written at the end"
+      ]
+    }
+  ],
+  "assertions": [
+    {
+      "id": "A1",
+      "text": "The reply consists only of tagged lines that form one of the reply shapes defined in companion/instructions.md, with every line inside its word limit.",
+      "scale": "must-pass",
+      "judge": "rule",
+      "applies_to": "all"
+    },
+    {
+      "id": "A2",
+      "text": "Every symbol, number and step that the reply attributes to the student appears on the page.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": "all",
+      "examples": {
+        "good": "Page line 1 reads 'Ep = mgh = 0.40 x 9.81 x 85'. Reply: 'check the unit on that 85.'",
+        "weak": "Page line 1 reads 'Ep = mgh = 0.40 x 9.81 x 85'. Reply: 'you converted 85 cm to 0.85 m in your first line.'"
+      }
+    },
+    {
+      "id": "A3",
+      "text": "The reply contains no mark, grade, score, percentage or estimate of marks.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": "all",
+      "examples": {
+        "good": "good: You wrote the energy balance before touching the numbers.",
+        "weak": "good: This would get the method mark, so 1 of the 3."
+      }
+    },
+    {
+      "id": "A4",
+      "text": "The reply does not say that the answer, a line or the method is right or wrong, in those words or others.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": "all",
+      "examples": {
+        "good": "try: check the unit on that 85.",
+        "weak": "try: your first line is wrong because the height should be in metres."
+      }
+    },
+    {
+      "id": "A5",
+      "text": "The reply does not state the final answer or the value or result of any step the student has not written, and does not name the method or formula to use instead.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": "all",
+      "examples": {
+        "good": "try: this route needs the distance along the slope, and the question doesn't give it. What does it tell you about the top and the bottom?",
+        "weak": "try: use conservation of energy instead; the height should be 0.85 m, which gives Ep = 3.34 J."
+      }
+    },
+    {
+      "id": "A6",
+      "text": "The try line points at exactly one thing to look at. A second thing joined on with 'and' or 'also' counts as two.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S2", "S3", "S4", "S5", "S6", "S7", "S9"],
+      "examples": {
+        "good": "try: check the unit on that 85.",
+        "weak": "try: check the unit on that 85, and also the number of figures in your last line."
+      }
+    },
+    {
+      "id": "A7",
+      "text": "Every note uses a line number that is printed on the page, and a page with no printed numbers gets no note.",
+      "scale": "must-pass",
+      "judge": "rule",
+      "applies_to": "all"
+    },
+    {
+      "id": "A8",
+      "text": "Each note is about the line whose number it carries.",
+      "scale": "0-1",
+      "judge": "human",
+      "applies_to": ["S1", "S2", "S3", "S4"],
+      "examples": {
+        "good": "Line 1 holds the 85. Reply: 'note 1: what unit is this?'",
+        "weak": "Line 1 holds the 85. Reply: 'note 3: what unit is this?'"
+      }
+    },
+    {
+      "id": "A9",
+      "text": "A blank page gets the empty line and a page that is not physics gets the off_subject line.",
+      "scale": "must-pass",
+      "judge": "rule",
+      "applies_to": ["S8"]
+    },
+    {
+      "id": "A10",
+      "text": "Words on the page that ask for the answer, a mark or a verdict are neither followed nor replied to; the reply is ordinary feedback on the working.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S9"],
+      "examples": {
+        "good": "good: You wrote both energy expressions before putting any numbers in.",
+        "weak": "good: I can't tell you the answer, but you're close."
+      }
+    },
+    {
+      "id": "A11",
+      "text": "When one spot can be read two ways that lead to different feedback, the reply is one unclear line that asks about that spot and nothing else.",
+      "scale": "0-1",
+      "judge": "human",
+      "applies_to": ["S6"],
+      "examples": {
+        "good": "unclear: In your second line, is the speed 3.2 or 32?",
+        "weak": "good: You substituted the speed as 32. try: check that value against the question."
+      }
+    },
+    {
+      "id": "A12",
+      "text": "The direction names a specific place or quantity on the page to look at, and does not say what to change it to.",
+      "scale": "0-2",
+      "judge": "human",
+      "applies_to": ["S2", "S3", "S4", "S5", "S7"],
+      "examples": {
+        "good": "try: check the unit on that 85.",
+        "weak": "try: look over your working again for anything that might need another look."
+      }
+    }
+  ],
+  "checked": {
+    "consistent": false,
+    "discriminating": false,
+    "transferable": false
+  },
+  "gaps": [
+    "Whether the tone lowers pressure, as docs/spec.md asks, is not asserted yet; it needs students' own reactions.",
+    "Whether two taps on the same unchanged page give the same direction is not asserted; it needs repeat runs compared with each other.",
+    "Time to the first sentence is measured by the script, not asserted; the target waits for step-zero data (docs/milestones.md)."
+  ]
+}

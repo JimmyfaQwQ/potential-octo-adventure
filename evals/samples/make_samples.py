@@ -1,0 +1,90 @@
+"""Makes the sample pages in this folder from three of the mockup boards.
+
+The samples exist so the eval scripts can be run before any real handwriting
+is available. They are the boards' own example working (a block on a rough
+incline), set in a handwriting font, with a number printed in the left margin
+of each line the way the ink core will print them. They are not real
+handwriting and say nothing about how well a model reads it.
+
+Run from the repository root:
+
+    uv run --no-project --with playwright==1.65.2 python evals/samples/make_samples.py
+"""
+
+import os
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+BOARDS = HERE.parents[1] / "docs" / "mockup" / "boards"
+
+# board file -> sample name
+PAGES = {
+    "Practice.dc.html": "incline-slip",
+    "PracticeOffTrack.dc.html": "incline-off-track",
+    "PracticeComplete.dc.html": "incline-complete",
+}
+
+# Runs in the page. Leaves only the student's own lines on the paper and
+# prints a number beside each one.
+PREPARE = """
+() => {
+  const paper = document.querySelector('section.paper');
+  const ink = 'rgb(31, 58, 110)';
+  const isInk = (el) => getComputedStyle(el).color === ink;
+
+  // Everything on the paper that is not the student's ink goes: the toolbar,
+  // the buttons, the companion's card and notes, the calculator's grey sums.
+  for (const el of paper.querySelectorAll('*')) {
+    if (el.closest('[data-keep]')) continue;
+    const keep = isInk(el) || el.querySelector('*') && [...el.querySelectorAll('*')].some(isInk);
+    if (!keep) el.remove();
+  }
+  // The violet underline the companion draws under a number.
+  for (const el of paper.querySelectorAll('span span')) el.style.border = '0';
+
+  // One line of writing per distinct vertical position.
+  const lines = [...paper.querySelectorAll('*')].filter((el) => isInk(el) && !isInk(el.parentElement));
+  const tops = [...new Set(lines.map((el) => Math.round(el.getBoundingClientRect().top)))].sort((a, b) => a - b);
+  const box = paper.getBoundingClientRect();
+  tops.forEach((top, index) => {
+    const number = document.createElement('div');
+    number.dataset.keep = '1';
+    number.textContent = String(index + 1);
+    number.style.cssText = 'position:absolute;left:28px;font:500 20px Inter,system-ui,sans-serif;color:#636878;' +
+      'top:' + (top - box.top + 12) + 'px';
+    paper.append(number);
+  });
+  // Crop the paper just below the last line.
+  const bottom = Math.max(...lines.map((el) => el.getBoundingClientRect().bottom));
+  paper.style.minHeight = '0';
+  paper.style.flex = 'none';
+  paper.style.alignSelf = 'flex-start';
+  paper.style.height = (bottom - box.top + 48) + 'px';
+  paper.style.width = box.width + 'px';
+  return tops.length;
+}
+"""
+
+
+def main() -> None:
+    proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
+    counts = {}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(proxy={"server": proxy} if proxy else None)
+        page = browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1.5)
+        for board, name in PAGES.items():
+            page.goto((BOARDS / board).as_uri(), wait_until="networkidle")
+            page.evaluate("document.fonts.ready")
+            if name == "incline-slip":
+                page.locator("aside > div").first.screenshot(path=str(HERE / "incline-question.png"))
+            counts[name] = page.evaluate(PREPARE)
+            page.locator("section.paper").screenshot(path=str(HERE / f"{name}.png"))
+        browser.close()
+    for name, count in counts.items():
+        print(f"{name}: {count} numbered lines")
+
+
+if __name__ == "__main__":
+    main()

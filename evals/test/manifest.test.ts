@@ -1,0 +1,30 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { mediaTypeOf, readManifest } from "../manifest";
+
+const samples = join(dirname(fileURLToPath(import.meta.url)), "../samples");
+
+describe("the sample test set", () => {
+  it("has a valid manifest whose images exist", async () => {
+    const manifest = await readManifest(samples);
+    expect(manifest.items.map((item) => item.id)).toEqual([
+      "incline-slip",
+      "incline-off-track",
+      "incline-complete",
+    ]);
+    for (const item of manifest.items) {
+      expect(existsSync(join(samples, item.question)), item.question).toBe(true);
+      expect(existsSync(join(samples, item.working)), item.working).toBe(true);
+    }
+  });
+});
+
+describe("image types", () => {
+  it("accepts what the models accept and names what to do with the rest", () => {
+    expect(mediaTypeOf("a.JPG")).toBe("image/jpeg");
+    expect(mediaTypeOf("a.png")).toBe("image/png");
+    expect(() => mediaTypeOf("a.heic")).toThrow("Convert HEIC and PDF first");
+  });
+});
