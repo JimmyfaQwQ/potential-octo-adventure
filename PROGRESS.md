@@ -1,6 +1,6 @@
 # PROGRESS
 
-**状态：T1、T2、T3 做完了，T4 进行中。T3 已经用 DeepSeek 官方 API 在三页样例上跑过真模型；Workers AI 上的运行等 Cloudflare API token，真手写的测试集还没有。**（2026-12-07）
+**状态：T1 到 T5 做完了，下一个是 T6（笔迹核心）。T1 到 T3 已提交并推送，CI 是绿的；T4、T5 还没提交。staging 上能用真实邮箱登录（只对名单里的邮箱开放）、上传题目、删除。Workers AI 上的运行等 Cloudflare API token，真手写的测试集还没有。**（2026-12-07）
 
 这份文件里的东西分三种，读的时候注意区分：
 
@@ -14,11 +14,11 @@
 
 | # | 任务 | 状态 |
 |---|---|---|
-| T1 | 骨架，部署一个空 Worker | 做完，差 CI 和 R2 两个尾巴 |
+| T1 | 骨架，部署一个空 Worker | 做完 |
 | T2 | 六个接口和假模型 | 做完 |
 | T3 | 第零步：测试脚本、对照页、指令文件第一稿 | 做完；Workers AI 和真手写还没跑 |
-| T4 | 邮箱验证码登录 | 进行中 |
-| T5 | 上传一道题和书桌 | 未开始 |
+| T4 | 邮箱验证码登录 | 做完 |
+| T5 | 上传一道题和书桌 | 做完 |
 | T6 | 笔迹核心 | 未开始 |
 | T7 | 作答页 | 未开始 |
 | T8 | Show my working 整条链路 | 未开始 |
@@ -274,8 +274,8 @@ Node 26.14.0（当前 LTS）和 npm 11.21.3 已装。Rust、wrangler 都没装�
 - 本地：`npm run dev` 一条命令，页面和 `/api` 同一个端口。`npm run lint`、`npm run typecheck`、`npm test`（Rust 1 条，worker 2 条，web 1 条）、`npm run build` 都通过。
 - 验证了计划里两条当时没把握的事：同一份 wasm 产物在浏览器和 Node 里都能加载（`web/test/ink.test.ts` 守着这一条）；`--target web` 的产物在 Vite 8 里不需要插件。
 - 现在的页面是一张构建检查页，不是产品界面，上面的字是给开发看的。T4 用 `Landing` 画板替换它。
-- **尾巴一：CI。** `.github/workflows/ci.yml` 写好了，但代码还没提交，所以没在 GitHub 上跑过。
-- **尾巴二：R2。** 账号上没有开通 R2，`poa-staging-files` 建不出来。staging 的 D1（`poa-staging`）和队列（`poa-staging-jobs`）建好了。`worker/wrangler.jsonc` 里 staging 的 R2 绑定先注释掉了，开通后建桶、取消注释就行。T5 之前要补上。
+- ~~尾巴一：CI。~~ 2026-12-07 推送后 CI 跑过了，是绿的。
+- ~~尾巴二：R2。~~ 2026-12-07 你开通了 R2，`poa-staging-files` 已建，绑定已加上。
 - **没有 production 环境。** 数据放哪个司法辖区没定（第 5 节最后一条），库和桶建了就改不了，所以等你定了再建。
 
 和计划不一样的小地方：
@@ -365,12 +365,79 @@ Fluent 的规范和 `rules.md` 有一处冲突，按约定以 `rules.md` 为准�
 - 除登录外的 `/api` 都要求会话。
 - **做完的标准**：staging 上用真实邮箱登录成功；本地用控制台里的码登录成功。
 
+**结果（2026-12-07）**
+
+- 本地从头到尾走通了：`Landing` → 填邮箱 → 控制台里拿到六位码 → 填码 → 进到登录后的页面。输错码、邮箱格式不对两种情况也在浏览器里试过。
+- 三张页面和画板并排截图对过。`Landing` 除了少一个链接（见下）和画板逐像素一致；`SignUp`、`SignUpCode` 的卡片在页面上居中，画板里是贴着上边。
+- 后端：验证码只存哈希，十分钟有效，错五次作废，发了新码旧码就失效；会话是 HttpOnly 的 cookie，库里只存它的哈希，三十天过期。登录时把浏览器的时区存到账号上（每日上限按它算）。
+- 发信限制：同一个邮箱一分钟后才能重发，一小时最多五封；同一个网络地址一小时最多请求二十封。
+- worker 的测试现在 46 条，登录占 12 条。
+- **staging 的发信接上了，还没发出过第一封。** 发信域名你给了（2026-12-07），staging 已经有 `send_email` 绑定。发件地址和收件名单都设成了 staging 的 secret，不在仓库里，域名也不写进这个文件（仓库是公开的）。
+- **staging 只给名单里的邮箱发码。** staging 的 "Send the code" 是公开接口，没有名单的话谁都能拿它给陌生人发信，退信和投诉会记到发信域名头上。名单是 `SIGN_IN_ALLOWED_EMAILS` 这个 secret；production 不设它，就没有名单。名单外的邮箱会看到一句 "This is a test site. It only sends codes to the addresses on its list."（新写的草稿，只在测试站出现）。
+- **名单里现在有一个邮箱（你的，不写在这里）。** 2026-12-07 在 staging 上发了第一封验证码，Cloudflare 接受了这封信，说明发信域名 onboard 成功。同一天你用收到的码在 staging 上登录成功（库里有了一个账号和一个会话），T4 的完成标准全部达成。
+- 构建检查页搬到了 `/build-check`，首页现在是 `Landing`。
+
+**这一步里我替你定的，都等你过目。** 你说过小事我来定，这些我按这个办了；任何一条你不同意，改起来都只动一两处。
+
+| 问题 | 我定的 | 改在哪 |
+|---|---|---|
+| A 组的统一规则：画板上有、第一步不做的东西 | 藏起来，不显示成不可用的样子 | 各页面 |
+| A1 登录后落到哪 | 书桌（`/desk`）。T5 之前那里是一句占位的话 | `web/src/App.tsx` |
+| A6 `Landing` 页脚的 "See where the money goes" | 去掉这个链接，留下 "Open source"，指向 GitHub 仓库 | `web/src/pages/Landing.tsx` |
+| A6 `SignUp` 里的 "terms" 和 "What happens to what you bring" | "terms" 保留在句子里但不是链接；后一个链接去掉。**这两页上线前必须有** | `web/src/pages/SignUp.tsx` |
+| E2 退出登录的入口 | 登录后页面顶栏右边一个 "Sign out"（文案取自 `Settings` 画板） | `web/src/pages/Desk.tsx` |
+| E6 发信的限制 | 上面那几个数字，都在配置里 | `worker/src/config.ts` 的 `signIn` |
+| 验证码和会话的寿命 | 码十分钟、五次；会话三十天 | 同上 |
+
+**新写的文案（问题 E1），都是草稿，等你过目。** 画板没画这些情况，所以没有原文可照。它们集中在 `web/src/copy/sign-in.ts` 的 `drafts` 里，用网站的口吻（标 "From [Name]"，不用“我”）：
+
+- 邮箱格式不对：That doesn't look like an email address.
+- 邮件发不出去：The code could not be sent. Try again in a minute.
+- 重发太快：A code was sent a moment ago. Another one can be sent in 40 seconds.
+- 发得太多：Too many codes have been sent. Try again in an hour.
+- 码不对：That code doesn't match. 4 tries left.
+- 码失效了：That code no longer works. Send a new one.
+- 重发成功：A new code is on its way.
+- 请求没到服务器：The request didn't get through. Check your connection and try again.
+- 邮件的标题和正文：`953409 is your [Name] code`；`Your code is 953409. It works for 10 minutes. If you didn't ask for it, you can ignore this email. From [Name]`（在 `worker/src/app/auth.ts`）。
+
+`Landing` 上有两句和第一步的实际不符，已经按你的决定换掉，见“以后要改回画板原文的文案”一节。
+
 ### T5 上传一道题和书桌
 
 - 上传一张照片，存进 R2，题目记录进 D1，按原图显示。
 - 书桌（`PracticeHome`）：列表、打开、删除。
 - `UploadOpen`：刚上传完题目就已经打开的状态。
 - **做完的标准**：上传后列表里出现，打开看到原图，删除后 R2 和 D1 里都没有了。
+
+**结果（2026-12-07）**
+
+- 本地用无头浏览器走了一遍：选一张图 → 直接打开这道题的页面 → 回书桌看到它 → 点 Delete、确认 → 没了。删除后数据库里的行和存储里的照片都确认没有了（照片是队列里的任务删的）。选了一个不是图片的文件，会看到提示。
+- 已部署到 staging。在 staging 上的完整操作要你登录后自己试一下，我没有 staging 的会话。
+- 书桌和 `PracticeHome` 画板并排对过：顶栏、上传卡片、列表的样式一致。
+- worker 的测试现在 55 条，题目占 8 条，其中一条专门测“别人的题看起来和不存在一样”。
+- 题目页现在只有框架：回书桌的链接、左边你的照片、右边空的点阵纸。写字在 T7，Show my working 在 T8。
+
+**这一步里我替你定的，等你过目：**
+
+| 问题 | 我定的 | 改在哪 |
+|---|---|---|
+| E5 照片里的隐藏信息 | 照片发出去之前在浏览器里重画一遍，拍摄地点、时间、设备这些全部丢掉，方向摆正，长边超过 2400 像素才缩小。存下来和以后发给模型的都是这个版本 | `web/src/prepare-image.ts` |
+| A3 书桌的一行显示什么 | 照片的小图加带来的日期（“7 December”）。没有标题，因为第一步上传时不读题 | `web/src/pages/Desk.tsx` |
+| A4 书桌的分区 | 只有 On your desk 一个区。书桌空的时候这个区不显示 | 同上 |
+| E4 删除一道题 | 每行右边一个 Delete；点了之后这一行换成确认的问话，焦点落在 Keep it 上 | 同上 |
+| E3 文件类型和大小 | 只收浏览器能打开的图片，后端上限 8 MB（缩小之后的照片远小于这个数）。HEIC 在 Safari 里能用，在别的浏览器里会提示换格式 | `worker/src/config.ts` 的 `upload` |
+| 不是自己的题 | 一律当作不存在，回到书桌 | `worker/src/app/questions.ts` |
+
+**新写的文案，都是草稿**（集中在 `web/src/copy/desk.ts` 的 `drafts`）：
+
+- 删除的确认：Delete this question? / Its photo and your working on it go too. It is gone straight away and can't be brought back. / Keep it / Delete this question。后一句和 Keep it 取自 `SettingsDelete` 画板。
+- 不是图片：That file isn't a photo this page can open. Try a JPEG or a PNG.
+- 太大：That photo is too large to send. Try a smaller one.
+- 没传上去：The photo didn't arrive, and nothing was saved. Try again.
+- 删除失败：The question could not be deleted. It is still on your desk. Try again.
+
+A2（书桌和首页上与第一步不符的几句话）你定了：换成只说现在能做的事，以后改回。见“以后要改回画板原文的文案”一节。
 
 ### T6 笔迹核心
 
@@ -425,12 +492,12 @@ Fluent 的规范和 `rules.md` 有一处冲突，按约定以 `rules.md` 为准�
 | 导航 Practice / Learn / You | Learn、About you | `PracticeHome` |
 | QR code；With your teacher；Saved for a mock | 手机配对；考试；整张卷子 | `PracticeHome` |
 
-- **A1（挡 T4）** 登录后落到哪。`SignUpCode` 的 Continue 指向 `HomeNew`，而首页不在第一步里。
-- **A2（挡 T5）** 书桌的文案。`PracticeHome` 写的是 "One question or a whole paper, your working, a mark scheme. Photos or PDFs, all in one go. I'll sort out which is which."，第一步只收一张题目照片。`Landing` 也写了 "A photo or a PDF"。照原文写就和实际不符；改文案要你点头。
-- **A3（挡 T5）** 书桌一行显示什么。画板上每道题有标题（"Block on a rough incline"）和一句状态（"To look at: the units in the exponent"），标题来自读题，而第一步上传时不读题。
-- **A4（挡 T5）** 书桌的分区。画板有 On your desk 和 Earlier 两区。第一步里没有任何动作会把一道题从前者移到后者。
+- **A1（挡 T4）** 登录后落到哪。`SignUpCode` 的 Continue 指向 `HomeNew`，而首页不在第一步里。 **2026-12-07 我先定了：落到书桌。见 T4 的结果。**
+- **A2（挡 T5）** 书桌的文案。`PracticeHome` 写的是 "One question or a whole paper, your working, a mark scheme. Photos or PDFs, all in one go. I'll sort out which is which."，第一步只收一张题目照片。`Landing` 也写了 "A photo or a PDF"。照原文写就和实际不符；改文案要你点头。 **已定（2026-12-07）**：换成只说现在能做的事，功能做出来后改回。清单在“以后要改回画板原文的文案”一节。
+- **A3（挡 T5）** 书桌一行显示什么。画板上每道题有标题（"Block on a rough incline"）和一句状态（"To look at: the units in the exponent"），标题来自读题，而第一步上传时不读题。 **2026-12-07 我先定了：小图加日期。**
+- **A4（挡 T5）** 书桌的分区。画板有 On your desk 和 Earlier 两区。第一步里没有任何动作会把一道题从前者移到后者。 **2026-12-07 我先定了：只有一个区。**
 - **A5（挡 T8）** `PracticeComplete` 的按钮。On to (b) 和 Compare with the mark scheme 都不做，That's it for now 指向首页（不存在）。这张卡片上还剩什么按钮、去哪。
-- **A6（挡 T4）** `SignUp` 链到 terms 和 `Privacy`，`Landing` 链到 "See where the money goes"。这三页都不在第一步里，terms 在 `open.md` 里记着“还没写”。
+- **A6（挡 T4）** `SignUp` 链到 terms 和 `Privacy`，`Landing` 链到 "See where the money goes"。这三页都不在第一步里，terms 在 `open.md` 里记着“还没写”。 **2026-12-07 我先定了，见 T4 的结果。terms 和 Privacy 两页上线前必须有。**
 - **A7（挡 T7）** `ToolsHint` 列了五个工具的名字。计算器不做的话，是四个还是五个。
 
 ### B. 每日上限和记账
@@ -473,12 +540,12 @@ Fluent 的规范和 `rules.md` 有一处冲突，按约定以 `rules.md` 为准�
 
 界面文案要照画板原文，下面这些情况没有画板，也就没有文案：
 
-- **E1（挡 T4）** 验证码错了、过期了、试了太多次、重发太频繁、邮箱格式不对、邮件没发出去。
-- **E2（挡 T4）** 退出登录的入口。画板上只有 `Settings` 里有 Sign out，设置页不在第一步里。
-- **E3（挡 T5）** 文件太大、格式不支持（iPhone 的 HEIC、PDF）、上传失败。`UploadFail` 讲的是多页里缺了几页，不是这种情况。
-- **E4（挡 T5）** 删除一道题。便签说“单道题在书桌上删”，但 `PracticeHome` 上没有画删除的控件，也没有确认的文案。
-- **E5（挡 T5）** 照片里的 EXIF。手机照片通常带拍摄地点。“按原图显示”如果连同原文件一起存和发给模型提供方，位置信息也跟着走。
-- **E6（挡 T4）** 发码接口的滥用。任何人可以反复填别人的邮箱让我们发信。spec 没提限制，Cloudflare 的邮件服务会因为退信率高而停用账号（见第 2 节）。
+- **E1（挡 T4）** 验证码错了、过期了、试了太多次、重发太频繁、邮箱格式不对、邮件没发出去。 **2026-12-07 写了草稿，等你过目，见 T4 的结果。**
+- **E2（挡 T4）** 退出登录的入口。画板上只有 `Settings` 里有 Sign out，设置页不在第一步里。 **2026-12-07 我先定了：顶栏右边。**
+- **E3（挡 T5）** 文件太大、格式不支持（iPhone 的 HEIC、PDF）、上传失败。`UploadFail` 讲的是多页里缺了几页，不是这种情况。 **2026-12-07 写了草稿，见 T5 的结果。**
+- **E4（挡 T5）** 删除一道题。便签说“单道题在书桌上删”，但 `PracticeHome` 上没有画删除的控件，也没有确认的文案。 **2026-12-07 我先定了，文案是草稿。**
+- **E5（挡 T5）** 照片里的 EXIF。手机照片通常带拍摄地点。“按原图显示”如果连同原文件一起存和发给模型提供方，位置信息也跟着走。 **2026-12-07 我先定了：发出去之前在浏览器里重画，隐藏信息全部丢掉。**
+- **E6（挡 T4）** 发码接口的滥用。任何人可以反复填别人的邮箱让我们发信。spec 没提限制，Cloudflare 的邮件服务会因为退信率高而停用账号（见第 2 节）。 **2026-12-07 我先定了几个数字，见 T4 的结果。**
 
 ### F. 要先成真才能上线的话
 
@@ -554,6 +621,22 @@ Fluent 的规范和 `rules.md` 有一处冲突，按约定以 `rules.md` 为准�
 11. **定数据放在哪个司法辖区。** D1 数据库和 R2 存储桶的 jurisdiction（`eu` 等）只能在创建时设，建好之后不能改（查过）。staging 的库可以随便建、随时重建，所以这件事不挡开发；production 的库建之前要定，它和 `open.md` 里“欧盟学生的数据跨境传输”是同一件事。
 
 ---
+
+## 以后要改回画板原文的文案
+
+第一步做出来的功能比画板上说的少，所以有几句话暂时换成了只说现在能做的事（2026-12-07 你批准直接应用）。画板的原文都还留在代码里，功能做出来之后要换回去。
+
+| 在哪 | 画板原文 | 现在显示的 | 什么时候改回 |
+|---|---|---|---|
+| 书桌的标题 | Bring whatever you have | Bring a question | 能带整张卷子、作答、评分标准之后 |
+| 书桌的说明 | One question or a whole paper, your working, a mark scheme. Photos or PDFs, all in one go. I'll sort out which is which. | Take a photo of the question you are working on and bring it here. | 同上 |
+| 书桌的按钮 | Choose files | Choose a photo | 能一次选多个文件之后 |
+| 首页第一步 | A photo or a PDF of whatever you are working on. | Take a photo of the question you are working on. | 能收 PDF 之后 |
+| 首页第二步 | On your own paper, or on the page here. | Write your working on the page here. | “在纸上做”做出来之后（第二步里程碑） |
+
+怎么改回：书桌的三句在 `web/src/copy/desk.ts` 的 `firstMilestone`，首页的两句在 `web/src/copy/sign-in.ts` 的 `firstMilestoneSteps`。删掉对应的条目，页面就会用回同一个文件里 `fromBoards` 的原文。
+
+另外有三处是去掉了链接，页面做出来之后要加回（见 T4 的结果）：首页页脚的 "See where the money goes"，注册页的 "terms" 链接和 "What happens to what you bring"。
 
 ## 以后再说
 
