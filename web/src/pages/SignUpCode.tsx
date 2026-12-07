@@ -99,7 +99,12 @@ export function SignUpCode() {
         <h1 className="sign-in-title">{copy.title}</h1>
         <p className="sign-in-text">{copy.onItsWay(email)}</p>
         {/* biome-ignore lint/a11y/useSemanticElements: the board names this group; a fieldset would add a visible frame */}
-        <div className="code-boxes" role="group" aria-label={copy.groupLabel}>
+        <div
+          className="code-boxes"
+          role="group"
+          aria-label={copy.groupLabel}
+          aria-describedby={note ? "code-note" : undefined}
+        >
           {digits.map((digit, index) => (
             <input
               // biome-ignore lint/suspicious/noArrayIndexKey: six fixed boxes that never reorder
@@ -126,7 +131,7 @@ export function SignUpCode() {
             />
           ))}
         </div>
-        {note && <SiteNote>{note}</SiteNote>}
+        {note && <SiteNote id="code-note">{note}</SiteNote>}
         <button className="button-primary" type="submit" disabled={busy || code.length !== LENGTH}>
           {copy.continue}
         </button>

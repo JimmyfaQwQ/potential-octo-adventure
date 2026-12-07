@@ -15,8 +15,24 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 10px;
+  /*
+   * Never taller than the paper. The companion says every separate thing it
+   * sees (docs/rules.md), so a reply has no fixed length; when the card would
+   * be taller than this it scrolls inside, and its top stays on the page.
+   */
+  max-height: calc(100% - 48px);
   /* The paper under the empty part of the corner can still be written on. */
   pointer-events: none;
+}
+
+/*
+ * On a narrow paper the card is as wide as the paper and would run up under
+ * the tools on the left (top 24px, about 230px tall). Stop below them.
+ */
+@media (max-width: 520px) {
+  .corner {
+    max-height: calc(100% - 280px);
+  }
 }
 
 .corner > * {
@@ -90,6 +106,9 @@
 .companion-card {
   width: 380px;
   max-width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
   background: var(--color-companion-surface);
   border: 1px solid var(--color-companion-border);
@@ -100,6 +119,15 @@
   gap: 12px;
 }
 
+/*
+ * When the card is capped and scrolls, its parts keep their own height and
+ * the card scrolls; without this they would shrink, and a row that centres
+ * its sentence would push the text out above and below.
+ */
+.companion-card > * {
+  flex-shrink: 0;
+}
+
 .companion-said {
   display: flex;
   align-items: center;
@@ -108,7 +136,10 @@
 
 .companion-said p,
 .companion-sentence {
+  min-width: 0;
   margin: 0;
+  /* A long run with no spaces (a pasted expression) wraps inside the card. */
+  overflow-wrap: anywhere;
   font-family: var(--font-companion);
   font-size: 17px;
   line-height: 1.45;
@@ -153,6 +184,24 @@
   gap: 8px;
 }
 
+/*
+ * In a card that scrolls, its buttons stay at the bottom and the words scroll
+ * behind them, so "Back to it" is never below the fold. The row carries the
+ * card's 20px bottom padding itself, so a card that fits looks the same as
+ * without this.
+ */
+.companion-card:has(> .companion-actions) {
+  padding-bottom: 0;
+}
+
+.companion-card > .companion-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: -8px;
+  padding: 8px 0 20px;
+  background: var(--color-companion-surface);
+}
+
 .companion-primary {
   display: inline-flex;
   align-items: center;
@@ -187,7 +236,10 @@
 
 /* Boards: CeilingHit, CeilingNear. What the site says, in the companion's corner. */
 .site-card {
-  width: 100%;
+  /* As wide as the companion's card above it (board: CeilingNear). */
+  width: 380px;
+  max-width: 100%;
+  flex-shrink: 0;
   box-sizing: border-box;
   background: var(--color-surface);
   border: 1px solid var(--color-divider);
@@ -330,6 +382,13 @@
   bottom: 24px;
 }
 
+/* On a narrow paper it would share a row with "Show my working". */
+@media (max-width: 480px) {
+  .clear-notes {
+    bottom: 88px;
+  }
+}
+
 .show-working:focus-visible,
 .reading-cancel:focus-visible,
 .companion-primary:focus-visible,
@@ -364,4 +423,10 @@
   font-weight: 600;
   line-height: 1;
   vertical-align: 0.12em;
+}
+
+/* The card is focused only so that a keyboard starts from it; it is not a control. */
+.companion-card:focus,
+.site-card:focus {
+  outline: none;
 }

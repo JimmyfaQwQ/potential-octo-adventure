@@ -290,7 +290,9 @@ export function InkSurface(props: InkSurfaceProps) {
       if (box && !moving && current?.kind !== "lasso") {
         const [right, top] = view.toScreen(box[2], box[1]) as unknown as [number, number];
         actions.style.display = "flex";
-        actions.style.left = `${Math.max(8, right + SELECTION_MARGIN)}px`;
+        // Kept inside the paper: past its right edge the buttons could not be pressed.
+        const widest = (canvasRef.current?.clientWidth ?? Number.POSITIVE_INFINITY) - actions.offsetWidth - 8;
+        actions.style.left = `${Math.max(8, Math.min(right + SELECTION_MARGIN, widest))}px`;
         actions.style.top = `${Math.max(8, top - SELECTION_MARGIN)}px`;
       } else {
         actions.style.display = "none";

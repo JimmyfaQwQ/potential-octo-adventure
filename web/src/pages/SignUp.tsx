@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { api } from "../api";
 import { SiteNote } from "../components/SiteNote";
@@ -49,6 +49,13 @@ export function SignUp() {
   const [email, setEmail] = useState<string>((location.state as { email?: string } | null)?.email ?? "");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const field = useRef<HTMLInputElement>(null);
+
+  // Back to the field with the problem, which then reads the message out:
+  // the button that was pressed was disabled while sending and lost the focus.
+  useEffect(() => {
+    if (problem) field.current?.focus();
+  }, [problem]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -70,7 +77,10 @@ export function SignUp() {
           </label>
           <input
             id="email"
+            ref={field}
             className="sign-in-input"
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? "email-problem" : undefined}
             type="email"
             name="email"
             autoComplete="email"
@@ -82,7 +92,7 @@ export function SignUp() {
           />
           <p className="sign-in-hint">{copy.hint}</p>
         </div>
-        {problem && <SiteNote>{problem}</SiteNote>}
+        {problem && <SiteNote id="email-problem">{problem}</SiteNote>}
         <button className="button-primary" type="submit" disabled={sending || email.trim() === ""}>
           {copy.send}
         </button>

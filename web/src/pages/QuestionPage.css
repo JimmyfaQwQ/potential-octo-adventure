@@ -18,8 +18,10 @@
 }
 
 .question-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
   font-size: 15px;
-  padding: 12px 0;
   color: var(--color-text-secondary);
   text-decoration: none;
 }
@@ -42,7 +44,7 @@
 }
 
 .question-card {
-  background: #fbfaf6;
+  background: var(--color-surface-sunken);
   border: 1px solid var(--color-divider);
   border-radius: 12px;
   padding: 20px;
@@ -60,11 +62,18 @@
 .question-paper {
   flex: 999 1 560px;
   min-width: 0;
-  min-height: 720px;
+  /*
+   * The board's 720px, but never taller than the screen under the header
+   * (6 + 44 + 6 + 1px): the companion's button sits at the bottom of the
+   * paper, and on a 720px-high laptop screen it would start below the fold,
+   * where scrolling over the paper pans the paper instead of the page.
+   */
+  min-height: min(720px, calc(100dvh - 57px));
   position: relative;
 }
 
-@media (max-width: 760px) {
+/* Below 900px the two panels (340px + 560px) no longer fit side by side. */
+@media (max-width: 899px) {
   .question-aside {
     max-width: none;
     border-right: 0;
@@ -98,7 +107,8 @@
 .pen-spotted {
   position: absolute;
   left: 16px;
-  bottom: 24px;
+  /* Above the row of the companion's "Show my working", which it would cover on a narrow paper. */
+  bottom: 88px;
   width: 420px;
   max-width: calc(100% - 32px);
   box-sizing: border-box;
@@ -106,7 +116,7 @@
   border: 1px solid var(--color-divider);
   border-radius: 18px;
   padding: 22px;
-  box-shadow: 0 10px 30px rgba(29, 32, 38, 0.1);
+  box-shadow: var(--shadow-raised);
   display: flex;
   flex-direction: column;
   gap: 12px;

@@ -104,6 +104,7 @@
 }
 
 .desk-row-photo {
+  flex-shrink: 0;
   width: 72px;
   height: 54px;
   object-fit: cover;

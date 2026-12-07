@@ -189,10 +189,17 @@ function Working(props: { ink: OpenInkPage; questionId: string; ceilingReached: 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      // A letter pressed on one of the page's other buttons or links (Show my
+      // working, Back to it, a note) is not a tool change. On the toolbar it
+      // is: a tool tapped with the pen keeps the focus there.
+      const onOtherControl =
+        event.target instanceof Element &&
+        event.target.closest("button, a") !== null &&
+        event.target.closest(".toolbar") === null;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
         undo();
-      } else if (event.metaKey || event.ctrlKey || event.altKey) {
+      } else if (event.metaKey || event.ctrlKey || event.altKey || onOtherControl) {
         return;
       } else if (event.key === "Backspace" || event.key === "Delete") {
         deleteSelection();
@@ -222,6 +229,11 @@ function Working(props: { ink: OpenInkPage; questionId: string; ceilingReached: 
 
   function closeHint() {
     setHintOpen(false);
+    // The OK button goes with the hint; the tool in use takes the focus, so
+    // a keyboard does not have to start again from the top of the page. Done
+    // now, while OK still has it: later, it could take the focus from the
+    // typing box the student has opened in the meantime.
+    document.querySelector<HTMLElement>('.toolbar-button[aria-pressed="true"]')?.focus();
     try {
       localStorage.setItem(HINT_SEEN, "1");
     } catch {

@@ -91,7 +91,28 @@ export function Desk() {
     }
   }
 
+  const listTitle = useRef<HTMLHeadingElement>(null);
+  /**
+   * Where the focus goes once the question in place is gone, so it does not
+   * fall back to the page: that row's Delete after "Keep it", or the list's
+   * title (the string "list") after a delete.
+   */
+  const focusAfter = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (confirming !== undefined || !focusAfter.current) return;
+    const target = focusAfter.current;
+    focusAfter.current = undefined;
+    if (target === "list") listTitle.current?.focus();
+    else document.querySelector<HTMLElement>(`[data-delete-for="${target}"]`)?.focus();
+  }, [confirming]);
+
+  function keep(id: string) {
+    focusAfter.current = id;
+    setConfirming(undefined);
+  }
+
   async function remove(id: string) {
+    focusAfter.current = "list";
     setBusy(true);
     setNote(undefined);
     try {
@@ -136,16 +157,22 @@ export function Desk() {
 
         {questions && questions.length > 0 && (
           <section className="desk-list" aria-labelledby="on-your-desk">
-            <h2 className="desk-list-title" id="on-your-desk">
+            <h2 className="desk-list-title" id="on-your-desk" tabIndex={-1} ref={listTitle}>
               {copy.onYourDesk}
             </h2>
             {questions.map((question) =>
               confirming === question.id ? (
+                // A question asked in place, not a dialog: the rest of the desk
+                // stays reachable. Escape keeps the question, like "Keep it".
+                // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a visible frame the board does not have
                 <div
                   className="desk-confirm"
-                  role="alertdialog"
+                  role="group"
                   aria-labelledby="delete-title"
                   key={question.id}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") keep(question.id);
+                  }}
                 >
                   <h3 className="desk-confirm-title" id="delete-title">
                     {drafts.deleteTitle}
@@ -159,7 +186,7 @@ export function Desk() {
                       type="button"
                       // The safe choice takes focus when the question appears.
                       ref={(button) => button?.focus()}
-                      onClick={() => setConfirming(undefined)}
+                      onClick={() => keep(question.id)}
                     >
                       {fromBoards.keepIt}
                     </button>
@@ -188,7 +215,12 @@ export function Desk() {
                     />
                     <span className="desk-row-date">{dateOf(question.createdAt)}</span>
                   </Link>
-                  <button className="link-quiet" type="button" onClick={() => setConfirming(question.id)}>
+                  <button
+                    className="link-quiet"
+                    type="button"
+                    data-delete-for={question.id}
+                    onClick={() => setConfirming(question.id)}
+                  >
                     {drafts.delete}
                   </button>
                 </div>

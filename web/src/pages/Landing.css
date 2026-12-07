@@ -22,8 +22,10 @@
 }
 
 .landing-returning {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
   font-size: 15px;
-  padding: 12px 0;
   color: var(--color-text-secondary);
 }
 

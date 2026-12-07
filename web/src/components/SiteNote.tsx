@@ -5,11 +5,12 @@ import { PRODUCT_NAME } from "../config";
  * limits, rules and faults are said by the site, labelled "From [Name]", in
  * the interface font, and never by the companion.
  *
- * It is announced to screen readers when it appears.
+ * It is announced to screen readers when it appears. A field it is about
+ * points at it by `id` (aria-describedby), so the field reads it out too.
  */
-export function SiteNote({ children }: { children: string }) {
+export function SiteNote({ children, id }: { children: string; id?: string }) {
   return (
-    <div className="site-note" role="status">
+    <div className="site-note" role="status" id={id}>
       <div className="site-note-from">From {PRODUCT_NAME}</div>
       <p className="site-note-text">{children}</p>
     </div>

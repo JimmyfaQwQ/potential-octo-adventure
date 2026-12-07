@@ -121,6 +121,44 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
     });
   }, [placed, view]);
 
+  // What a screen reader hears. One region that is always on the page, so the
+  // change is announced: "Reading…" while the companion reads, then the card's
+  // words once the answer is whole, not word by word as it streams in.
+  const cornerRef = useRef<HTMLDivElement>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const lastState = useRef<Corner["at"] | undefined>(undefined);
+  useLayoutEffect(() => {
+    const element = cornerRef.current;
+    if (!element) return;
+    if (corner.at === "idle") {
+      setAnnouncement("");
+    } else if (corner.at === "reading") {
+      setAnnouncement(fromBoards.reading);
+    } else {
+      const words = Array.from(element.querySelectorAll("p, h2"), (each) => each.textContent?.trim() ?? "");
+      setAnnouncement(words.filter((each) => each !== "").join(" "));
+    }
+    // The button that was pressed has just gone with the state it belonged
+    // to. Put the focus on the new state's first button instead of letting it
+    // fall back to the page, but never take it from somewhere the student put
+    // it, and only on a real change of state: not when the page first opens.
+    const changed = lastState.current !== undefined && lastState.current !== corner.at;
+    lastState.current = corner.at;
+    if (!changed) return;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (!lost) return;
+    // A card takes the focus itself, without scrolling: focusing its button
+    // would scroll a long card to the end and hide the start of the answer.
+    // From the card, Tab goes on to its buttons.
+    const card = element.querySelector<HTMLElement>(".companion-card, .site-card");
+    if (card) {
+      card.tabIndex = -1;
+      card.focus({ preventScroll: true });
+    } else {
+      element.querySelector<HTMLElement>("button, a")?.focus();
+    }
+  }, [corner.at]);
+
   // After every render, not only when the lines moved: folding a note into a
   // tag, or opening one, puts a new element on the page that has no place yet.
   useLayoutEffect(() => {
@@ -260,7 +298,7 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
 
   /** A card in the site's voice. */
   const siteCard = (title: string | null, sentences: string[], actions: React.ReactNode) => (
-    <section className="site-card" aria-label={`From ${PRODUCT_NAME}`} aria-live="polite">
+    <section className="site-card" aria-label={`From ${PRODUCT_NAME}`}>
       <div className="site-card-from">From {PRODUCT_NAME}</div>
       {title && <h2>{title}</h2>}
       {sentences.map((sentence) => (
@@ -278,7 +316,7 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
 
   const emptyCard = (
     <div className="empty-bubble-row">
-      <div className="empty-bubble" role="status">
+      <div className="empty-bubble">
         <p>{fromBoards.emptyPage.question}</p>
         <div className="companion-actions">
           <button className="empty-bubble-answer" type="button" onClick={backToIt}>
@@ -307,7 +345,7 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
       // Board PracticeReading: nothing has arrived yet, and the student can still cancel.
       if (!first) {
         return (
-          <div className="reading-pill" role="status">
+          <div className="reading-pill">
             <span className="corner-dot" aria-hidden="true" />
             {fromBoards.reading}
             <button className="reading-cancel" type="button" onClick={() => cancel.current?.abort()}>
@@ -318,7 +356,7 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
       }
       // Board PracticeReading2: the first sentence is here, more is coming.
       return (
-        <section className="companion-card" aria-label={fromBoards.companionLabel} aria-live="polite">
+        <section className="companion-card" aria-label={fromBoards.companionLabel}>
           <div className="companion-said">
             <span className="corner-dot" aria-hidden="true" />
             <p>{first.text}</p>
@@ -364,7 +402,7 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
       const directions = directionsOf(last);
       const whole = last.find((line) => line.tag !== "note");
       return (
-        <section className="companion-card" aria-label={fromBoards.companionLabel} aria-live="polite">
+        <section className="companion-card" aria-label={fromBoards.companionLabel}>
           <div className="companion-said">
             <span className="corner-dot" aria-hidden="true" />
             <p>{fromBoards.samePage}</p>
@@ -395,7 +433,7 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
     const directions = directionsOf(lines);
     return (
       <>
-        <section className="companion-card" aria-label={fromBoards.feedbackLabel} aria-live="polite">
+        <section className="companion-card" aria-label={fromBoards.feedbackLabel}>
           <div className="companion-said">
             <span className="corner-dot" aria-hidden="true" />
             <p>{said}</p>
@@ -459,7 +497,9 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
               key={key}
               type="button"
               className={isOpen ? "paper-note paper-note-open" : "note-tag"}
-              aria-label={isOpen ? drafts.noteLabel : fromBoards.noteTagLabel}
+              // Open, the note's own words are its name, so they are read out.
+              aria-label={isOpen ? undefined : fromBoards.noteTagLabel}
+              aria-expanded={isOpen}
               onClick={() => setOpened(isOpen ? opened.filter((each) => each !== index) : [...opened, index])}
             >
               {isOpen ? words : fromBoards.noteTag}
@@ -472,7 +512,12 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
           {fromBoards.clearNotes}
         </button>
       )}
-      <div className="corner">{cornerContent()}</div>
+      <div ref={cornerRef} className="corner">
+        {cornerContent()}
+      </div>
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
     </>
   );
 }

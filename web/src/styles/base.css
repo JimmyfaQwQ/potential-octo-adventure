@@ -31,8 +31,11 @@ a {
   color: var(--color-text);
 }
 
-a:hover {
-  color: var(--color-companion);
+/* Only where there is a real hover: on touch, a tapped link would stay violet. */
+@media (hover: hover) {
+  a:hover {
+    color: var(--color-companion);
+  }
 }
 
 /* The dotted scratch paper used by every page a student writes on. */
@@ -171,4 +174,17 @@ a:focus-visible {
 .button-quiet:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* Read by screen readers, not drawn. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }

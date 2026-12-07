@@ -12,6 +12,8 @@
   /* Body text on cards. Used throughout the boards; design.md does not list it. */
   --color-text-soft: #33343c;
   --color-divider: #e3dfd4;
+  /* The question card on the left of the question page (board: Practice). */
+  --color-surface-sunken: #fbfaf6;
   --color-control-border: #b9b3a3;
 
   /* The five voices (docs/design.md, "五种声音") */
@@ -30,6 +32,9 @@
   --font-ui: "Inter Variable", system-ui, sans-serif;
   --font-companion: "Source Serif 4 Variable", Georgia, serif;
   --font-hand: "Caveat Variable", cursive;
+
+  /* Cards that float over the paper (tools, pen card). */
+  --shadow-raised: 0 10px 30px rgba(29, 32, 38, 0.1);
 
   /* Anything that can be tapped is at least this big. */
   --size-tap: 44px;

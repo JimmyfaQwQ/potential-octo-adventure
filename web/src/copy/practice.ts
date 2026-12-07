@@ -115,6 +115,4 @@ export const drafts = {
    * is used.
    */
   oneThingToTryIn: (part: string) => `One thing to try in ${part}:`,
-  /** Read out for a note that is open on the paper. Never shown. */
-  noteLabel: "Companion note on this line. Close it.",
 } as const;
