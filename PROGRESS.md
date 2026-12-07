@@ -1,6 +1,6 @@
 # PROGRESS
 
-**状态：T1 到 T7 做完了。T8（Show my working 整条链路）接假模型的部分做完了，在本地走通，还没部署到 staging；剩下换成真模型这一步，等你的 Cloudflare token 和对条款的核实。下一个会话先看文末上面的“交接”一节。**（2026-12-08）
+**状态：T1 到 T7 做完了。T8（Show my working 整条链路）已部署到 staging，模型换成了 Workers AI 上的真模型；本地用评测脚本验证过接口，staging 上真的点一次还等你来试。下一个会话先看文末上面的“交接”一节。**（2026-12-08）
 
 这份文件里的东西分三种，读的时候注意区分：
 
@@ -21,7 +21,7 @@
 | T5 | 上传一道题和书桌 | 做完 |
 | T6 | 笔迹核心 | 做完；手感等你在平板上试 |
 | T7 | 作答页 | 做完；平板上的手感和打字等你试 |
-| T8 | Show my working 整条链路 | 假模型下做完；真模型等你的 token |
+| T8 | Show my working 整条链路 | 已上 staging，接了真模型；等你在 staging 上点一次 |
 | T9 | 实测和收尾 | 未开始 |
 
 顺序已批准，包括把 T3 提到 T2 后面。
@@ -666,7 +666,7 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
    - 流的最后有用量，账能记。四次调用共约 0.005 美元。
    - **耗时没量**：这次第一句等了 2.6 到 29 秒，但你说当时网络很差，这些数不算数，T9 实测时重量。
    - 请求不会被 AI Gateway 记下来：你在 dashboard 里看过（2026-12-08），这个账号下没有 gateway。我这边的 token 只有 Workers AI 的权限，查不了（403），所以这一条是你确认的。以后如果为了提高限速建了 gateway，要记得关掉它的日志。
-   - 还没做：把 staging 的 `MODEL` 从假模型换成 Workers AI 并部署（部署前先问你）；从 Cloudflare 的机房里连不连得上要部署后才知道。
+   - **2026-12-08 你同意后，staging 换成了 Workers AI 并部署了**（`worker/wrangler.jsonc` 里 staging 的 `MODEL`）。线上核对过：Worker 带着真模型的配置能起来，`/api/health` 正常，没登录时点不了 look（401），页面能加载。**真的走一次 Show my working 还没人试过**：我没有 staging 的登录，要你登录后写几行、点一次。从 Cloudflare 的机房里连不连得上 Workers AI（问题 H1）就看这一次。失败的话页面会显示 "The companion couldn't finish reading that."，告诉我一声，我去看 Worker 的日志。
 3. 安全情况那段话是草稿，上线前由你改定。
 
 ### T9 实测和收尾
@@ -830,7 +830,7 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
 
 ## 交接（2026-12-07 写，给下一个会话）
 
-**下一步**：T8 接假模型的部分做完了（2026-12-08，结果在 T8 一节），没有部署到 staging，部署前先问用户。T8 剩下换成真模型，要等用户把 Cloudflare 的 token 填进 `worker/.dev.vars` 并核实 Workers AI 的条款。那之后是 T9。用户有电脑，触屏设备只有手机，没有带笔的设备，所以平板上的那几样现在没人能试。Cloudflare 的 token 怎么放（本地 `.dev.vars`，staging 用 `wrangler secret put`）2026-12-08 已经告诉用户，本地那一格当时还是空的。iOS 模拟器用不了，因为这台 Mac 的 Xcode 没选中，要用户自己运行 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`。
+**下一步**：T8 已部署到 staging 并换成了 Workers AI 上的真模型（2026-12-08，结果在 T8 一节）。等用户在 staging 上登录后点一次 Show my working，确认从 Cloudflare 的机房里连得上；连得上之后删掉 `/api/dev/look`，T8 就完了，接着是 T9。以后每次部署前仍然先问用户。用户有电脑，触屏设备只有手机，没有带笔的设备，所以平板上的那几样现在没人能试。Cloudflare 的 token 怎么放（本地 `.dev.vars`，staging 用 `wrangler secret put`）2026-12-08 已经告诉用户，本地那一格当时还是空的。iOS 模拟器用不了，因为这台 Mac 的 Xcode 没选中，要用户自己运行 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`。
 
 **等用户的**：
 - 拿带笔的平板在 staging 的 `/dev/ink` 或真的作答页上试：手掌误触、整条擦的橡皮够不够用；告诉我是哪台平板哪个浏览器。打字部署之后再加两样：第一笔会不会出“认出笔”的卡片，Type only 下点一下会不会弹出键盘。

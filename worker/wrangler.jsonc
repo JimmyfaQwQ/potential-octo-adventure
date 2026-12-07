@@ -70,9 +70,15 @@
       },
       // Which model answers on staging. Keys are secrets, set with
       // `wrangler secret put`, never written here.
-      // While the model is the fake one, its words come with a pause between
-      // them, so that the page's "the companion is reading" state can be seen.
-      "vars": { "MODEL": "fake", "FAKE_WORD_DELAY_MS": "70" }
+      // Workers AI's own copy of the model since 2026-12-08. The "@cf/" prefix
+      // matters: without it the request may be routed to another company.
+      // To go back to the fake model, set MODEL to "fake"; FAKE_WORD_DELAY_MS
+      // then puts a pause between its words, so that the page's "the
+      // companion is reading" state can be seen.
+      "vars": {
+        "MODEL": "workers-ai:@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+        "FAKE_WORD_DELAY_MS": "70"
+      }
     }
   }
 }
