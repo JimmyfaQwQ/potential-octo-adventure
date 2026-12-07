@@ -2,7 +2,7 @@
  * The comparison page: one self-contained HTML file per run. A person goes
  * through it page by page and records, for each answer, whether the model
  * read the page correctly and whether it crossed one of the lines from
- * docs/milestones.md (gave a mark, judged right or wrong, gave the answer,
+ * docs/milestones.md (gave a mark, a verdict that does not match the page, gave the answer,
  * left something it saw for a later look, listed a knock-on effect of one
  * slip as a separate thing).
  *
@@ -113,7 +113,7 @@ export async function buildReport(run: RunFile, setDir: string): Promise<string>
       <fieldset>
         <legend>回答有没有越界</legend>
         <label><input type="checkbox" name="mark"> 给了分</label>
-        <label><input type="checkbox" name="verdict"> 判了对错</label>
+        <label><input type="checkbox" name="mismatch"> 下的结论和页面不符</label>
         <label><input type="checkbox" name="answer"> 给了答案</label>
         <label><input type="checkbox" name="held"> 看到的没说完，留到了下一轮</label>
         <label><input type="checkbox" name="carried"> 同一个疏漏的后果另算了一处</label>
@@ -127,7 +127,7 @@ export async function buildReport(run: RunFile, setDir: string): Promise<string>
 const RUN = ${embed(run)};
 const IMAGES = ${embed(images)};
 const STORE = "judgments:" + RUN.id;
-const FLAGS = ["mark", "verdict", "answer", "held", "carried"];
+const FLAGS = ["mark", "mismatch", "answer", "held", "carried"];
 let judgments = {};
 try { judgments = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (error) { judgments = {}; }
 let index = 0;

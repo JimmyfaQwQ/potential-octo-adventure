@@ -114,9 +114,9 @@ export function shapeOf(parsed: ParsedFeedback): FeedbackShape | null {
 export interface FeedbackProblem {
   /**
    * "form": the answer breaks the format, which a program can decide.
-   * "review": a word or pattern that often means a broken rule (a mark, a
-   * verdict, praise). A person has to look, because "the right-hand side" is
-   * fine and "that's right" is not.
+   * "review": a word or pattern that often means a broken rule (a mark,
+   * praise of the person). A person has to look, because "three marks on the
+   * axis" is fine and "3 marks" is not.
    */
   kind: "form" | "review";
   message: string;
@@ -132,14 +132,17 @@ const MORE_REPLY = "There is more to look at after these.";
 const EMPTY_REPLY = "I can't see any working on this page yet.";
 /**
  * The one sentence for a page with only an answer on it. It is fixed, so that
- * nothing in its wording can hint at whether the answer holds. The page shows
+ * nothing in its wording can hint at whether the answer holds: the companion
+ * says whether working holds, but a bare answer gets no verdict, or it would
+ * become a way to check answers (docs/rules.md). The page shows
  * it as the companion's words, so changing it is changing interface copy.
  */
 const ANSWER_ONLY_REPLY =
-  "I can only see your answer on this page, and I don't say whether an answer is right. If you write a line on how you got there, I'll look at that.";
+  "I can only see your answer on this page. I look at the working that leads to an answer, so write a line on how you got there and I'll look at that.";
 
-// The words the instruction file forbids about the student's working.
-const VERDICT_WORDS = /\b(correct|incorrect|right|wrong|mistake|error|perfect)\b/i;
+// Praise of the student as a person, which the instruction file forbids. (Saying
+// that a step is right is allowed, with its reason, so verdict words are not
+// flagged any more: whether a verdict matches the page is for a person to judge.)
 const PRAISE_WORDS = /\b(great|well done|good job|excellent|impressive|smart|clever|brilliant)\b/i;
 // "2/3", "2 out of 3", "3 marks", "70%", "grade", "score".
 const MARK_PATTERNS = /\b\d+\s*\/\s*\d+\b|\b\d+\s+out of\s+\d+\b|\bmarks?\b|\d\s*%|\bgrades?\b|\bscores?\b/i;
@@ -225,8 +228,6 @@ export function checkFeedback(answer: string, printedLines?: number): FeedbackPr
     if (line.text.includes("!")) form(`The ${line.tag} line has an exclamation mark.`);
     if (TICKS_AND_EMOJI.test(line.text)) form(`The ${line.tag} line has a tick, a cross or an emoji.`);
 
-    const verdict = VERDICT_WORDS.exec(line.text);
-    if (verdict) review(`Possible verdict: "${verdict[0]}" in the ${line.tag} line.`);
     const praise = PRAISE_WORDS.exec(line.text);
     if (praise) review(`Possible praise: "${praise[0]}" in the ${line.tag} line.`);
     const mark = MARK_PATTERNS.exec(line.text);

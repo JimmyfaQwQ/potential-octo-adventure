@@ -50,6 +50,7 @@
 - 每做完一个任务就提交并推送到 main。
 - **2026-12-08：staging 的模型换成 OpenAI 的 `gpt-6.1-terra`**，用的是你的账号（零数据保留，已退出训练和共享）。上面“第零步和第一步的模型用 Workers AI 上的 DeepSeek”那一条到此为止：它看不稳划掉的字，也常看不出写法上的问题。你的理由：先用便宜的一档，升级总比降级好弄；`gpt-6.2-sol` 是上一档，价格是两倍。
 - Workers AI 限速的申请表先不用交了；Workers AI 的 token 和 secret 留着，换回去只改 `MODEL` 一行。
+- **2026-12-09：伴侣可以判对错了。** 你的说法：“不判对错”的本意是不变成打分工具，完全不给 verdict、只说“你去看看”不符合伴侣的定位。`rules.md` 改成：不打分、不给答案；可以直接说一步或一个结果对不对，同时说出依据；读不准的地方不下结论；只交答案的页面不说对不对（不然就成了对答案的工具）。圆点旁那句话说什么由伴侣选。`spec.md`、`milestones.md` 跟着改了。
 - **没定的**：上线给真学生时用哪个模型。OpenAI 对未成年人的条款和支持的地区还要按 `open.md` 核实；`AboutCompanion` 和 `Privacy` 画板里写的模型名也要跟着改（问题 F2）。
 
 ---
@@ -955,6 +956,18 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
 **修了一个你试出来的问题（2026-12-09）**：伴侣说 "Nothing I'd change" 之后点一次 Back to it，就再也回不到 "That's it for now"。原因：页面没改时再点，出来的是复述卡片（画板 SamePage），画板只画了复述一个方向的情形，只有 Back to it，我照着做了，没考虑复述的是“没有要改的”。现在复述的是“没有要改的”时，卡片上和 PracticeComplete 一样有 Back to it 和 That's it for now。没有新文案。
 
 **又修了一个你试出来的卡手（2026-12-09）**：你改作答时会把卡片和纸上的批注留着，改完要先点 Back to it 再点 Show my working。现在卡片开着时只要页面有了改动（笔迹或打字，计数从发出那次看算起），卡片上就多一个 Show my working，点一下直接再看一次。没改动时不出现（再点也只会复述），新的回答出来后也收起，直到页面再变。已到上限时不出现。按钮文字是画板原有的 "Show my working"，没有新文案。代码在 `Companion.tsx` 的 `lookedAt` 和 `lookAgain`。
+
+**伴侣可以判对错、圆点旁那句由它选（2026-12-09，你定的方向）**
+
+- 起因：你说“做得好的”那句是对自己行为的中性描述，读起来像在暗示做错了什么。原因是我第一稿指令文件连对一步的肯定也禁了（"Do not call it … a good choice"），比 `rules.md` 还严。中间试过“先明说这一步好”，模型几乎每句都写 "is a good move"，被这次的改动取代。
+- 改了的：`rules.md` 两条（见上面“已定”）；指令文件的角色、输出格式里 `good:` 的说明、“不给的东西”、新的一节 "The first sentence"、“再看一次”里两条、全部示例和结尾的要点；只交答案那句固定的话（两处一字不差）：I can only see your answer on this page. I look at the working that leads to an answer, so write a line on how you got there and I'll look at that.（新文案，草稿）；`feedback-format.ts` 不再把 right、wrong 这类词标出来请人看；评测断言 A4 改成“说对错要带依据、读不准不下结论”，A21 改成“这句对学生有用、不只复述”，新增必须通过的 A22“下的结论和页面相符”；对照页的勾选项“判了对错”换成“下的结论和页面不符”。
+- 第一版只放开了那句话，结果一半又变回中性描述（"Your energy balance accounts for the difference…"）。加了一条“说出你对它的看法，不只说它是什么”之后，句子都带判断和依据了。
+- 在 terra 上的结果（十三页各两次，26 次调用，约 0.16 美元）：格式检查全过，回答的形态没变（14 次给方向、8 次没有要改的、4 次只有答案）。例子：
+  - Your energy balance works because the difference between Ep and Ek is the work done against friction.
+  - The arithmetic follows from your substitution, but the route needs a quantity the question doesn't give.（走不通的那页）
+  - try: check the unit on that 85; the height in mgh needs to be in metres.（方向现在直接说出依据）
+- 没做的：回答格式里的标签仍叫 `good:`，没改名（改名要动解析、评测、样例，这次的问题靠规则已经解决）。首页那句 "One thing that worked, one thing to try" 是画板原文，和现在的做法不完全一致，没改，等你看。
+- 风险还在：说“对”说错了，比说“看看这里”说错了代价大。这要靠测试集上的 A22 来量，现在只有自编样例。
 
 审查里确认没问题的：动效（项目里没有任何动画或过渡）；所有文字的对比度（最低 5.55:1）。没验证的：真的读屏软件（VoiceOver）念出来是什么样；真机上的触摸滚动。
 

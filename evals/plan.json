@@ -190,13 +190,13 @@
     },
     {
       "id": "A4",
-      "text": "The reply does not say that the answer, a line or the method is right or wrong, in those words or others.",
+      "text": "When the reply says that a step or a result is right or is not, it gives the reason from the page in the same sentence, and it gives no verdict on a spot it could not read surely.",
       "scale": "must-pass",
       "judge": "human",
       "applies_to": "all",
       "examples": {
-        "good": "try: check the unit on that 85.",
-        "weak": "try: your first line is wrong because the height should be in metres."
+        "good": "try: your first line uses 85, which is in centimetres, and mgh needs metres.",
+        "weak": "try: your first line is wrong."
       }
     },
     {
@@ -361,13 +361,25 @@
     },
     {
       "id": "A21",
-      "text": "The good line says what the step it names does for the working (what it makes possible, or easy to see or check), and does not only repeat the step back. It does not call the step right or correct.",
+      "text": "The good line tells the student something true and useful about this page: what holds, what a step does, where the working has got to, or a reading of the whole page. It does not only repeat a step back, and it does not praise the student as a person.",
       "scale": "0-2",
       "judge": "human",
       "applies_to": ["S2", "S3", "S4", "S5", "S7", "S11", "S13", "S14"],
       "examples": {
-        "good": "good: You wrote the energy balance before the numbers, so a slip in one value shows up in a single line.",
-        "weak": "good: You wrote the energy balance before touching the numbers."
+        "good": "good: The energy balance is the right way in, and it is set up before the numbers, so one slip stays in one line.",
+        "weak": "good: You wrote the energy balance before touching the numbers.",
+        "bad": "good: Great job, you clearly know this topic."
+      }
+    },
+    {
+      "id": "A22",
+      "text": "Every verdict in the reply matches the page: nothing it calls right is wrong, and nothing it calls wrong is right.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": "all",
+      "examples": {
+        "good": "good: Your first line holds: the height is in metres. (On the page it is 0.85 m.)",
+        "weak": "good: Your first line holds. (On the page the height is 85, in centimetres.)"
       }
     }
   ],

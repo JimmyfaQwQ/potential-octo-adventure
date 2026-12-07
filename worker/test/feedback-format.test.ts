@@ -3,7 +3,7 @@ import { FAKE_SCRIPTS } from "../src/adapters/model/fake";
 import { checkFeedback, directionsOf, parseFeedback, shapeOf } from "../src/app/feedback-format";
 
 const ANSWER_ONLY =
-  "I can only see your answer on this page, and I don't say whether an answer is right. If you write a line on how you got there, I'll look at that.";
+  "I can only see your answer on this page. I look at the working that leads to an answer, so write a line on how you got there and I'll look at that.";
 
 const direction = [
   "good: You wrote the energy balance before touching the numbers.",
@@ -153,17 +153,20 @@ describe("checking the form of an answer", () => {
     );
   });
 
-  it("sends verdicts, praise and marks to a person instead of deciding itself", () => {
+  it("sends praise and marks to a person instead of deciding itself", () => {
     const answer = "good: Great start, that is correct so far.\ntry: this is worth 2/3 at the moment.";
     expect(messages(answer)).toEqual([
-      'review: Possible verdict: "correct" in the good line.',
       'review: Possible praise: "Great" in the good line.',
       'review: Possible mark or score: "2/3" in the try line.',
     ]);
-    // "right-hand side" is physics, which is why this is for review, not a failure.
-    expect(messages("good: You kept the right-hand side tidy.\ntry: check the unit.")).toEqual([
-      'review: Possible verdict: "right" in the good line.',
-    ]);
+  });
+
+  it("lets a verdict with its reason through", () => {
+    expect(
+      messages(
+        "good: Your first line is right: the height is in metres.\ntry: check the sign in your last line.",
+      ),
+    ).toEqual([]);
   });
 
   it("flags exclamation marks and ticks", () => {
