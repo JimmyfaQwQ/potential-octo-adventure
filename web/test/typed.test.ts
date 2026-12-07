@@ -12,6 +12,7 @@ import {
   typedInLoop,
   typedNear,
   undo,
+  wrapPoint,
 } from "../src/canvas/typed";
 
 // Typed lines live outside the ink core, but share its Undo history. These
@@ -123,6 +124,29 @@ describe("typed lines and the one Undo", () => {
     ]);
     expect(typed.newId()).toBe(8);
     expect(new TypedPage().newId()).toBe(1);
+  });
+});
+
+describe("wrapping a typed line", () => {
+  // "Fits" here means at most 20 letters; on the page it means ending inside the paper on screen.
+  const fits = (text: string) => text.length <= 20;
+
+  it("leaves a line that fits alone", () => {
+    expect(wrapPoint("the work done", fits)).toBeNull();
+  });
+
+  it("breaks at the last space that still leaves the first part fitting", () => {
+    const text = "the work done on the car";
+    const at = wrapPoint(text, fits);
+    expect(text.slice(0, at ?? 0)).toBe("the work done on the");
+    expect(text.slice((at ?? 0) + 1)).toBe("car");
+  });
+
+  it("leaves one long word, and a line with nowhere to break, to run on", () => {
+    expect(wrapPoint("x".repeat(40), fits)).toBeNull();
+    expect(wrapPoint(` ${"x".repeat(40)}`, fits)).toBeNull();
+    // A line that starts beyond the edge: nothing fits, so nothing is broken.
+    expect(wrapPoint("the work done on the car", () => false)).toBeNull();
   });
 });
 

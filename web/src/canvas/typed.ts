@@ -160,6 +160,25 @@ export async function typedFontReady(): Promise<void> {
   widths.clear();
 }
 
+// --- Wrapping. ---
+
+/**
+ * Where to break a line that has grown too long to fit: the place of the last
+ * space with text before it that still fits. The words after that space go
+ * to a new line below.
+ *
+ * Returns null when the line fits, and when there is nowhere to break it: one
+ * long word with no space in it is left to run on.
+ */
+export function wrapPoint(text: string, fits: (head: string) => boolean): number | null {
+  if (fits(text)) return null;
+  for (let at = text.lastIndexOf(" "); at > 0; at = text.lastIndexOf(" ", at - 1)) {
+    const head = text.slice(0, at);
+    if (head.trim() !== "" && fits(head)) return at;
+  }
+  return null;
+}
+
 // --- Finding typed lines. ---
 
 /** The typed lines whose box comes within `radius` of a position, oldest first. */

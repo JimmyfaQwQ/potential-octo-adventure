@@ -1,4 +1,5 @@
 import {
+  type ChangeEvent as ReactChangeEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
@@ -28,6 +29,7 @@ import {
   typedInLoop,
   typedNear,
   typedWidth,
+  wrapPoint,
 } from "./typed";
 
 /**
@@ -46,6 +48,10 @@ import {
  * - A mouse click that does not travel puts a caret there, or in the typed
  *   line that was clicked. Return starts a new line below; clicking
  *   elsewhere, or Escape, ends typing. A line left empty is not kept.
+ * - A line that reaches the right edge of the paper on screen breaks at its
+ *   last space, and the words after it go to a new line below. The paper
+ *   itself has no edge, so the edge is where the student could no longer see
+ *   what they type. Lines already typed do not move when the window changes.
  * - A real pen's tap stays a dot, because that is how a decimal point is
  *   written. With "Type only" on, nothing draws, and a tap with a pen or a
  *   mouse puts the caret.
@@ -98,6 +104,8 @@ const ERASER_RADIUS = 10;
 const TAP_RADIUS = 8;
 /** A press that travels no further than this, in screen pixels, is a tap. */
 const TAP_SLOP = 4;
+/** A typed line wraps before it comes this close to the right edge of the paper on screen, in screen pixels. */
+const WRAP_MARGIN = 32;
 /** The space between selected ink and the edge of its highlight, in screen pixels. */
 const SELECTION_MARGIN = 6;
 /** The highlight behind selected ink: the tint the boards put behind a picked line. */
@@ -428,6 +436,38 @@ export function InkSurface(props: InkSurfaceProps) {
     return edit;
   }
 
+  /** Whether a line starting at page position `x` with this text ends inside the paper on screen. */
+  function fitsOnScreen(x: number, text: string): boolean {
+    const { view } = latest.current;
+    const [left] = view.toScreen(x, 0) as unknown as [number, number];
+    const width = canvasRef.current?.clientWidth ?? Number.POSITIVE_INFINITY;
+    return left + typedWidth(text) * view.scale <= width - WRAP_MARGIN;
+  }
+
+  function onInputChange(event: ReactChangeEvent<HTMLInputElement>) {
+    const input = event.target;
+    let next: Editing = { ...(editingRef.current ?? { id: null, x: 0, y: 0 }), text: input.value };
+
+    // Wrap only while the student types at the end of the line, and not in
+    // the middle of composing a character with an input method.
+    const composing = (event.nativeEvent as InputEvent).isComposing;
+    if (!composing && input.selectionStart === input.value.length) {
+      // More than once for a pasted paragraph. Each wrapped line is kept as
+      // if Return had been pressed, so each is one step for Undo.
+      for (let lines = 0; lines < 50; lines++) {
+        const at = wrapPoint(next.text, (head) => fitsOnScreen(next.x, head));
+        if (at === null) break;
+        const rest = next.text.slice(at + 1);
+        editingRef.current = { ...next, text: next.text.slice(0, at) };
+        finishTyping();
+        next = { id: null, x: next.x, y: next.y + TYPED_STEP, text: rest };
+        latest.current.onTyping?.(true);
+      }
+    }
+    editingRef.current = next;
+    setEditing(next);
+  }
+
   function onInputKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     // Return that confirms a word in an input method is not a new line.
     if (event.nativeEvent.isComposing) return;
@@ -716,11 +756,7 @@ export function InkSurface(props: InkSurfaceProps) {
           autoCapitalize="off"
           autoCorrect="off"
           autoComplete="off"
-          onChange={(event) => {
-            const next = { ...editing, text: event.target.value };
-            editingRef.current = next;
-            setEditing(next);
-          }}
+          onChange={onInputChange}
           onKeyDown={onInputKeyDown}
           onBlur={finishTyping}
         />
