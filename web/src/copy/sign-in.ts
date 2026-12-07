@@ -13,15 +13,25 @@
 
 export const fromBoards = {
   landing: {
-    returning: "I've been here before",
-    headline: "Bring a physics question. I'll keep you company while you work on it.",
-    lead: "Show me your working whenever you like, finished or not. I don't give marks.",
+    headline: "I'm an AI that sits in the corner of your page while you do physics.",
+    lead: "Show me your working when you want a second pair of eyes. I'll tell you what's right and what I'd look at again.",
     start: "Start",
-    steps: [
-      { when: "First", title: "Bring it", text: "A photo or a PDF of whatever you are working on." },
-      { when: "Then", title: "Work on it", text: "On your own paper, or on the page here." },
-      { when: "Whenever", title: "Show me", text: "One thing that worked, one thing to try." },
-    ],
+    /**
+     * The still of the question page beside the sentence. The question, the
+     * three lines and the note are the example on the boards Practice and
+     * PracticeFeedback (the question without its parts and marks). The two
+     * sentences in the card are what the companion said about that page in
+     * the evals, word for word, so the front page shows the voice it has.
+     */
+    still: {
+      question:
+        "A block of mass 0.40 kg is released from rest at the top of a rough incline of height 85 cm. It reaches the bottom at 3.2 m s⁻¹. Calculate the work done against friction.",
+      lines: ["Ep = mgh = 0.40 × 9.81 × 85", "Ek = ½ mv² = ½ × 0.40 × 3.2²", "W = Ep − Ek"],
+      /** Beside the first line. */
+      note: "← what unit is this?",
+      said: "Your energy balance works because the difference between Ep and Ek is the work done against friction.",
+      toTry: "check the unit on that 85; the height in mgh needs to be in metres.",
+    },
     footer: "Free for students, paid for by donations.",
     openSource: "Open source",
   },
@@ -46,20 +56,6 @@ export const fromBoards = {
   },
   signOut: "Sign out",
 } as const;
-
-/**
- * What the front page's first two steps say while the first milestone takes
- * photos only and has no "on paper" mode. The boards' sentences are kept in
- * `fromBoards.landing.steps`.
- *
- * TO REVERT: when PDFs can be brought, drop the first entry; when working on
- * paper is built, drop the second. PROGRESS.md lists every sentence changed
- * this way under "以后要改回画板原文的文案".
- */
-export const firstMilestoneSteps: Record<string, string> = {
-  "Bring it": "Take a photo of the question you are working on.",
-  "Work on it": "Write your working on the page here.",
-};
 
 export const drafts = {
   invalidEmail: "That doesn't look like an email address.",

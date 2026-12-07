@@ -72,11 +72,6 @@ a {
   background: var(--color-companion);
 }
 
-.companion-dot-large {
-  width: 52px;
-  height: 52px;
-}
-
 /* The main action on a page. A button's words are said for the student. */
 .button-primary {
   display: inline-flex;

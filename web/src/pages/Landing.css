@@ -1,10 +1,47 @@
-/* Board: Landing. Values are the board's. */
+/*
+ * Board: Landing. Values are the board's.
+ *
+ * What lines up with what (checked with guide lines, 2026-12-08):
+ *
+ * - One left edge: the name, the sentence, the lead and the footer. The dot
+ *   hangs to the left of that edge, the way a bullet does.
+ * - One right edge: the Start button and the companion's card.
+ * - The question and the companion's card overhang the sheet by the same
+ *   20px, at opposite corners.
+ * - The handwriting sits on the paper's dots: it starts on a column of dots
+ *   and each baseline is on a row of them.
+ * - The sentence's first line is level with the first line of handwriting,
+ *   and both step down 48px a line.
+ *
+ * Three things are set by eye and not by the guide lines, each explained
+ * where it is set: the size and height of the dot, the air between the dot
+ * and the sentence, and tying the two blocks by their first lines and not
+ * their middles.
+ */
 
 .landing {
+  /* The page's side margin, the sheet's overhang, and the column's width. */
+  --landing-margin: 64px;
+  --landing-overhang: 20px;
+  --landing-column: 1120px;
+  /*
+   * How far the dot's left edge is from the text: the 30px dot and 20px of
+   * air, half the sentence's type size. (12px was tried and the dot crowded
+   * the first letter.)
+   */
+  --landing-hang: 50px;
+
   min-height: 100%;
   display: flex;
   flex-direction: column;
   background: var(--color-page);
+}
+
+.landing-header,
+.landing-main {
+  width: 100%;
+  max-width: calc(var(--landing-column) + 2 * var(--landing-margin));
+  margin: 0 auto;
 }
 
 .landing-header {
@@ -13,7 +50,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 16px 40px;
+  padding: 16px var(--landing-margin);
 }
 
 .landing-name {
@@ -21,27 +58,99 @@
   font-size: 16px;
 }
 
-.landing-returning {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--size-tap);
-  font-size: 15px;
-  color: var(--color-text-secondary);
+/*
+ * Start, the one thing to do on this page.
+ *
+ * It is under the lead because the page's weight needs it there: measured as
+ * contrast with the page colour, the left half holds 46% of the weight with
+ * the button here and 38% with it in the top right corner, where it was
+ * tried.
+ *
+ * A lone filled button under left-aligned text has to pick one of two
+ * faults: with its edge on the text's left edge, its word sits 28px to the
+ * right of every line above it; with its word on that edge and its own edge
+ * out at the dot's, it is 142px wide for a five-letter word. Both were
+ * built. The first is the one kept (2026-12-08), as the lesser fault.
+ * PROGRESS.md has the other things that were tried.
+ */
+.landing-start {
+  align-self: flex-start;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 0 28px;
+  /*
+   * The student's dark blue, not the near-black of the other main buttons:
+   * black was the heaviest thing on a quiet page. A button's words are said
+   * for the student (docs/rules.md), and this is the colour of the student's
+   * handwriting on the sheet beside it.
+   */
+  background: var(--color-student-ink);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .landing-main {
   flex: 1;
-  width: 100%;
-  max-width: 860px;
-  margin: 0 auto;
-  padding: 40px;
+  padding: 24px var(--landing-margin) 32px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+}
+
+/*
+ * The companion's sentence on the left and a still of the question page on
+ * the right, centred on each other in the height the footer leaves.
+ */
+.landing-top {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 540px;
+  column-gap: 48px;
+  align-items: start;
+  align-content: center;
+  padding: 24px 0 56px;
+}
+
+/*
+ * The sentence and the handwriting both step down the page 48px at a time.
+ * With the two blocks centred on each other their lines missed by 11px,
+ * which reads as a mistake, and the sentence looked high beside the still
+ * because its weight is in its first three lines. So the blocks are tied by
+ * their first baselines instead: the sentence's first line is level with the
+ * first line of working. 127px is the handwriting's first baseline below the
+ * top of the still (20 + 1 + 96 + 48) less the sentence's below its own top
+ * (38).
+ */
+.landing-said {
+  position: relative;
+  margin-top: 127px;
+  display: flex;
+  flex-direction: column;
+  /*
+   * 24px from the sentence to the lead, and Start's own margin makes it 40px
+   * from the lead to Start. (16px and 32px were tried and the three sat too
+   * close together.)
+   */
+  gap: 24px;
+}
+
+/*
+ * The dot is the one speaking. Measured against the first line it would be
+ * 27px, the height of the capitals, standing on the baseline; but a circle
+ * that size looks smaller than the letters, and it looks high, because most
+ * of the line is lower case. So it is 30px and its middle is halfway between
+ * the middle of the capitals and the middle of the lower-case letters: it
+ * dips 3px under the baseline, as round letters do.
+ */
+.landing-dot {
+  position: absolute;
+  left: calc(-1 * var(--landing-hang));
+  top: 11px;
+  width: 30px;
+  height: 30px;
 }
 
 .landing-headline {
-  margin: 8px 0 0;
+  margin: 0;
   font-family: var(--font-companion);
   font-weight: 500;
   font-size: 40px;
@@ -53,58 +162,216 @@
   font-size: 18px;
   line-height: 1.55;
   color: var(--color-text-soft);
-  max-width: 640px;
 }
 
-.landing-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 20px;
+/*
+ * The still: a sheet with the question over its top left corner, the
+ * student's lines, one note, and the companion's card over its bottom right
+ * corner, which is where the companion sits on the question page.
+ */
+.landing-still {
+  position: relative;
+  padding: var(--landing-overhang);
 }
 
-.landing-step {
-  flex: 1 1 200px;
-  min-width: 0;
-  background: var(--color-surface);
+.landing-still-paper {
+  position: relative;
+  /* 20 rows of dots. */
+  min-height: 480px;
   border: 1px solid var(--color-divider);
   border-radius: 14px;
-  padding: 18px;
+  /* Dots at every 24px from the sheet's corner, like the rows below. */
+  background-position: 12px 12px;
+  box-shadow: var(--shadow-raised);
+  /* A line that is too long is cut at the sheet's edge, as on the real page. */
+  overflow: hidden;
 }
 
-.landing-step-when {
+.landing-still-question {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 340px;
+  /*
+   * It lies on top of the sheet, so it is the sheet's white and casts the
+   * same shadow the sheet casts on the page. In the page's sunken tone and
+   * with no shadow it looked like a flat patch.
+   */
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 10px;
+  box-shadow: var(--shadow-raised);
+  padding: 12px 14px;
   font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-.landing-step-title {
-  font-size: 17px;
-  font-weight: 600;
-  margin: 4px 0 6px;
-}
-
-.landing-step-text {
-  font-size: 15px;
   line-height: 1.5;
   color: var(--color-text-soft);
 }
 
+/* The first line starts on the second column of dots, four rows down. */
+.landing-still-lines {
+  padding: 96px 14px 0 48px;
+}
+
+/*
+ * Each line is two rows of dots tall and its baseline is the lower row. The
+ * empty box before the text is what holds the baseline there: it is 48px
+ * tall and the text lines up with its bottom, whatever the font size.
+ */
+.landing-still-line {
+  height: 48px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-family: var(--font-hand);
+  font-weight: 500;
+  /* At 26px the note ends about one column of dots short of the sheet's edge. */
+  font-size: 26px;
+  line-height: 1;
+  color: var(--color-student-ink);
+  white-space: nowrap;
+}
+
+.landing-still-line::before {
+  content: "";
+  height: 48px;
+  margin-right: -14px;
+}
+
+/* The board's sizes are 36px and 26px; the still keeps their ratio. */
+.landing-still-note {
+  font-size: 0.82em;
+  color: var(--color-companion);
+}
+
+.landing-still-card {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 330px;
+  background: var(--color-companion-surface);
+  border: 1px solid var(--color-companion-border);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.landing-still-card p {
+  margin: 0;
+  font-family: var(--font-companion);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--color-text);
+}
+
+.landing-still-said {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.landing-still-dot {
+  width: 12px;
+  height: 12px;
+  margin-top: 6px;
+}
+
 .landing-footer {
-  margin: auto 0 0;
-  padding-top: 24px;
+  margin: 0;
   font-size: 14px;
   line-height: 1.6;
   color: var(--color-text-secondary);
 }
 
+/*
+ * A narrower window gives up some margin and some of the gap between the
+ * columns, so the sentence still fits beside the still in four lines.
+ */
+@media (max-width: 1100px) {
+  .landing {
+    --landing-margin: 56px;
+  }
+  .landing-top {
+    column-gap: 32px;
+  }
+}
+
+/*
+ * One column: the sentence, then the still, on the same left edge. Below
+ * 1017px the sentence would take five lines beside the still and run past
+ * the bottom of it.
+ */
+@media (max-width: 1016px) {
+  .landing-top {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 40px;
+    padding: 8px 0 40px;
+  }
+  .landing-said {
+    margin-top: 0;
+  }
+  .landing-still {
+    max-width: 540px;
+  }
+}
+
 @media (max-width: 600px) {
-  .landing-header {
-    padding: 16px;
+  .landing {
+    --landing-margin: 16px;
   }
   .landing-main {
-    padding: 24px 16px;
+    padding-top: 8px;
+    padding-bottom: 24px;
+  }
+  /* No margin to hang the dot in, so it sits above the sentence. */
+  .landing-said {
+    padding-top: 44px;
+  }
+  .landing-dot {
+    left: 0;
+    top: 0;
+  }
+  /* Start is as wide as the column, its word centred. */
+  .landing-start {
+    align-self: stretch;
   }
   .landing-headline {
     font-size: 30px;
+  }
+  .landing-top {
+    row-gap: 32px;
+  }
+  /*
+   * The sheet is as wide as the column, so nothing overhangs its sides: the
+   * question moves inside it and the card keeps only its drop below.
+   */
+  .landing-still {
+    padding: 0 0 var(--landing-overhang);
+  }
+  .landing-still-paper {
+    /* 22 rows, so the card clears the last line on a 320px screen. */
+    min-height: 528px;
+  }
+  .landing-still-question {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .landing-still-lines {
+    padding: 120px 8px 0 24px;
+  }
+  /* Sized from the screen's width so the first line and its note both fit. */
+  .landing-still-line {
+    gap: 10px;
+    font-size: min(4.8vw, 22px);
+  }
+  .landing-still-line::before {
+    margin-right: -10px;
+  }
+  .landing-still-card {
+    width: auto;
+    left: 24px;
   }
 }
