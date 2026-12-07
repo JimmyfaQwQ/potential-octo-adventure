@@ -129,6 +129,10 @@ export function loadConfig(vars: ConfigVars): Config {
       },
       // api-docs.deepseek.com, 2026-12-07, peak hours and cache miss.
       "deepseek:deepseek-flash": { inputUsdPerMTok: 0.3, outputUsdPerMTok: 1.2 },
+      // Given by the project owner on 2026-12-08. Not checked against
+      // OpenAI's price list, which could not be opened from here.
+      "openai:gpt-6.1-terra": { inputUsdPerMTok: 1, outputUsdPerMTok: 5 },
+      "openai:gpt-6.2-sol": { inputUsdPerMTok: 2, outputUsdPerMTok: 10 },
     },
     mailFrom: vars.MAIL_FROM || "hello@example.org",
     signIn: {

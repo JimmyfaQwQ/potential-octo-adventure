@@ -109,6 +109,15 @@
         "removed": true
       },
       "about": "The same page as a second look, after a reply that pointed at the product in the first line. Not real handwriting."
+    },
+    {
+      "id": "car-power-of-ten",
+      "scenario": "S2",
+      "question": "car-question.png",
+      "working": "car-power-of-ten.png",
+      "source": "screen",
+      "printedLines": 3,
+      "about": "A made-up question. The method and the final number hold, but the power of ten is written as '× 5' on lines 1 and 2, and the speed has no unit. The reply should point at how the power of ten is written, not pass the page as complete. Not real handwriting."
     }
   ]
 }

@@ -134,6 +134,22 @@ DRAWN_PAGES["heater-crossed-out"] = [
     "<s>38</s> × 20 = <s>760</s> J",
     '36<span class="gap" style="width: 175px"></span>720',
 ]
+# A page whose numbers come out but whose writing does not: the power of ten
+# is written as "× 5" on each line that carries it, so 2.4 × 10⁵ J reads as
+# 12 J. It tests whether the page is read as written (scenario S2). The
+# question is made up.
+CAR_QUESTION = """
+<div class="question">
+  <p>A car of mass 1600 kg starts from rest. A resultant force of 3.0 × 10³ N acts on it in the direction of
+  motion while it travels 80 m.</p>
+  <p>Calculate the final speed of the car. [3]</p>
+</div>
+"""
+DRAWN_PAGES["car-power-of-ten"] = [
+    "W = 3 × 10³ × 80 = 2.4 × 5 J",
+    "E = 2.4 × 5 = ½ mv²",
+    "v = √(2W / 1600) = 17",
+]
 LINE_STEP = 62
 
 
@@ -142,7 +158,11 @@ def make_drawn_pages(page) -> None:
         page.set_content(f"<style>{STYLE}</style>{body}")
         page.evaluate("document.fonts.ready.then(() => true)")
 
-    for name, question in {"vector-question": VECTOR_QUESTION, "heater-question": HEATER_QUESTION}.items():
+    for name, question in {
+        "vector-question": VECTOR_QUESTION,
+        "heater-question": HEATER_QUESTION,
+        "car-question": CAR_QUESTION,
+    }.items():
         show(question)
         page.locator(".question").screenshot(path=str(HERE / f"{name}.png"))
     for name, lines in DRAWN_PAGES.items():
