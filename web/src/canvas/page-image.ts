@@ -6,18 +6,8 @@
  * draws. It runs in the browser; the Worker never renders a page.
  */
 import type { InkPage } from "../../../core/pkg/ink_core.js";
-import { drawStroke, INK_COLOR, NUMBER_COLOR } from "./draw";
-
-/** A line of typed text, which lives outside the core. Coordinates are page units. */
-export interface TypedLine {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  text: string;
-  /** A CSS font, for example "20px Inter Variable". */
-  font: string;
-}
+import { drawStroke, drawTyped, INK_COLOR, NUMBER_COLOR } from "./draw";
+import type { TypedLine } from "./typed";
 
 export interface PageLine {
   /** The number printed beside the line; the companion's notes refer to it. */
@@ -29,6 +19,8 @@ export interface PageLine {
    * number: numbers are handed out afresh every time a page is rendered.
    */
   strokeIds: number[];
+  /** The typed lines in the line, by their ids. */
+  typedIds: number[];
 }
 
 export interface PageImage {
@@ -70,10 +62,15 @@ export function linesOf(page: InkPage, typed: TypedLine[] = []): PageLine[] {
       number: i + 1,
       rect: [rects[i * 4], rects[i * 4 + 1], rects[i * 4 + 2], rects[i * 4 + 3]] as PageLine["rect"],
       strokeIds: [],
+      typedIds: [],
     });
   }
+  // The core answers for the strokes first, then for the typed lines.
   ids.forEach((id, index) => {
     lines[(numbers[index] as number) - 1]?.strokeIds.push(id);
+  });
+  typed.forEach((line, index) => {
+    lines[(numbers[ids.length + index] as number) - 1]?.typedIds.push(line.id);
   });
   return lines;
 }
@@ -108,11 +105,7 @@ export async function renderPageImage(
   context.fillStyle = INK_COLOR;
   for (const id of page.strokeIds()) drawStroke(context, page.strokeSamples(id));
 
-  context.textBaseline = "top";
-  for (const line of typed) {
-    context.font = line.font;
-    context.fillText(line.text, line.x, line.y);
-  }
+  for (const line of typed) drawTyped(context, line);
 
   const numberSize = Math.max(NUMBER_SIZE, MIN_NUMBER_PIXELS / scale);
   context.font = `500 ${numberSize}px "Inter Variable", system-ui, sans-serif`;

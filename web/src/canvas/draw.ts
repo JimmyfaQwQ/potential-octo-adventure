@@ -7,6 +7,8 @@
  * page units. Whoever calls these functions sets the canvas transform first.
  */
 
+import type { TypedLine } from "./typed";
+
 /** The student's ink (docs/design.md). Canvas cannot read CSS variables, so the values are repeated here. */
 export const INK_COLOR = "#1f3a6e";
 /** Line numbers are index-like, so they use the calculator and index grey. */
@@ -57,4 +59,18 @@ export function drawStroke(context: CanvasRenderingContext2D, samples: Samples, 
     context.lineWidth = widthAt((pressure(i - 1) + pressure(i)) / 2, penWidth);
     context.stroke();
   }
+}
+
+/**
+ * Draws one line of typed text in its box. The caller sets the fill colour.
+ *
+ * The text sits on the middle of the box, which is also where the browser
+ * puts it in the box the student types into, so a line does not jump when
+ * typing ends.
+ */
+export function drawTyped(context: CanvasRenderingContext2D, line: TypedLine) {
+  context.font = line.font;
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillText(line.text, line.x, line.y + line.height / 2);
 }

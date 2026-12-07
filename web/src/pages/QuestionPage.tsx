@@ -3,6 +3,13 @@ import { Link, Navigate, useParams } from "react-router";
 import type { InkViewport } from "../../../core/pkg/ink_core.js";
 import { api } from "../api";
 import { InkSurface, type Tool } from "../canvas/InkSurface";
+import {
+  deleteSelection as deleteSelected,
+  isEmptySelection,
+  NOTHING_SELECTED,
+  type Selection,
+  undo as undoStep,
+} from "../canvas/typed";
 import { type OpenInkPage, useInkPage } from "../canvas/useInkPage";
 import { Toolbar } from "../components/Toolbar";
 import { fromBoards as deskCopy } from "../copy/desk";
@@ -12,11 +19,32 @@ import "./QuestionPage.css";
 /** The dots on the paper are this far apart at zoom 1 (docs/design.md). */
 const DOT_GRID = 24;
 const HINT_SEEN = "tools-hint-seen";
+/** Kept in this browser: the pen card has been answered, and "Type only" is on. */
+const PEN_SEEN = "pen-spotted-seen";
+const TYPE_ONLY = "type-only";
+
+/** Whether this browser remembers a choice. Without storage, nothing is remembered. */
+function remembered(key: string): boolean {
+  try {
+    return localStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function remember(key: string, on: boolean) {
+  try {
+    if (on) localStorage.setItem(key, "1");
+    else localStorage.removeItem(key);
+  } catch {
+    // Without storage the choice lasts until the page is closed.
+  }
+}
 
 /**
- * Boards: Practice, UploadOpen and ToolsHint. The way back to the desk, the
- * student's own photo of the question on the left, and the scratch paper
- * with its tools on the right. "Show my working" comes in T8.
+ * Boards: Practice, UploadOpen, ToolsHint and PenSpotted. The way back to
+ * the desk, the student's own photo of the question on the left, and the
+ * scratch paper with its tools on the right. "Show my working" comes in T8.
  *
  * Left out because their features are not built yet: the On paper / On
  * screen switch, the formula sheet, "About this kind of question", the strip
@@ -76,11 +104,17 @@ function Paper({ questionId }: { questionId: string }) {
 }
 
 function Working({ ink }: { ink: OpenInkPage }) {
-  const { page, view, changed } = ink;
+  const { page, typed, view, changed } = ink;
   const [tool, setTool] = useState<Tool>("pen");
-  const [selection, setSelection] = useState<number[]>([]);
+  const [selection, setSelection] = useState<Selection>(NOTHING_SELECTED);
   const [revision, setRevision] = useState(0);
   const [canUndo, setCanUndo] = useState(false);
+  /** Nothing written or typed yet: the paper says what it is for. */
+  const [empty, setEmpty] = useState(() => page.isEmpty() && typed.lines.length === 0);
+  const [typing, setTyping] = useState(false);
+  /** "Type only" (board: PenSpotted): the Pen tool draws nothing until its button is pressed again. */
+  const [typeOnly, setTypeOnly] = useState(() => remembered(TYPE_ONLY));
+  const [penCard, setPenCard] = useState(false);
   const [hintOpen, setHintOpen] = useState(() => {
     try {
       return localStorage.getItem(HINT_SEEN) === null;
@@ -90,31 +124,51 @@ function Working({ ink }: { ink: OpenInkPage }) {
   });
   const paper = useRef<HTMLDivElement>(null);
 
-  /** The ink changed, here or on the surface: save it and refresh what depends on it. */
+  /** The ink or the typing changed, here or on the surface: save it and refresh what depends on it. */
   const onChange = useCallback(() => {
     setCanUndo(page.canUndo());
+    setEmpty(page.isEmpty() && typed.lines.length === 0);
     changed();
-  }, [page, changed]);
+  }, [page, typed, changed]);
 
   const undo = useCallback(() => {
-    if (page.undo() < 0) return;
-    setSelection([]);
+    if (!undoStep(page, typed)) return;
+    setSelection(NOTHING_SELECTED);
     setRevision((value) => value + 1);
     onChange();
-  }, [page, onChange]);
+  }, [page, typed, onChange]);
 
   const deleteSelection = useCallback(() => {
-    if (selection.length === 0) return;
-    page.deleteStrokes(new Uint32Array(selection));
-    setSelection([]);
+    if (isEmptySelection(selection)) return;
+    deleteSelected(page, typed, selection);
+    setSelection(NOTHING_SELECTED);
     setRevision((value) => value + 1);
     onChange();
-  }, [page, selection, onChange]);
+  }, [page, typed, selection, onChange]);
 
   const pickTool = useCallback((next: Tool) => {
     setTool(next);
-    if (next !== "select") setSelection([]);
+    if (next !== "select") setSelection(NOTHING_SELECTED);
+    // Picking the pen is how "Type only" is turned off again.
+    if (next === "pen") {
+      setTypeOnly(false);
+      remember(TYPE_ONLY, false);
+    }
   }, []);
+
+  /** The first stroke made with a real pen on this device brings up the pen card, once. */
+  function onPointerKind(kind: string) {
+    if (kind === "pen" && tool === "pen" && !typeOnly && !remembered(PEN_SEEN)) setPenCard(true);
+  }
+
+  function closePenCard(only: boolean) {
+    setPenCard(false);
+    remember(PEN_SEEN, true);
+    if (only) {
+      setTypeOnly(true);
+      remember(TYPE_ONLY, true);
+    }
+  }
 
   // Keys reach every tool, for a pen tablet beside a keyboard (boards, "Three ways in, one page").
   useEffect(() => {
@@ -134,7 +188,7 @@ function Working({ ink }: { ink: OpenInkPage }) {
       } else if (event.key.toLowerCase() === "s") {
         pickTool("select");
       } else if (event.key === "Escape") {
-        setSelection([]);
+        setSelection(NOTHING_SELECTED);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -169,13 +223,20 @@ function Working({ ink }: { ink: OpenInkPage }) {
 
   return (
     <div ref={paper} className="question-surface">
+      {/* Before the surface, so that the first stroke is drawn over it. */}
+      {empty && !typing && <div className="paper-empty">{fromBoards.emptyPaper}</div>}
       <InkSurface
         page={page}
+        typed={typed}
         view={view}
         tool={tool}
+        typeOnly={typeOnly}
         selection={selection}
         onSelect={setSelection}
         onChange={onChange}
+        onPointerKind={onPointerKind}
+        onTyping={setTyping}
+        typingLabel={drafts.typingLabel}
         onView={onView}
         revision={revision}
         selectionActions={
@@ -184,7 +245,26 @@ function Working({ ink }: { ink: OpenInkPage }) {
           </button>
         }
       />
-      <Toolbar tool={tool} onTool={pickTool} onUndo={undo} canUndo={canUndo} />
+      <Toolbar tool={tool} onTool={pickTool} onUndo={undo} canUndo={canUndo} penOff={typeOnly} />
+      {/* One card at a time: the pen card waits for the tools' card to be closed. */}
+      {penCard && !hintOpen && (
+        <section className="pen-spotted" aria-labelledby="pen-spotted-title">
+          <h2 id="pen-spotted-title">{fromBoards.penSpotted.title}</h2>
+          <p>{fromBoards.penSpotted.body}</p>
+          <div className="pen-spotted-actions">
+            <button
+              className="button-primary pen-spotted-ok"
+              type="button"
+              onClick={() => closePenCard(false)}
+            >
+              {fromBoards.penSpotted.ok}
+            </button>
+            <button className="pen-spotted-type-only" type="button" onClick={() => closePenCard(true)}>
+              {fromBoards.penSpotted.typeOnly}
+            </button>
+          </div>
+        </section>
+      )}
       {hintOpen && (
         <aside className="tools-hint" aria-label={fromBoards.hintLabel}>
           {hints.map(([name, hint]) => (

@@ -77,3 +77,79 @@
   position: absolute;
   inset: 0;
 }
+
+/* Board: UploadOpen, the words on the paper while it is still empty. */
+.paper-empty {
+  position: absolute;
+  left: 96px;
+  top: 40px;
+  padding: 2px 6px;
+  background: var(--color-surface);
+  color: var(--color-calculator);
+  font-size: 20px;
+  pointer-events: none;
+}
+
+/*
+ * Board: PenSpotted. The board draws the card alone and does not say where
+ * it goes; it sits at the bottom left, away from where writing starts and
+ * from the companion's corner at the bottom right.
+ */
+.pen-spotted {
+  position: absolute;
+  left: 16px;
+  bottom: 24px;
+  width: 420px;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 10px 30px rgba(29, 32, 38, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pen-spotted h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.pen-spotted p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
+
+.pen-spotted-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pen-spotted-ok {
+  min-height: var(--size-tap);
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.pen-spotted-type-only {
+  min-height: var(--size-tap);
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pen-spotted-type-only:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}

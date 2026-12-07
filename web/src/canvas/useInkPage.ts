@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InkPage, InkViewport } from "../../../core/pkg/ink_core.js";
 import { loadInk } from "../ink";
+import { decodeSavedPage, encodeSavedPage } from "./saved-page";
+import { TypedPage } from "./typed";
 
 /**
- * Opens the page of ink that belongs to a question and keeps it saved.
+ * Opens the page of working that belongs to a question, its ink and its typed
+ * lines, and keeps it saved. The two are saved as one piece
+ * (./saved-page.ts).
  *
  * "做题过程按题保存" (docs/spec.md): the student never presses Save.
  *
@@ -22,7 +26,7 @@ import { loadInk } from "../ink";
 const SAVE_AFTER_MS = 800;
 
 interface LocalCopy {
-  /** The page's bytes in base64. */
+  /** The saved page (./saved-page.ts) in base64. */
   bytes: string;
   /** True until the backend has confirmed it holds these bytes. */
   unsent: boolean;
@@ -59,14 +63,15 @@ function writeLocal(key: string, copy: LocalCopy) {
 
 export interface OpenInkPage {
   page: InkPage;
+  typed: TypedPage;
   view: InkViewport;
-  /** Call after the ink changed. */
+  /** Call after the ink or the typing changed. */
   changed: () => void;
 }
 
 export function useInkPage(questionId: string): OpenInkPage | null {
-  const [open, setOpen] = useState<{ page: InkPage; view: InkViewport } | null>(null);
-  const pageRef = useRef<InkPage | null>(null);
+  const [open, setOpen] = useState<{ page: InkPage; typed: TypedPage; view: InkViewport } | null>(null);
+  const pageRef = useRef<{ page: InkPage; typed: TypedPage } | null>(null);
   const timer = useRef(0);
   /** Counts changes, so a save that finishes late does not mark newer ink as sent. */
   const version = useRef(0);
@@ -75,13 +80,12 @@ export function useInkPage(questionId: string): OpenInkPage | null {
 
   const send = useCallback(
     async (keepalive = false) => {
-      const page = pageRef.current;
-      if (!page) return;
+      const current = pageRef.current;
+      if (!current) return;
       const sentVersion = version.current;
-      const bytes = page.toBytes();
+      const bytes = encodeSavedPage(current.page.toBytes(), current.typed.lines);
       try {
-        // A copy, because the bytes from the core may sit in memory the core reuses.
-        const response = await fetch(url, { method: "PUT", body: new Uint8Array(bytes), keepalive });
+        const response = await fetch(url, { method: "PUT", body: bytes, keepalive });
         if (response.ok && version.current === sentVersion) {
           writeLocal(localKey, { bytes: toBase64(bytes), unsent: false });
         }
@@ -93,10 +97,11 @@ export function useInkPage(questionId: string): OpenInkPage | null {
   );
 
   const changed = useCallback(() => {
-    const page = pageRef.current;
-    if (!page) return;
+    const current = pageRef.current;
+    if (!current) return;
     version.current += 1;
-    writeLocal(localKey, { bytes: toBase64(page.toBytes()), unsent: true });
+    const bytes = encodeSavedPage(current.page.toBytes(), current.typed.lines);
+    writeLocal(localKey, { bytes: toBase64(bytes), unsent: true });
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void send(), SAVE_AFTER_MS);
   }, [localKey, send]);
@@ -117,15 +122,19 @@ export function useInkPage(questionId: string): OpenInkPage | null {
         }
       }
       let page: InkPage;
+      let typed: TypedPage;
       try {
-        page = bytes ? ink.InkPage.fromBytes(bytes) : new ink.InkPage();
+        const saved = bytes ? decodeSavedPage(bytes) : null;
+        page = saved ? ink.InkPage.fromBytes(saved.ink) : new ink.InkPage();
+        typed = new TypedPage(saved?.typed);
       } catch {
         // Bytes this build cannot read must not block the student from working.
         page = new ink.InkPage();
+        typed = new TypedPage();
       }
       if (!current) return;
-      pageRef.current = page;
-      setOpen({ page, view: new ink.InkViewport() });
+      pageRef.current = { page, typed };
+      setOpen({ page, typed, view: new ink.InkViewport() });
       // A local copy that was never sent is sent now.
       if (local?.unsent) void send();
     })();

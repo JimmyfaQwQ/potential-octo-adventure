@@ -51,6 +51,11 @@ export function Toolbar(props: {
   onTool: (tool: Tool) => void;
   onUndo: () => void;
   canUndo: boolean;
+  /**
+   * "Type only" is on: the Pen tool draws nothing, so its button is not
+   * shown as pressed. Pressing it turns the pen back on.
+   */
+  penOff?: boolean;
 }) {
   const tools: Tool[] = ["pen", "eraser", "select"];
   return (
@@ -61,7 +66,7 @@ export function Toolbar(props: {
           type="button"
           className="toolbar-button"
           aria-label={fromBoards.tools[tool].name}
-          aria-pressed={props.tool === tool}
+          aria-pressed={props.tool === tool && !(tool === "pen" && props.penOff)}
           onClick={() => props.onTool(tool)}
         >
           <Icon name={tool} />

@@ -2,6 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { InkPage, InkViewport } from "../../../core/pkg/ink_core.js";
 import { InkSurface, type Tool } from "../canvas/InkSurface";
 import { linesOf, renderPageImage } from "../canvas/page-image";
+import { decodeSavedPage, encodeSavedPage } from "../canvas/saved-page";
+import {
+  deleteSelection,
+  isEmptySelection,
+  measured,
+  NOTHING_SELECTED,
+  type Selection,
+  TypedPage,
+  undo as undoStep,
+} from "../canvas/typed";
 import { loadInk } from "../ink";
 
 /**
@@ -10,7 +20,8 @@ import { loadInk } from "../ink";
  * tablet and to export the numbered image the companion would be shown.
  * The text on it is not interface copy. The real page is built in T7.
  *
- * The ink is kept in this browser only, so a reload does not lose it.
+ * The ink and the typed lines are kept in this browser only, so a reload
+ * does not lose them.
  */
 
 const STORE = "dev-ink-page";
@@ -53,8 +64,9 @@ async function renderTyped(
   const measure = document.createElement("canvas").getContext("2d");
   if (!measure) return null;
   measure.font = font;
-  const typed = lines.map((line) => ({
+  const typed = lines.map((line, index) => ({
     ...line,
+    id: index + 1,
     width: measure.measureText(line.text).width,
     height: fontPixels,
     font,
@@ -69,9 +81,9 @@ async function renderTyped(
 }
 
 export function DevInk() {
-  const [core, setCore] = useState<{ page: InkPage; view: InkViewport }>();
+  const [core, setCore] = useState<{ page: InkPage; typed: TypedPage; view: InkViewport }>();
   const [tool, setTool] = useState<Tool>("pen");
-  const [selection, setSelection] = useState<number[]>([]);
+  const [selection, setSelection] = useState<Selection>(NOTHING_SELECTED);
   const [showLines, setShowLines] = useState(false);
   const [revision, setRevision] = useState(0);
   const [pointer, setPointer] = useState("none yet");
@@ -84,13 +96,17 @@ export function DevInk() {
     loadInk().then((ink) => {
       if (!current) return;
       let page: InkPage;
+      let typed: TypedPage;
       try {
-        const saved = localStorage.getItem(STORE);
-        page = saved ? ink.InkPage.fromBytes(fromBase64(saved)) : new ink.InkPage();
+        const stored = localStorage.getItem(STORE);
+        const saved = stored ? decodeSavedPage(fromBase64(stored)) : null;
+        page = saved ? ink.InkPage.fromBytes(saved.ink) : new ink.InkPage();
+        typed = new TypedPage(saved?.typed);
       } catch {
         page = new ink.InkPage();
+        typed = new TypedPage();
       }
-      setCore({ page, view: new ink.InkViewport() });
+      setCore({ page, typed, view: new ink.InkViewport() });
     });
     return () => {
       current = false;
@@ -98,11 +114,11 @@ export function DevInk() {
   }, []);
 
   const changed = useCallback(() => {
-    const page = coreRef.current?.page;
-    if (!page) return;
-    setCounts({ strokes: page.strokeIds().length, lines: linesOf(page).length });
+    if (!coreRef.current) return;
+    const { page, typed } = coreRef.current;
+    setCounts({ strokes: page.strokeIds().length, lines: linesOf(page, measured(typed.lines)).length });
     try {
-      localStorage.setItem(STORE, toBase64(page.toBytes()));
+      localStorage.setItem(STORE, toBase64(encodeSavedPage(page.toBytes(), typed.lines)));
     } catch {
       // Private window or full storage: the page still works, it just is not kept.
     }
@@ -110,14 +126,15 @@ export function DevInk() {
 
   /** After a change made here, not by the surface: redraw and recount. */
   const refresh = useCallback(() => {
-    setSelection([]);
+    setSelection(NOTHING_SELECTED);
     setRevision((value) => value + 1);
     changed();
   }, [changed]);
 
   const exportImage = useCallback(async () => {
-    const page = coreRef.current?.page;
-    return page ? ((await renderPageImage(page))?.blob ?? null) : null;
+    if (!coreRef.current) return null;
+    const { page, typed } = coreRef.current;
+    return (await renderPageImage(page, { typed: measured(typed.lines) }))?.blob ?? null;
   }, []);
 
   useEffect(() => {
@@ -130,18 +147,20 @@ export function DevInk() {
   }, [core, changed, refresh, exportImage]);
 
   const undo = useCallback(() => {
-    if (coreRef.current && coreRef.current.page.undo() >= 0) refresh();
+    if (coreRef.current && undoStep(coreRef.current.page, coreRef.current.typed)) refresh();
   }, [refresh]);
 
   const removeSelection = useCallback(() => {
-    if (coreRef.current && selection.length > 0) {
-      coreRef.current.page.deleteStrokes(new Uint32Array(selection));
+    if (coreRef.current && !isEmptySelection(selection)) {
+      deleteSelection(coreRef.current.page, coreRef.current.typed, selection);
       refresh();
     }
   }, [selection, refresh]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // Keys typed into a line on the page belong to that line.
+      if (event.target instanceof HTMLInputElement) return;
       if ((event.metaKey || event.ctrlKey) && event.key === "z") {
         event.preventDefault();
         undo();
@@ -165,7 +184,10 @@ export function DevInk() {
 
   function clear() {
     if (!core) return;
-    core.page.deleteStrokes(core.page.strokeIds());
+    deleteSelection(core.page, core.typed, {
+      strokes: Array.from(core.page.strokeIds()),
+      typed: core.typed.lines.map((line) => line.id),
+    });
     refresh();
   }
 
@@ -196,7 +218,7 @@ export function DevInk() {
             }
             onClick={() => {
               setTool(each);
-              if (each !== "select") setSelection([]);
+              if (each !== "select") setSelection(NOTHING_SELECTED);
             }}
           >
             {each}
@@ -209,7 +231,7 @@ export function DevInk() {
           type="button"
           className="button-quiet"
           onClick={removeSelection}
-          disabled={selection.length === 0}
+          disabled={isEmptySelection(selection)}
         >
           delete selection
         </button>
@@ -228,13 +250,14 @@ export function DevInk() {
           clear
         </button>
         <span data-testid="dev-ink-status" style={{ color: "var(--color-text-secondary)" }}>
-          {counts.strokes} strokes · {counts.lines} lines · {selection.length} selected · last pointer:{" "}
-          {pointer}
+          {counts.strokes} strokes · {counts.lines} lines ·{" "}
+          {selection.strokes.length + selection.typed.length} selected · last pointer: {pointer}
         </span>
       </div>
       <div className="paper" style={{ flex: 1, minHeight: 0 }}>
         <InkSurface
           page={core.page}
+          typed={core.typed}
           view={core.view}
           tool={tool}
           selection={selection}

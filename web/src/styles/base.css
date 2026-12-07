@@ -42,6 +42,25 @@ a:hover {
   background-size: var(--paper-grid) var(--paper-grid);
 }
 
+/*
+ * The box a student types a line into, on the paper. It has no frame: the
+ * caret is what shows it. Typed text is the student's own writing, so it is
+ * the ink's colour. canvas/InkSurface.tsx sets its place and size, and
+ * canvas/draw.ts draws the same text once typing ends.
+ */
+.typed-line {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-student-ink);
+  caret-color: var(--color-student-ink);
+  font-family: var(--font-ui);
+  font-weight: 400;
+}
+
 /* The companion's dot: a violet circle (docs/design.md, "伴侣的位置"). */
 .companion-dot {
   display: inline-block;

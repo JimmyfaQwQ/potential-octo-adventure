@@ -1,8 +1,8 @@
 /**
  * Every sentence and label on the page where a student works on a question.
  *
- * `fromBoards` is copied word for word from the boards (Practice, ToolsHint)
- * and must not be changed without asking.
+ * `fromBoards` is copied word for word from the boards (Practice, ToolsHint,
+ * UploadOpen, PenSpotted) and must not be changed without asking.
  */
 
 export const fromBoards = {
@@ -17,6 +17,15 @@ export const fromBoards = {
   },
   hintLabel: "What the tools do",
   hintOk: "OK",
+  /** Board: UploadOpen. On the paper while nothing is on it yet. */
+  emptyPaper: "Write here. Typing works too.",
+  /** Board: PenSpotted. Shown once, at the first stroke made with a pen. */
+  penSpotted: {
+    title: "That was a pen",
+    body: "Pen on. Write or sketch anywhere; you can still type.",
+    ok: "Got it",
+    typeOnly: "Type only",
+  },
 } as const;
 
 /**
@@ -35,4 +44,6 @@ export const firstMilestone = {
 export const drafts = {
   /** The button beside selected ink. */
   deleteSelection: "Delete",
+  /** What a screen reader calls the box a line is typed into. Never shown. */
+  typingLabel: "A line of your working",
 } as const;

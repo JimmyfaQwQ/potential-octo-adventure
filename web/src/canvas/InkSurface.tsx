@@ -1,17 +1,38 @@
 import {
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
 } from "react";
+import { flushSync } from "react-dom";
 import type { InkPage, InkViewport } from "../../../core/pkg/ink_core.js";
-import { drawStroke, INK_COLOR, NUMBER_COLOR } from "./draw";
+import { drawStroke, drawTyped, INK_COLOR, NUMBER_COLOR } from "./draw";
 import { linesOf } from "./page-image";
+import {
+  isEmptySelection,
+  measured,
+  NOTHING_SELECTED,
+  type Selection,
+  TYPED_HEIGHT,
+  TYPED_SIZE,
+  TYPED_STEP,
+  type TypedLine,
+  type TypedPage,
+  type TypedText,
+  typedAt,
+  typedFontReady,
+  typedInLoop,
+  typedNear,
+  typedWidth,
+} from "./typed";
 
 /**
  * The scratch paper: a canvas that shows a page and turns pointer events
- * into ink.
+ * into ink, and a box that appears where the student types.
  *
  * How input is read (docs/spec.md, "手写画布"):
  * - A pen or a mouse uses the current tool: write, erase, or select.
@@ -20,30 +41,48 @@ import { linesOf } from "./page-image";
  * - A wheel or trackpad scrolls the page, and pinching (or Ctrl + wheel)
  *   zooms.
  *
+ * Typing ("同一张纸接受打字和笔迹"), with the Pen tool:
+ * - Press and drag: ink.
+ * - A mouse click that does not travel puts a caret there, or in the typed
+ *   line that was clicked. Return starts a new line below; clicking
+ *   elsewhere, or Escape, ends typing. A line left empty is not kept.
+ * - A real pen's tap stays a dot, because that is how a decimal point is
+ *   written. With "Type only" on, nothing draws, and a tap with a pen or a
+ *   mouse puts the caret.
+ *
  * The Select tool works on lines, the same lines the companion's numbers
  * use, because a line is what a student means by "this bit":
- * - Press on ink and drag: that line moves.
- * - Tap ink: that line is selected.
+ * - Press on ink or typed text and drag: that line moves.
+ * - Tap ink or typed text: that line is selected.
  * - Drag from empty paper: a loop, for picking part of a line or several.
  * - Tap empty paper: nothing is selected.
  *
- * The core (Rust) owns the page and its history. This component only
- * collects events, asks the core to change the page, and redraws.
+ * The core (Rust) owns the ink and the Undo history. The typed lines live in
+ * a TypedPage (./typed.ts). This component collects events, asks those two
+ * to change, and redraws.
  */
 
 export type Tool = "pen" | "eraser" | "select";
 
 export interface InkSurfaceProps {
   page: InkPage;
+  /** The typed lines of the same page. */
+  typed: TypedPage;
   view: InkViewport;
   tool: Tool;
-  /** The ids of the selected strokes. The parent owns the selection. */
-  selection: number[];
-  onSelect: (ids: number[]) => void;
-  /** Called after the page's ink changed. */
+  /** With the Pen tool: draw nothing, and let a tap with a pen or a mouse start typing. */
+  typeOnly?: boolean;
+  /** What is selected. The parent owns the selection. */
+  selection: Selection;
+  onSelect: (selection: Selection) => void;
+  /** Called after the page's ink or typing changed. */
   onChange: () => void;
   /** Called with "pen", "mouse" or "touch" whenever a pointer goes down. */
   onPointerKind?: (kind: string) => void;
+  /** Called when the student starts and stops typing a line. */
+  onTyping?: (typing: boolean) => void;
+  /** What a screen reader calls the box the student types into. */
+  typingLabel?: string;
   /** Shown at the top right corner of the selection, for example a Delete button. */
   selectionActions?: ReactNode;
   /** Called on every redraw with the current view, for things that follow the page (the paper's dots). */
@@ -57,6 +96,8 @@ export interface InkSurfaceProps {
 /** How close the eraser and a tap must come to a stroke, in screen pixels. */
 const ERASER_RADIUS = 10;
 const TAP_RADIUS = 8;
+/** A press that travels no further than this, in screen pixels, is a tap. */
+const TAP_SLOP = 4;
 /** The space between selected ink and the edge of its highlight, in screen pixels. */
 const SELECTION_MARGIN = 6;
 /** The highlight behind selected ink: the tint the boards put behind a picked line. */
@@ -64,16 +105,36 @@ const SELECTION_COLOR = "#eeebfc";
 const LASSO_COLOR = "#5746d9";
 
 type Action =
-  | { kind: "draw" }
-  | { kind: "erase" }
+  | {
+      kind: "draw";
+      /** False with "Type only": no stroke was started. */
+      ink: boolean;
+      /** Whether this press puts a caret if it turns out to be a tap. */
+      taps: boolean;
+      /** A line was being typed when the press began; the press ended it. */
+      wasTyping: boolean;
+      downX: number;
+      downY: number;
+      far: boolean;
+    }
+  | { kind: "erase"; typedBefore: readonly TypedText[]; inkErased: number; erased: boolean }
   | { kind: "lasso"; corners: number[] }
-  | { kind: "move"; ids: number[]; fromX: number; fromY: number; dx: number; dy: number }
+  | { kind: "move"; selection: Selection; fromX: number; fromY: number; dx: number; dy: number }
   | { kind: "pan"; lastX: number; lastY: number }
   | { kind: "pinch"; lastDistance: number; lastX: number; lastY: number };
+
+/** The line being typed. `id` is null until a new line is first kept. */
+interface Editing {
+  id: number | null;
+  x: number;
+  y: number;
+  text: string;
+}
 
 export function InkSurface(props: InkSurfaceProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   // Pointer handlers and the draw loop read the latest props through this.
   const latest = useRef(props);
   latest.current = props;
@@ -87,12 +148,33 @@ export function InkSurface(props: InkSurfaceProps) {
   const hover = useRef<{ x: number; y: number } | null>(null);
   const frame = useRef(0);
 
+  // The state renders the box; the ref is what handlers and the draw loop
+  // read, and what stops one line from being kept twice.
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const editingRef = useRef<Editing | null>(null);
+
+  /** Puts the typing box over its place on the page, at the page's zoom. */
+  const placeEditor = useCallback(() => {
+    const input = inputRef.current;
+    const edit = editingRef.current;
+    if (!input || !edit) return;
+    const { view } = latest.current;
+    const [left, top] = view.toScreen(edit.x, edit.y) as unknown as [number, number];
+    input.style.left = `${left}px`;
+    input.style.top = `${top}px`;
+    input.style.height = `${TYPED_HEIGHT * view.scale}px`;
+    input.style.fontSize = `${TYPED_SIZE * view.scale}px`;
+    // Room for the caret and the next letter.
+    input.style.width = `${(typedWidth(edit.text) + TYPED_SIZE) * view.scale}px`;
+  }, []);
+
   const draw = useCallback(() => {
     frame.current = 0;
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
-    const { page, view, selection, showLines, tool, onView } = latest.current;
+    const { page, typed, view, selection, showLines, tool, onView } = latest.current;
+    const typedLines = measured(typed.lines);
     const ratio = window.devicePixelRatio || 1;
     onView?.(view);
 
@@ -103,10 +185,10 @@ export function InkSurface(props: InkSurfaceProps) {
 
     const current = action.current;
     const moving = current?.kind === "move" ? current : null;
-    const selected = moving ? moving.ids : selection;
+    const selected = moving ? moving.selection : selection;
 
     // The highlight goes under the ink.
-    const box = selected.length > 0 ? boundsOf(page, selected) : null;
+    const box = boundsOf(page, typedLines, selected);
     if (box) {
       const margin = SELECTION_MARGIN / view.scale;
       context.fillStyle = SELECTION_COLOR;
@@ -129,7 +211,7 @@ export function InkSurface(props: InkSurfaceProps) {
         stroke = page.strokeSamples(id);
         samples.current.set(id, stroke);
       }
-      if (moving?.ids.includes(id)) {
+      if (moving?.selection.strokes.includes(id)) {
         context.save();
         context.translate(moving.dx, moving.dy);
         drawStroke(context, stroke);
@@ -138,7 +220,20 @@ export function InkSurface(props: InkSurfaceProps) {
         drawStroke(context, stroke);
       }
     }
-    if (current?.kind === "draw") drawStroke(context, page.drawingSamples());
+    if (current?.kind === "draw" && current.ink) drawStroke(context, page.drawingSamples());
+
+    for (const line of typedLines) {
+      // The line being typed is shown by the box the student types into.
+      if (line.id === editingRef.current?.id) continue;
+      if (moving?.selection.typed.includes(line.id)) {
+        context.save();
+        context.translate(moving.dx, moving.dy);
+        drawTyped(context, line);
+        context.restore();
+      } else {
+        drawTyped(context, line);
+      }
+    }
 
     // Thin lines below are one screen pixel wide at any zoom.
     context.lineWidth = 1.5 / view.scale;
@@ -163,7 +258,7 @@ export function InkSurface(props: InkSurfaceProps) {
       context.fillStyle = NUMBER_COLOR;
       context.textAlign = "right";
       context.textBaseline = "middle";
-      for (const line of linesOf(page)) {
+      for (const line of linesOf(page, typedLines)) {
         const [minX, minY, maxX, maxY] = line.rect;
         context.strokeRect(minX, minY, maxX - minX, maxY - minY);
         context.fillText(String(line.number), minX - 8 / view.scale, (minY + maxY) / 2);
@@ -193,13 +288,16 @@ export function InkSurface(props: InkSurfaceProps) {
         actions.style.display = "none";
       }
     }
-  }, []);
+
+    // The typing box follows the page when it moves or zooms.
+    placeEditor();
+  }, [placeEditor]);
 
   const redraw = useCallback(() => {
     if (!frame.current) frame.current = requestAnimationFrame(draw);
   }, [draw]);
 
-  /** The ink changed: forget the cached strokes, tell the parent, redraw. */
+  /** The ink or the typing changed: forget the cached strokes, tell the parent, redraw. */
   const changed = useCallback(() => {
     samples.current.clear();
     latest.current.onChange();
@@ -211,7 +309,19 @@ export function InkSurface(props: InkSurfaceProps) {
   useEffect(() => {
     samples.current.clear();
     redraw();
-  }, [props.revision, props.selection, props.showLines, props.page, props.tool, redraw]);
+  }, [props.revision, props.selection, props.showLines, props.page, props.typed, props.tool, redraw]);
+
+  // Typed lines measured before their font arrived get measured again.
+  useEffect(() => {
+    let current = true;
+    typedFontReady().then(
+      () => current && redraw(),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [redraw]);
 
   // Keep the canvas as sharp as the screen, whatever size its box is.
   useEffect(() => {
@@ -250,6 +360,89 @@ export function InkSurface(props: InkSurfaceProps) {
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [redraw]);
 
+  // --- Typing ---
+
+  // The box takes its place before the browser paints it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the line being typed is the reason to place the box again
+  useLayoutEffect(placeEditor, [editing, placeEditor]);
+
+  /**
+   * Opens the typing box. Rendering and focusing happen inside the tap's own
+   * event, which is what a tablet needs before it shows its keyboard.
+   */
+  function openEditor(next: Editing) {
+    editingRef.current = next;
+    flushSync(() => setEditing(next));
+    const input = inputRef.current;
+    if (input) {
+      input.focus();
+      input.setSelectionRange(next.text.length, next.text.length);
+    }
+    latest.current.onTyping?.(true);
+    redraw();
+  }
+
+  /** Starts typing at a place on the page: in the typed line there, or on a new line. */
+  function typeAt(x: number, y: number) {
+    const { typed, view } = latest.current;
+    const line = typedAt(measured(typed.lines), x, y, TAP_RADIUS / view.scale);
+    openEditor(
+      line
+        ? { id: line.id, x: line.x, y: line.y, text: line.text }
+        : { id: null, x, y: y - TYPED_HEIGHT / 2, text: "" },
+    );
+  }
+
+  /**
+   * Ends typing and keeps the line: added, changed, or removed when it was
+   * left empty. Each is one step for Undo. Returns the line as it was typed,
+   * or null when nothing was being typed.
+   */
+  function finishTyping(): Editing | null {
+    const edit = editingRef.current;
+    if (!edit) return null;
+    editingRef.current = null;
+    setEditing(null);
+
+    const { page, typed, onTyping } = latest.current;
+    const text = edit.text.trimEnd();
+    const before = typed.lines;
+    const existing = before.find((line) => line.id === edit.id);
+    let after = before;
+    if (!existing) {
+      if (text.trim() !== "") after = [...before, { id: typed.newId(), x: edit.x, y: edit.y, text }];
+    } else if (text.trim() === "") {
+      after = before.filter((line) => line !== existing);
+    } else if (text !== existing.text) {
+      after = before.map((line) => (line === existing ? { ...line, text } : line));
+    }
+
+    if (after !== before) {
+      typed.lines = after;
+      typed.record(page, before);
+      changed();
+    } else {
+      redraw();
+    }
+    onTyping?.(false);
+    return edit;
+  }
+
+  function onInputKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    // Return that confirms a word in an input method is not a new line.
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const done = finishTyping();
+      if (done) openEditor({ id: null, x: done.x, y: done.y + TYPED_STEP, text: "" });
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      finishTyping();
+    }
+  }
+
+  // --- Pointers ---
+
   function position(event: { clientX: number; clientY: number }) {
     const box = (canvasRef.current as HTMLCanvasElement).getBoundingClientRect();
     // The canvas keeps receiving a pointer it has captured even after the
@@ -262,8 +455,24 @@ export function InkSurface(props: InkSurfaceProps) {
     return { screenX, screenY, x, y };
   }
 
+  /** Erases the ink and the typed lines under the eraser. */
+  function eraseAt(current: Extract<Action, { kind: "erase" }>, x: number, y: number) {
+    const { page, typed, view } = latest.current;
+    const radius = ERASER_RADIUS / view.scale;
+    const ink = page.eraseAt(x, y, radius);
+    const under = typedNear(measured(typed.lines), x, y, radius);
+    if (under.length > 0) {
+      typed.lines = typed.lines.filter((line) => !under.some((each) => each.id === line.id));
+    }
+    current.inkErased += ink;
+    if (ink > 0 || under.length > 0) {
+      current.erased = true;
+      changed();
+    }
+  }
+
   function onPointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
-    const { page, view, tool, selection, onSelect, onPointerKind } = latest.current;
+    const { page, typed, view, tool, typeOnly, selection, onSelect, onPointerKind } = latest.current;
     onPointerKind?.(event.pointerType);
     event.currentTarget.setPointerCapture(event.pointerId);
     const at = position(event);
@@ -290,15 +499,32 @@ export function InkSurface(props: InkSurfaceProps) {
     activePointer.current = event.pointerId;
 
     if (tool === "pen") {
-      page.beginStroke(at.x, at.y, event.pressure || 0.5);
-      action.current = { kind: "draw" };
+      if (!typeOnly) page.beginStroke(at.x, at.y, event.pressure || 0.5);
+      action.current = {
+        kind: "draw",
+        ink: !typeOnly,
+        taps: Boolean(typeOnly) || event.pointerType === "mouse",
+        // The box loses focus, and so ends, only after this event.
+        wasTyping: editingRef.current !== null,
+        downX: at.screenX,
+        downY: at.screenY,
+        far: false,
+      };
     } else if (tool === "eraser") {
       page.beginErase();
-      if (page.eraseAt(at.x, at.y, ERASER_RADIUS / view.scale) > 0) changed();
-      action.current = { kind: "erase" };
+      const current: Action = { kind: "erase", typedBefore: typed.lines, inkErased: 0, erased: false };
+      action.current = current;
+      eraseAt(current, at.x, at.y);
     } else {
-      const touched = page.strokeAt(at.x, at.y, TAP_RADIUS / view.scale);
-      const box = selection.length > 0 ? boundsOf(page, selection) : null;
+      const typedLines = measured(typed.lines);
+      const radius = TAP_RADIUS / view.scale;
+      const stroke = page.strokeAt(at.x, at.y, radius);
+      const text = stroke > 0 ? undefined : typedAt(typedLines, at.x, at.y, radius);
+      const inSelection =
+        stroke > 0
+          ? selection.strokes.includes(stroke)
+          : text !== undefined && selection.typed.includes(text.id);
+      const box = boundsOf(page, typedLines, selection);
       const margin = SELECTION_MARGIN / view.scale;
       const onSelection =
         box !== null &&
@@ -307,19 +533,24 @@ export function InkSurface(props: InkSurfaceProps) {
         at.y >= box[1] - margin &&
         at.y <= box[3] + margin;
 
-      let ids: number[] | null = null;
-      if (touched > 0 && !selection.includes(touched)) {
-        // Ink outside the selection: its whole line becomes the selection.
-        ids = linesOf(page).find((line) => line.strokeIds.includes(touched))?.strokeIds ?? [touched];
-        onSelect(ids);
-      } else if (touched > 0 || onSelection) {
-        ids = selection;
+      let picked: Selection | null = null;
+      if ((stroke > 0 || text) && !inSelection) {
+        // Ink or typing outside the selection: its whole line becomes the selection.
+        const line = linesOf(page, typedLines).find((each) =>
+          stroke > 0 ? each.strokeIds.includes(stroke) : each.typedIds.includes(text?.id ?? 0),
+        );
+        picked = line
+          ? { strokes: line.strokeIds, typed: line.typedIds }
+          : { strokes: stroke > 0 ? [stroke] : [], typed: text ? [text.id] : [] };
+        onSelect(picked);
+      } else if (stroke > 0 || text || onSelection) {
+        picked = selection;
       }
 
-      if (ids) {
-        action.current = { kind: "move", ids, fromX: at.x, fromY: at.y, dx: 0, dy: 0 };
+      if (picked) {
+        action.current = { kind: "move", selection: picked, fromX: at.x, fromY: at.y, dx: 0, dy: 0 };
       } else {
-        if (selection.length > 0) onSelect([]);
+        if (!isEmptySelection(selection)) onSelect(NOTHING_SELECTED);
         action.current = { kind: "lasso", corners: [at.x, at.y] };
       }
     }
@@ -367,11 +598,16 @@ export function InkSurface(props: InkSurfaceProps) {
     }));
 
     if (current.kind === "draw") {
-      page.extendStroke(new Float32Array(points.flatMap((point) => [point.x, point.y, point.pressure])));
+      for (const point of points) {
+        if (Math.hypot(point.screenX - current.downX, point.screenY - current.downY) > TAP_SLOP) {
+          current.far = true;
+        }
+      }
+      if (current.ink) {
+        page.extendStroke(new Float32Array(points.flatMap((point) => [point.x, point.y, point.pressure])));
+      }
     } else if (current.kind === "erase") {
-      let erased = 0;
-      for (const point of points) erased += page.eraseAt(point.x, point.y, ERASER_RADIUS / view.scale);
-      if (erased > 0) changed();
+      for (const point of points) eraseAt(current, point.x, point.y);
     } else if (current.kind === "lasso") {
       for (const point of points) current.corners.push(point.x, point.y);
     } else if (current.kind === "move") {
@@ -385,7 +621,7 @@ export function InkSurface(props: InkSurfaceProps) {
   }
 
   function finish(event: ReactPointerEvent<HTMLCanvasElement>, cancelled: boolean) {
-    const { page, onSelect } = latest.current;
+    const { page, typed, onSelect } = latest.current;
 
     if (event.pointerType === "touch") {
       touches.current.delete(event.pointerId);
@@ -400,15 +636,45 @@ export function InkSurface(props: InkSurfaceProps) {
     action.current = null;
 
     if (current?.kind === "draw") {
-      if (cancelled) page.cancelStroke();
-      else if (page.endStroke() > 0) changed();
+      const tapped = current.taps && !current.far && !cancelled;
+      if (current.ink) {
+        // A mouse click leaves no dot: it is how typing starts and ends.
+        if (cancelled || tapped) page.cancelStroke();
+        else if (page.endStroke() > 0) changed();
+      }
+      // The tap that ended a line of typing does not start another.
+      if (tapped && !current.wasTyping) {
+        const at = position(event);
+        typeAt(at.x, at.y);
+      }
     } else if (current?.kind === "erase") {
+      // The ink and the typed lines one drag removed are one step for Undo.
       page.endErase();
+      if (typed.lines !== current.typedBefore) {
+        typed.record(page, current.typedBefore, current.inkErased > 0);
+      }
+      // Told again now that the step is in the history, so Undo is offered.
+      if (current.erased) changed();
     } else if (current?.kind === "lasso" && !cancelled) {
       // A tap on empty paper leaves a "loop" of one or two points: nothing is picked.
-      onSelect(Array.from(page.strokesInLasso(new Float32Array(current.corners))));
+      onSelect({
+        strokes: Array.from(page.strokesInLasso(new Float32Array(current.corners))),
+        typed: typedInLoop(measured(typed.lines), current.corners),
+      });
     } else if (current?.kind === "move" && !cancelled) {
-      if (page.moveStrokes(new Uint32Array(current.ids), current.dx, current.dy)) changed();
+      const { dx, dy, selection: moved } = current;
+      const inkMoved = page.moveStrokes(new Uint32Array(moved.strokes), dx, dy);
+      let typedMoved = false;
+      if (moved.typed.length > 0 && (dx !== 0 || dy !== 0)) {
+        const before = typed.lines;
+        typed.lines = before.map((line) =>
+          moved.typed.includes(line.id) ? { ...line, x: line.x + dx, y: line.y + dy } : line,
+        );
+        // Ink and typing dragged together come back together.
+        typed.record(page, before, inkMoved);
+        typedMoved = true;
+      }
+      if (inkMoved || typedMoved) changed();
     }
     redraw();
   }
@@ -419,7 +685,14 @@ export function InkSurface(props: InkSurfaceProps) {
   }
 
   // The eraser draws its own ring; the pen gets a crosshair, which marks the exact spot.
-  const cursor = props.tool === "eraser" ? "none" : props.tool === "pen" ? "crosshair" : "default";
+  const cursor =
+    props.tool === "eraser"
+      ? "none"
+      : props.tool === "pen"
+        ? props.typeOnly
+          ? "text"
+          : "crosshair"
+        : "default";
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
@@ -433,6 +706,25 @@ export function InkSurface(props: InkSurfaceProps) {
         onPointerCancel={(event) => finish(event, true)}
         onPointerLeave={onPointerLeave}
       />
+      {editing && (
+        <input
+          ref={inputRef}
+          className="typed-line"
+          aria-label={props.typingLabel}
+          value={editing.text}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          autoComplete="off"
+          onChange={(event) => {
+            const next = { ...editing, text: event.target.value };
+            editingRef.current = next;
+            setEditing(next);
+          }}
+          onKeyDown={onInputKeyDown}
+          onBlur={finishTyping}
+        />
+      )}
       <div ref={actionsRef} style={{ position: "absolute", display: "none", gap: 8 }}>
         {props.selectionActions}
       </div>
@@ -440,18 +732,26 @@ export function InkSurface(props: InkSurfaceProps) {
   );
 }
 
-/** The rectangle around some strokes, as [minX, minY, maxX, maxY]. */
-function boundsOf(page: InkPage, ids: number[]): [number, number, number, number] | null {
+/** The rectangle around what is selected, as [minX, minY, maxX, maxY]. */
+function boundsOf(
+  page: InkPage,
+  typedLines: TypedLine[],
+  selection: Selection,
+): [number, number, number, number] | null {
   let box: [number, number, number, number] | null = null;
-  for (const id of ids) {
+  const include = (x: number, y: number) => {
+    box = box
+      ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)]
+      : [x, y, x, y];
+  };
+  for (const id of selection.strokes) {
     const stroke = page.strokeSamples(id);
-    for (let i = 0; i + 2 < stroke.length; i += 3) {
-      const x = stroke[i] as number;
-      const y = stroke[i + 1] as number;
-      box = box
-        ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)]
-        : [x, y, x, y];
-    }
+    for (let i = 0; i + 2 < stroke.length; i += 3) include(stroke[i] as number, stroke[i + 1] as number);
+  }
+  for (const line of typedLines) {
+    if (!selection.typed.includes(line.id)) continue;
+    include(line.x, line.y);
+    include(line.x + line.width, line.y + line.height);
   }
   return box;
 }
