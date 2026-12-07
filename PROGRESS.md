@@ -969,6 +969,14 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
 - 没做的：回答格式里的标签仍叫 `good:`，没改名（改名要动解析、评测、样例，这次的问题靠规则已经解决）。首页那句 "One thing that worked, one thing to try" 是画板原文，和现在的做法不完全一致，没改，等你看。
 - 风险还在：说“对”说错了，比说“看看这里”说错了代价大。这要靠测试集上的 A22 来量，现在只有自编样例。
 
+**同一版指令文件在 sol 上（2026-12-09，你提议试的）**：十三页各两次，26 次调用 0.32 美元（terra 0.16），第一句中位数 1.7 秒（terra 约 2.0 秒）。格式全过，回答形态和 terra 一样。
+
+- 措辞更像一个人在说话、句式更多：I'd keep your energy approach: the resultant force does work along the motion, and the car starts with no kinetic energy. / Subtracting Ek from Ep is the right setup because it picks out the energy lost to friction. terra 的第一句多是 "… works because …" 同一个句式。
+- 方向里的依据更完整：check the 85 in mgh: the question gives the height in centimetres, but with g in m s^-2 you need the height in metres.
+- **内容上多看出一处**：走不通的那页（`incline-off-track`），sol 两次都另外指出 F = ma 求的是合力、不是摩擦力，而题目问的是功；terra 两次都只说了路线的问题。这一处确实是页面上另一个独立的问题。
+- 代价：每次约 0.012 美元，是 terra 的两倍；句子长一些。
+- 我的建议：staging 先换成 sol。staging 上的花费只有你自己试的那几次；上线给真学生用哪个模型本来就没定，等测试集再比。
+
 审查里确认没问题的：动效（项目里没有任何动画或过渡）；所有文字的对比度（最低 5.55:1）。没验证的：真的读屏软件（VoiceOver）念出来是什么样；真机上的触摸滚动。
 
 **staging 上第一句的耗时（2026-12-09，`gpt-6.1-terra`）**
