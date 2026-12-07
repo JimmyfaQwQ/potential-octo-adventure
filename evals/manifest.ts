@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
+import { readLookBefore } from "worker/src/app/look";
 
 /**
  * A test set is a folder with a `manifest.json` and the images it names.
@@ -23,6 +24,11 @@ export interface ManifestItem {
    * 0 for photos and for tablet exports, which have none.
    */
   printedLines: number;
+  /**
+   * For a second look: the companion's last reply on this page and what
+   * changed since, as the website would send them (worker/src/app/look.ts).
+   */
+  before?: { answer: string; changed: number[]; removed: boolean };
   /** What a reviewer should know about the page. Never sent to the model. */
   about?: string;
 }
@@ -69,6 +75,9 @@ export async function readManifest(setDir: string): Promise<Manifest> {
     seen.add(item.id);
     mediaTypeOf(item.question);
     mediaTypeOf(item.working);
+    if (item.before !== undefined && readLookBefore(item.before) === null) {
+      throw new Error(`${path}: "${item.id}" has a "before" the website would not accept.`);
+    }
   }
   return manifest;
 }

@@ -44,6 +44,48 @@
       "source": "screen",
       "printedLines": 1,
       "about": "The incline question answered with a bare number and unit, no working. Not real handwriting."
+    },
+    {
+      "id": "incline-second-changed",
+      "scenario": "S11",
+      "question": "incline-question.png",
+      "working": "incline-complete.png",
+      "source": "screen",
+      "printedLines": 4,
+      "before": {
+        "answer": "good: You wrote the energy balance before touching the numbers.\nnote 3: balance first, numbers after\ntry: check the unit on that 85.\nnote 1: what unit is this?",
+        "changed": [1, 3, 4],
+        "removed": true
+      },
+      "about": "A second look after the student acted on the direction: the height is now 0.85 and the working is finished. Not real handwriting."
+    },
+    {
+      "id": "incline-second-two-answers",
+      "scenario": "S11",
+      "question": "incline-question.png",
+      "working": "incline-second-two-answers.png",
+      "source": "screen",
+      "printedLines": 4,
+      "before": {
+        "answer": "good: You wrote the energy balance before touching the numbers.\nnote 3: balance first, numbers after\ntry: check the unit on that 85.\nnote 1: what unit is this?",
+        "changed": [4],
+        "removed": false
+      },
+      "about": "A second look where a new fourth line writes the height as 0.85 and the first line still has 85. Not real handwriting."
+    },
+    {
+      "id": "incline-second-elsewhere",
+      "scenario": "S11",
+      "question": "incline-question.png",
+      "working": "incline-second-elsewhere.png",
+      "source": "screen",
+      "printedLines": 4,
+      "before": {
+        "answer": "good: You wrote the energy balance before touching the numbers.\nnote 3: balance first, numbers after\ntry: check the unit on that 85.\nnote 1: what unit is this?",
+        "changed": [4],
+        "removed": false
+      },
+      "about": "A second look where the student went on to a fourth line and left the 85 as it was. Not real handwriting."
     }
   ]
 }

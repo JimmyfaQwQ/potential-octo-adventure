@@ -3,7 +3,7 @@
  * it arrives (docs/spec.md, "等待": "第一句先出现，批注逐条落下，学生可以取消").
  */
 import { type FeedbackLine, parseFeedback, shapeOf } from "worker/src/app/feedback-format";
-import type { LookEvent } from "worker/src/app/look";
+import type { LookBefore, LookEvent } from "worker/src/app/look";
 
 export type LookResult =
   /** The answer is whole. `near`: the site's heads-up is due. `reached`: that was today's last look. */
@@ -18,19 +18,22 @@ export type LookResult =
  * Sends the page image and calls `onAnswer` with the whole answer so far
  * each time more of it arrives. Aborting `signal` is the student pressing
  * Cancel.
+ *
+ * `before` goes along when the companion has looked at this page before:
+ * what it said then and which lines changed since.
  */
 export async function look(
   questionId: string,
   image: Blob,
+  before: LookBefore | null,
   signal: AbortSignal,
   onAnswer: (answerSoFar: string) => void,
 ): Promise<LookResult> {
   try {
-    const response = await fetch(`/api/questions/${questionId}/look`, {
-      method: "POST",
-      body: image,
-      signal,
-    });
+    const body = new FormData();
+    body.set("page", image);
+    if (before) body.set("before", JSON.stringify(before));
+    const response = await fetch(`/api/questions/${questionId}/look`, { method: "POST", body, signal });
     if (response.status === 429) return { kind: "ceiling" };
     if (!response.ok || !response.body) return { kind: "failed" };
 

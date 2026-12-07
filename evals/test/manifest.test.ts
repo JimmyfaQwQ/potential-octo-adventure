@@ -15,6 +15,9 @@ describe("the sample test set", () => {
       "incline-complete",
       "vector-choice-only",
       "incline-number-only",
+      "incline-second-changed",
+      "incline-second-two-answers",
+      "incline-second-elsewhere",
     ]);
     for (const item of manifest.items) {
       expect(existsSync(join(samples, item.question)), item.question).toBe(true);

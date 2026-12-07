@@ -10,8 +10,9 @@ Run from the repository root:
 
     uv run --no-project --with playwright==1.65.2 python evals/samples/make_samples.py
 
-Two more pages hold only a final answer and are drawn by this script itself.
-Add --answer-only to make just those; they need nothing from the network.
+The other pages (a page with only an answer on it, pages for a second look)
+are drawn by this script itself. Add --drawn to make just those; they need
+nothing from the network.
 """
 
 import base64
@@ -73,9 +74,10 @@ PREPARE = """
 """
 
 
-# Pages that hold only a final answer (evals/plan.json, scenario S10). No
-# board shows one, so they are drawn here in the boards' styles, with the
-# fonts the website itself ships. The multiple-choice question is made up.
+# Pages no board shows: a page with only a final answer on it (evals/plan.json,
+# scenario S10) and pages for a second look (S11). They are drawn here in the
+# boards' styles, with the fonts the website itself ships. The multiple-choice
+# question is made up.
 FONTS = HERE.parents[1] / "node_modules" / "@fontsource-variable"
 
 
@@ -98,8 +100,8 @@ body {{ margin: 0; background: #F6F4EE; }}
 .question p {{ margin: 0 0 8px; }}
 .paper {{ position: relative; width: 760px; height: 150px; background-color: #FFFFFF;
   background-image: radial-gradient(#DAD6CB 1px, transparent 1px); background-size: 24px 24px; }}
-.number {{ position: absolute; left: 28px; top: 62px; font: 500 20px Inter, system-ui, sans-serif; color: #636878; }}
-.line {{ position: absolute; left: 96px; top: 48px; font: 36px/1.2 Caveat, cursive; color: #1F3A6E; }}
+.number {{ position: absolute; left: 28px; font: 500 20px Inter, system-ui, sans-serif; color: #636878; }}
+.line {{ position: absolute; left: 96px; font: 36px/1.2 Caveat, cursive; color: #1F3A6E; }}
 """
 VECTOR_QUESTION = """
 <div class="question">
@@ -107,29 +109,44 @@ VECTOR_QUESTION = """
   <p>A. speed</p><p>B. distance</p><p>C. velocity</p><p>D. energy</p>
 </div>
 """
-ANSWER_ONLY_PAGES = {"vector-choice-only": "C", "incline-number-only": "1.3 J"}
+# The three lines of the board "Practice", for pages that go on from them
+# (scenario S11, a second look).
+SLIP = ["Ep = mgh = 0.40 × 9.81 × 85", "Ek = ½ mv² = ½ × 0.40 × 3.2²", "W = Ep − Ek"]
+DRAWN_PAGES = {
+    "vector-choice-only": ["C"],
+    "incline-number-only": ["1.3 J"],
+    "incline-second-two-answers": [*SLIP, "Ep = 0.40 × 9.81 × 0.85"],
+    "incline-second-elsewhere": [*SLIP, "W = 333.5 − 2.05"],
+}
+LINE_STEP = 62
 
 
-def make_answer_only(page) -> None:
+def make_drawn_pages(page) -> None:
     def show(body: str) -> None:
         page.set_content(f"<style>{STYLE}</style>{body}")
         page.evaluate("document.fonts.ready.then(() => true)")
 
     show(VECTOR_QUESTION)
     page.locator(".question").screenshot(path=str(HERE / "vector-question.png"))
-    for name, answer in ANSWER_ONLY_PAGES.items():
-        show(f'<div class="paper"><div class="number">1</div><div class="line">{answer}</div></div>')
+    for name, lines in DRAWN_PAGES.items():
+        rows = "".join(
+            f'<div class="number" style="top: {62 + index * LINE_STEP}px">{index + 1}</div>'
+            f'<div class="line" style="top: {48 + index * LINE_STEP}px">{line}</div>'
+            for index, line in enumerate(lines)
+        )
+        height = 150 + (len(lines) - 1) * LINE_STEP
+        show(f'<div class="paper" style="height: {height}px">{rows}</div>')
         page.locator(".paper").screenshot(path=str(HERE / f"{name}.png"))
-        print(f"{name}: 1 numbered line")
+        print(f"{name}: {len(lines)} numbered lines")
 
 
 def main() -> None:
     proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
-    if "--answer-only" in sys.argv:
+    if "--drawn" in sys.argv:
         # These pages need nothing from the network.
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            make_answer_only(browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1.5))
+            make_drawn_pages(browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1.5))
             browser.close()
         return
     counts = {}
@@ -143,7 +160,7 @@ def main() -> None:
                 page.locator("aside > div").first.screenshot(path=str(HERE / "incline-question.png"))
             counts[name] = page.evaluate(PREPARE)
             page.locator("section.paper").screenshot(path=str(HERE / f"{name}.png"))
-        make_answer_only(page)
+        make_drawn_pages(page)
         browser.close()
     for name, count in counts.items():
         print(f"{name}: {count} numbered lines")

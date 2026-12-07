@@ -12,7 +12,7 @@
  *   then        the JSON part in UTF-8
  *   then        the ink core's bytes, to the end
  *
- * The JSON part is `{ typed, notes, looked }`. In version 1 it was the
+ * The JSON part is `{ typed, notes, looked, last }`; `last` is left out until the companion has looked. In version 1 it was the
  * array of typed lines alone; those pages still open.
  *
  * Pages saved before typing existed are the ink core's bytes alone. Their
@@ -21,7 +21,7 @@
  *
  * The backend stores these bytes without reading them.
  */
-import type { Companion, Note } from "./notes";
+import type { Companion, LastLook, Note, SentLine } from "./notes";
 import type { TypedText } from "./typed";
 
 const MARK = 255;
@@ -43,7 +43,7 @@ export function encodeSavedPage(
   companion: Companion = NOTHING_LEFT,
 ): Uint8Array<ArrayBuffer> {
   const json = new TextEncoder().encode(
-    JSON.stringify({ typed, notes: companion.notes, looked: companion.looked }),
+    JSON.stringify({ typed, notes: companion.notes, looked: companion.looked, last: companion.last }),
   );
   const bytes = new Uint8Array(HEADER + json.length + ink.length);
   bytes[0] = MARK;
@@ -72,12 +72,13 @@ export function decodeSavedPage(bytes: Uint8Array): SavedPage {
     return { ink, typed: parsed.filter(isTypedText), companion: { notes: [], looked: false } };
   }
   if (typeof parsed !== "object" || parsed === null) throw new Error("The saved page is damaged.");
-  const { typed, notes, looked } = parsed as Record<string, unknown>;
-  return {
-    ink,
-    typed: Array.isArray(typed) ? typed.filter(isTypedText) : [],
-    companion: { notes: Array.isArray(notes) ? notes.filter(isNote) : [], looked: looked === true },
+  const { typed, notes, looked, last } = parsed as Record<string, unknown>;
+  const companion: Companion = {
+    notes: Array.isArray(notes) ? notes.filter(isNote) : [],
+    looked: looked === true,
   };
+  if (isLastLook(last)) companion.last = last;
+  return { ink, typed: Array.isArray(typed) ? typed.filter(isTypedText) : [], companion };
 }
 
 function isTypedText(value: unknown): value is TypedText {
@@ -93,16 +94,15 @@ function isTypedText(value: unknown): value is TypedText {
   );
 }
 
-function isNote(value: unknown): value is Note {
+/** A line as the companion was sent it: stroke ids, and typed lines with their words. */
+function isSentLine(value: unknown): value is SentLine {
   if (typeof value !== "object" || value === null) return false;
-  const note = value as Record<string, unknown>;
+  const line = value as Record<string, unknown>;
   return (
-    typeof note.text === "string" &&
-    typeof note.arrow === "boolean" &&
-    Array.isArray(note.strokes) &&
-    note.strokes.every((id) => Number.isInteger(id)) &&
-    Array.isArray(note.typed) &&
-    note.typed.every(
+    Array.isArray(line.strokes) &&
+    line.strokes.every((id) => Number.isInteger(id)) &&
+    Array.isArray(line.typed) &&
+    line.typed.every(
       (each) =>
         typeof each === "object" &&
         each !== null &&
@@ -110,4 +110,16 @@ function isNote(value: unknown): value is Note {
         typeof (each as Record<string, unknown>).text === "string",
     )
   );
+}
+
+function isNote(value: unknown): value is Note {
+  if (!isSentLine(value)) return false;
+  const note = value as unknown as Record<string, unknown>;
+  return typeof note.text === "string" && typeof note.arrow === "boolean";
+}
+
+function isLastLook(value: unknown): value is LastLook {
+  if (typeof value !== "object" || value === null) return false;
+  const last = value as Record<string, unknown>;
+  return typeof last.answer === "string" && Array.isArray(last.lines) && last.lines.every(isSentLine);
 }

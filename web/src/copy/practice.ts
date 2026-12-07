@@ -46,6 +46,8 @@ export const fromBoards = {
   /** Board: NoScheme. */
   noMarkScheme:
     "There is no mark scheme with this one, so this is my own reading of what the question wants.",
+  /** Board: SamePage. The companion's words from last time follow, in quotation marks. */
+  samePage: "Nothing on the page has changed since I last looked, so what I said still stands:",
   /** Board: PracticeNotes. */
   noteTag: "note",
   noteTagLabel: "Companion note on this line. Open it.",

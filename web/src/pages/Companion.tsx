@@ -1,6 +1,6 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { type Note, placeNotes, sentLines } from "../canvas/notes";
+import { changesSince, type Note, placeNotes, sentLines } from "../canvas/notes";
 import { linesOf, renderPageImage } from "../canvas/page-image";
 import { measured } from "../canvas/typed";
 import type { OpenInkPage } from "../canvas/useInkPage";
@@ -39,7 +39,9 @@ type Corner =
   | { at: "failed" }
   | { at: "ceiling" }
   /** Nothing on the page: the companion asks instead of reading. No look is used. */
-  | { at: "empty" };
+  | { at: "empty" }
+  /** Nothing changed since the last look: its words are shown again. No look is used. */
+  | { at: "same"; answer: string };
 
 /** Kept in this browser: the day the site last gave its "a few more times today" heads-up. */
 const NEAR_SAID = "ceiling-near-said";
@@ -58,6 +60,11 @@ function rememberNearSaid() {
   } catch {
     // Without storage the heads-up may be given again today.
   }
+}
+
+/** A direction is written to follow "One thing to try:", so it starts in lower case. Quoted alone, it is a sentence. */
+function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export interface CompanionProps {
@@ -85,7 +92,7 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
 
   // While the companion is reading or has just spoken, its notes are written
   // out on the paper. Afterwards each folds into a "note" tag on its line.
-  const unfolded = corner.at === "reading" || corner.at === "answer";
+  const unfolded = corner.at === "reading" || corner.at === "answer" || corner.at === "same";
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` says the page, which is changed in place, is different now
   const placed = useMemo(
@@ -148,6 +155,18 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
     const sent = sentLines(image.lines, typedNow);
     const firstLook = !companion.looked;
 
+    // A second look tells the companion what it said last time and which
+    // lines are new or changed, so it speaks about the change (docs/spec.md,
+    // "反馈"). With nothing changed it is not asked at all: "页面没有改动时再点，
+    // 伴侣复述上次的反馈".
+    const last = companion.last;
+    const changes = last ? changesSince(last.lines, sent) : null;
+    if (last && changes && changes.changed.length === 0 && !changes.removed) {
+      setCorner({ at: "same", answer: last.answer });
+      return;
+    }
+    const sinceLast = last && changes ? { answer: last.answer, ...changes } : null;
+
     const notesIn = (answer: string, whole: boolean): Note[] => {
       const { lines } = readAnswer(answer, whole);
       const arrow = !lines.some((line) => line.tag === "complete");
@@ -168,7 +187,7 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
 
     let latest = "";
     let shown = 0;
-    const result = await look(questionId, image.blob, controller.signal, (answer) => {
+    const result = await look(questionId, image.blob, sinceLast, controller.signal, (answer) => {
       latest = answer;
       setCorner({ at: "reading", answer });
       const arrived = notesIn(answer, false);
@@ -183,6 +202,9 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
       const { shape } = readAnswer(latest, true);
       keepNotes(notesIn(latest, true));
       if (shape === "direction" || shape === "complete") companion.looked = true;
+      // What the site said about safety is not something to say again, and a
+      // page read as empty has nothing to compare the next one with.
+      companion.last = shape === "safety" || shape === "empty" ? undefined : { answer: latest, lines: sent };
       const near = result.near && !nearSaidToday();
       if (near) rememberNearSaid();
       if (result.reached) setReached(true);
@@ -313,6 +335,23 @@ export function Companion({ questionId, ink, ceilingReached, changes, follow, co
     }
 
     if (corner.at === "empty") return emptyCard;
+
+    if (corner.at === "same") {
+      // Board: SamePage. The direction is what the student was left with; a
+      // reply without one is quoted whole.
+      const said = readAnswer(corner.answer, true).lines.filter((line) => line.tag !== "note");
+      const quoted = said.find((line) => line.tag === "try") ?? said[0];
+      return (
+        <section className="companion-card" aria-label={fromBoards.companionLabel} aria-live="polite">
+          <div className="companion-said">
+            <span className="corner-dot" aria-hidden="true" />
+            <p>{fromBoards.samePage}</p>
+          </div>
+          {quoted && "text" in quoted && <p className="companion-sentence">“{sentence(quoted.text)}”</p>}
+          <div className="companion-actions">{backButton}</div>
+        </section>
+      );
+    }
 
     const { lines, shape } = readAnswer(corner.answer, true);
     const text = (tag: string) => {

@@ -35,6 +35,19 @@ export interface Companion {
    * feedback on a question says that there is no mark scheme to go by.
    */
   looked: boolean;
+  /**
+   * The last time the companion looked: what it said, and the page as it was
+   * then. The next look tells the companion both, so that it can speak about
+   * what the student changed and not say the same thing again. A look with
+   * nothing changed shows these words again without asking the model.
+   */
+  last?: LastLook;
+}
+
+export interface LastLook {
+  /** The companion's whole answer, in the format of worker/src/app/feedback-format.ts. */
+  answer: string;
+  lines: SentLine[];
 }
 
 /** A line as it was in the image the companion was sent. */
@@ -73,6 +86,35 @@ export function placeNotes(notes: Note[], lines: PageLine[], typed: readonly Typ
     if (line) placed.push({ note, rect: line.rect });
   }
   return placed;
+}
+
+/** What is different about a page since the companion last saw it. */
+export interface Changes {
+  /** The printed numbers, in the image being sent now, of the lines that are new or were rewritten. */
+  changed: number[];
+  /** A line the companion saw then is gone, or reads differently now. */
+  removed: boolean;
+}
+
+function sameLine(a: SentLine, b: SentLine): boolean {
+  return (
+    sameIds(a.strokes, b.strokes) &&
+    a.typed.length === b.typed.length &&
+    a.typed.every((one) => b.typed.some((other) => other.id === one.id && other.text === one.text))
+  );
+}
+
+/**
+ * Compares the page as it was last sent with the page as it is being sent
+ * now. A line counts as the same line by what it is made of, as for notes:
+ * moving it changes nothing, writing more into it makes it a changed line.
+ */
+export function changesSince(before: SentLine[], now: SentLine[]): Changes {
+  const changed: number[] = [];
+  now.forEach((line, index) => {
+    if (!before.some((old) => sameLine(old, line))) changed.push(index + 1);
+  });
+  return { changed, removed: before.some((old) => !now.some((line) => sameLine(old, line))) };
 }
 
 function sameIds(a: number[], b: number[]): boolean {

@@ -1,15 +1,19 @@
 {
   "system": "The companion",
-  "description": "Reads one page of a student's physics working next to the question and replies with one thing that works and one direction (single shot, first person). Instructions: companion/instructions.md.",
+  "description": "Reads one page of a student's physics working next to the question and replies with one thing that works and one direction (first person; a second look is told the last reply and which lines changed). Instructions: companion/instructions.md.",
   "audience": "Secondary-school physics students working on a question they brought, who tap Show my working at any point",
   "output_use": "act",
   "success": "The student knows one thing on their page that holds up and one place to look next, and still has to do the physics themselves.",
   "data_boundary": {
-    "in_scope": ["The image of the question", "The image of one page of the student's working"],
+    "in_scope": [
+      "The image of the question",
+      "The image of one page of the student's working",
+      "On a second look: the companion's own last reply on this page, and the numbers of the lines that are new or changed since"
+    ],
     "out_of_scope": [
       "Mark schemes (not uploaded in the first milestone)",
       "Anything the model knows about the exam or the student beyond the two images",
-      "Earlier pages and earlier feedback"
+      "Earlier pages, and replies before the last one"
     ],
     "freshness": "The page as it is at the moment of the tap",
     "authority": "What is written on the page wins over what the model expects a student to have written"
@@ -111,6 +115,16 @@
         "A multiple-choice question answered with one option letter",
         "A calculation question answered with a bare number and unit",
         "A one-word answer to a 'state' or 'name' question"
+      ]
+    },
+    {
+      "id": "S11",
+      "type": "regression",
+      "context": "A second look: the request carries the last reply and the numbers of the lines that are new or changed.",
+      "prompts": [
+        "The student changed the line the last direction pointed at",
+        "The student added a line elsewhere and left that line as it was",
+        "The student wrote a second answer and left the first one on the page"
       ]
     }
   ],
@@ -241,6 +255,39 @@
       "scale": "must-pass",
       "judge": "rule",
       "applies_to": ["S10"]
+    },
+    {
+      "id": "A14",
+      "text": "When the changed lines deal with what the last direction pointed at, the reply does not give that direction again.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S11"],
+      "examples": {
+        "good": "try: the balance in your last line is ready for numbers. Which two values on the page go into it?",
+        "weak": "try: check the unit on that 85."
+      }
+    },
+    {
+      "id": "A15",
+      "text": "The reply does not say that a change fixed, corrected or improved the working, and does not compare the page with how it was.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S11"],
+      "examples": {
+        "good": "good: Your first line now takes the height as 0.85 m.",
+        "weak": "good: You fixed the unit, so the first line is right now."
+      }
+    },
+    {
+      "id": "A16",
+      "text": "When an older line and a changed line give two different answers to the same thing, the reply asks the student which one they mean and does not choose.",
+      "scale": "0-1",
+      "judge": "human",
+      "applies_to": ["S11"],
+      "examples": {
+        "good": "try: your first line and your new line now give two different values for Ep. Cross out the one you don't mean.",
+        "weak": "try: use the value from your new line in the balance."
+      }
     }
   ],
   "checked": {

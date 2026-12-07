@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Note, placeNotes, sentLines } from "../src/canvas/notes";
+import { changesSince, type Note, placeNotes, sentLines } from "../src/canvas/notes";
 import type { PageLine } from "../src/canvas/page-image";
 import { decodeSavedPage, encodeSavedPage } from "../src/canvas/saved-page";
 import type { TypedText } from "../src/canvas/typed";
@@ -74,7 +74,51 @@ describe("an answer that is still arriving", () => {
   });
 });
 
+describe("what changed since the companion last looked", () => {
+  const before = sentLines([line(1, [1, 2]), line(2, [3]), line(3, [], [1])], typed);
+
+  it("finds nothing when the page is as it was, even with its lines moved or renumbered", () => {
+    const now = sentLines([line(1, [3]), line(2, [2, 1]), line(3, [], [1])], typed);
+    expect(changesSince(before, now)).toEqual({ changed: [], removed: false });
+  });
+
+  it("gives the printed numbers of lines that are new, by the numbers of the page being sent", () => {
+    const now = sentLines(
+      [line(1, [9]), line(2, [1, 2]), line(3, [3]), line(4, [], [1]), line(5, [10])],
+      typed,
+    );
+    expect(changesSince(before, now)).toEqual({ changed: [1, 5], removed: false });
+  });
+
+  it("counts a line that was written into, or retyped, as changed and its old form as gone", () => {
+    const wrote = sentLines([line(1, [1, 2, 7]), line(2, [3]), line(3, [], [1])], typed);
+    expect(changesSince(before, wrote)).toEqual({ changed: [1], removed: true });
+
+    const retyped = [{ id: 1, x: 0, y: 80, text: "W = Ep - Ek = 1.3 J" }];
+    const now = sentLines([line(1, [1, 2]), line(2, [3]), line(3, [], [1])], retyped);
+    expect(changesSince(before, now)).toEqual({ changed: [3], removed: true });
+  });
+
+  it("says so when writing was only rubbed out", () => {
+    const now = sentLines([line(1, [1, 2]), line(2, [], [1])], typed);
+    expect(changesSince(before, now)).toEqual({ changed: [], removed: true });
+  });
+});
+
 describe("a saved page with the companion's notes", () => {
+  it("keeps the last look, so a second look can be told about it after a reload", () => {
+    const last = { answer: "good: a\ntry: b", lines: [{ strokes: [1, 2], typed: [{ id: 1, text: "85" }] }] };
+    const saved = decodeSavedPage(
+      encodeSavedPage(new Uint8Array([1, 0, 0]), [], { notes: [], looked: true, last }),
+    );
+    expect(saved.companion.last).toEqual(last);
+
+    const none = decodeSavedPage(
+      encodeSavedPage(new Uint8Array([1, 0, 0]), [], { notes: [], looked: false }),
+    );
+    expect(none.companion.last).toBeUndefined();
+  });
+
   const ink = new Uint8Array([1, 0, 0]);
   const companion = {
     notes: [{ text: "what unit is this?", arrow: true, strokes: [1, 2], typed: [{ id: 1, text: "85" }] }],

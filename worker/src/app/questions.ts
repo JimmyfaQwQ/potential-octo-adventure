@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Config } from "../config";
 import type { Database, FileStore, JobQueue, ModelEvent } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
-import { type LookEvent, lookRequest } from "./look";
+import { type LookBefore, type LookEvent, lookRequest, readLookBefore } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
 
 /**
@@ -113,9 +113,12 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         return c.json({ id: row.id, createdAt: row.created_at, ceilingReached: reached });
       })
 
-      // "Show my working". The request body is the page of working as a PNG,
-      // which the browser rendered (docs/engineering.md, "给伴侣看一页"). The
-      // companion's answer streams back as one LookEvent per line.
+      // "Show my working". The request is a form with the page of working as
+      // a PNG, which the browser rendered (docs/engineering.md, "给伴侣看一页"),
+      // and on a second look a `before` field: what the companion said last
+      // time and which lines changed since. A body that is just the PNG is
+      // accepted too. The companion's answer streams back as one LookEvent
+      // per line.
       .post("/:id/look", async (c) => {
         const { rows } = await db.query<{ image_key: string }>(
           `SELECT image_key FROM questions WHERE id = ? AND user_id = ?`,
@@ -124,7 +127,24 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         const photo = rows[0] ? await files.get(rows[0].image_key) : null;
         if (!photo) return c.json({ error: "not_found" as const }, 404);
 
-        const page = new Uint8Array(await c.req.arrayBuffer());
+        let page: Uint8Array;
+        let before: LookBefore | null = null;
+        if ((c.req.header("Content-Type") ?? "").startsWith("multipart/form-data")) {
+          const form = await c.req.formData();
+          const file = form.get("page");
+          if (typeof file === "string" || file === null) return c.json({ error: "not_a_page" as const }, 400);
+          page = new Uint8Array(await file.arrayBuffer());
+          const sent = form.get("before");
+          if (typeof sent === "string") {
+            try {
+              before = readLookBefore(JSON.parse(sent));
+            } catch {
+              // Not JSON: the look goes ahead as a first look.
+            }
+          }
+        } else {
+          page = new Uint8Array(await c.req.arrayBuffer());
+        }
         if (sniff(page) !== "image/png") return c.json({ error: "not_a_page" as const }, 400);
         if (page.length > maxBytes) return c.json({ error: "too_large" as const, maxBytes }, 413);
 
@@ -138,6 +158,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
               data: new Uint8Array(await new Response(photo.body).arrayBuffer()),
             },
             { mediaType: "image/png", data: page },
+            before,
           ),
           // The student pressing Cancel closes the request, which stops the model.
           signal: c.req.raw.signal,

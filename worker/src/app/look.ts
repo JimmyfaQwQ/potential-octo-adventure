@@ -1,4 +1,5 @@
 import type { ModelPart, ModelRequest } from "../ports";
+import { parseFeedback, shapeOf } from "./feedback-format";
 
 /**
  * One look: the companion is shown a question and one page of working
@@ -17,22 +18,84 @@ type Image = Extract<ModelPart, { type: "image" }>;
  */
 export const LOOK_MAX_OUTPUT_TOKENS = 2000;
 
-/** What the model is sent for one look. `instructions` is companion/instructions.md, whole. */
+/**
+ * What a second look carries besides the two images: what the companion said
+ * the last time it saw this page, and what the student changed since. Each
+ * look is otherwise on its own, and without this the companion would repeat
+ * a direction the student had already followed.
+ */
+export interface LookBefore {
+  /** The companion's last answer, in the format of app/feedback-format.ts. */
+  answer: string;
+  /** The numbers printed beside the lines that are new or were rewritten, in the image sent now. */
+  changed: number[];
+  /** A line the companion saw then is gone or reads differently now. */
+  removed: boolean;
+}
+
+const MAX_ANSWER_LENGTH = 1500;
+const MAX_CHANGED_LINES = 200;
+
+/**
+ * Reads what the page sent as `before`, or returns null when it is not
+ * usable. The page keeps the last answer in the student's own browser, so it
+ * is checked here like anything else a browser sends: it has to be an answer
+ * the companion is allowed to give, in its format, or it does not reach the
+ * model. A look without it is simply a first look.
+ */
+export function readLookBefore(value: unknown): LookBefore | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { answer, changed, removed } = value as Record<string, unknown>;
+  if (typeof answer !== "string" || answer.length > MAX_ANSWER_LENGTH) return null;
+  const parsed = parseFeedback(answer);
+  if (parsed.unknown.length > 0 || shapeOf(parsed) === null) return null;
+  if (!Array.isArray(changed) || changed.length > MAX_CHANGED_LINES) return null;
+  if (!changed.every((line) => Number.isInteger(line) && line >= 1 && line <= 1000)) return null;
+  return { answer: answer.trim(), changed: changed as number[], removed: removed === true };
+}
+
+/** Says in a sentence which lines changed, the way the instruction file expects to be told. */
+function describeChanges({ changed, removed }: LookBefore): string {
+  if (changed.length === 0) {
+    return removed
+      ? "Since then some writing was removed, and no line is new or changed."
+      : "Since then nothing on the page has changed.";
+  }
+  const numbers =
+    changed.length === 1
+      ? `the line numbered ${changed[0]} is`
+      : `the lines numbered ${changed.slice(0, -1).join(", ")} and ${changed.at(-1)} are`;
+  return `Since then ${numbers} new or changed.`;
+}
+
+/**
+ * What the model is sent for one look. `instructions` is
+ * companion/instructions.md, whole. `before` is there on a second look.
+ */
 export function lookRequest(
   instructions: string,
   question: Omit<Image, "type">,
   working: Omit<Image, "type">,
+  before?: LookBefore | null,
 ): ModelRequest {
-  return {
-    system: instructions,
-    content: [
-      { type: "text", text: "The question:" },
-      { type: "image", ...question },
-      { type: "text", text: "One page of the student's working:" },
-      { type: "image", ...working },
-    ],
-    maxOutputTokens: LOOK_MAX_OUTPUT_TOKENS,
-  };
+  const content: ModelPart[] = [
+    { type: "text", text: "The question:" },
+    { type: "image", ...question },
+    { type: "text", text: "One page of the student's working:" },
+    { type: "image", ...working },
+  ];
+  if (before) {
+    content.push({
+      type: "text",
+      text: [
+        "This is another look at a page you have replied to before.",
+        "Your last reply was:",
+        before.answer,
+        describeChanges(before),
+      ].join("\n"),
+    });
+  }
+  return { system: instructions, content, maxOutputTokens: LOOK_MAX_OUTPUT_TOKENS };
 }
 
 /**
