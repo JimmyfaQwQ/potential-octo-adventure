@@ -1,6 +1,6 @@
 # PROGRESS
 
-**状态：T1 到 T6 做完了。T7（作答页）做了笔迹的部分：纸、工具栏、工具提示、按行选择、自动保存；打字和“认出笔”的卡片还没做，等你定打字怎么放在纸上。都已提交并推送。真手写的测试集和 Workers AI 上的运行都还没有。**（2026-12-07）
+**状态：T1 到 T6 做完了。T7（作答页）做了笔迹的部分；打字和“认出笔”的卡片的方案已批准，还没动手。都已提交并推送，CI 是绿的。下一个会话先看文末上面的“交接”一节。**（2026-12-07）
 
 这份文件里的东西分三种，读的时候注意区分：
 
@@ -546,7 +546,14 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
 | 工具提示里 Select 那一行 | 写 "to move something"，没写画板上的 "or ask about it" | 已记进“以后要改回画板原文的文案” |
 | 新设备上的工具提示 | 会盖住纸左上角已有的字，点 OK 才消失 | 只在换了浏览器、而且这道题已经有笔迹时出现 |
 
-**还没做的：打字，和“认出笔”的卡片（`PenSpotted`）。** 这两样连在一起（卡片上写着 "you can still type"），而打字怎么放在一张无限大的纸上，spec 没有写（问题 D1）。我的方案在 2026-12-07 的对话里，你批准后再做。
+**还没做的：打字，和“认出笔”的卡片（`PenSpotted`）。** 打字怎么放在一张无限大的纸上，spec 没有写（问题 D1）。下面是方案，**2026-12-07 你批准了，还没动手**：
+
+- 怎么开始打字：用笔工具时，按住拖动是画；在纸上点一下不拖，就在那里出现光标，可以打字。回车换到正下方的新一行。点别处结束。空的一行不留下。
+- 长什么样：深蓝色（和墨水同色 `#1F3A6E`）的 Inter，20 像素。
+- 和工具的关系：每一行打的字和一行手写一样对待。选择工具可以点选、拖动、删除；橡皮碰到就整行擦掉；撤销按先后一起撤（核心的 `recordExternal` 就是为这个留的）；聚行、行号和发给模型的图里都有它（`renderPageImage` 的 `typed` 参数、核心的 `lineRects(typed)` 已经支持）。
+- 打字的内容要和笔迹一起保存：现在保存的只有核心的字节（`useInkPage`），打字的行得另存，或者和字节包在一起。还没设计。
+- “认出笔”的卡片：一台设备上第一次用笔（`pointerType === "pen"`）写下一笔时出现一次，文案照 `PenSpotted` 画板。点 "Type only" 之后笔和鼠标都不再画线，只能点一下放光标打字，直到再点工具栏的笔。
+- `UploadOpen` 画板上空纸的提示 "Write here. Typing works too." 也等打字做完再加。
 
 ### T8 Show my working 整条链路
 
@@ -714,6 +721,26 @@ A2（书桌和首页上与第一步不符的几句话）你定了：换成只说
 11. **定数据放在哪个司法辖区。** D1 数据库和 R2 存储桶的 jurisdiction（`eu` 等）只能在创建时设，建好之后不能改（查过）。staging 的库可以随便建、随时重建，所以这件事不挡开发；production 的库建之前要定，它和 `open.md` 里“欧盟学生的数据跨境传输”是同一件事。
 
 ---
+
+## 交接（2026-12-07 写，给下一个会话）
+
+**下一步**：做完 T7 剩下的打字和 `PenSpotted`（方案在 T7 的结果里，已批准），然后是 T8（Show my working 整条链路）。T8 开工前有三件事要你定：问题 I1、I2，以及学生点 Cancel 的那次算不算进上限。
+
+**等用户的**：
+- 拿带笔的平板在 staging 的 `/dev/ink` 或真的作答页上试：手掌误触、整条擦的橡皮够不够用；告诉我是哪台平板哪个浏览器。
+- 在测试页上手写一两页物理作答，点 "export numbered image" 导出来，用来验证真手写下的聚行和行号。
+- 二三十页真实作答的测试集（格式见 `evals/README.md`）。
+- Cloudflare API token（填进 `worker/.dev.vars` 的 `CLOUDFLARE_API_TOKEN`），用来在 Workers AI 上跑评测；提交 Workers AI 限速的申请表。
+
+**干活时要知道的**：
+- 这个仓库是公开的。域名、邮箱、staging 的地址都不写进任何文件，只放在 staging 的 secret 和本机的 `worker/.dev.vars` 里。
+- 每做完一个任务就提交并推送到 main，不开分支。这台机器没配 git 身份，提交时沿用上一个提交的作者。
+- `cargo` 不在默认 PATH 里，命令前加 `export PATH="$HOME/.cargo/bin:$PATH"`。
+- `npm run dev` 会先对本地库执行 migrations；本地数据在 `worker/.wrangler/state`。
+- 应用内置的浏览器面板打不开 staging（拦子资源），线上页面用无头 Chromium 看：`uv run --no-project --with playwright==1.65.2 …`。访问 localhost 时要加 `NO_PROXY=localhost`。
+- 在本地自动走登录后的页面：往本地库里插一个用户和一条会话（`sessions.token_hash` 是 cookie 值的 SHA-256），再让 Playwright 带上 `session=<值>` 的 cookie。新开的浏览器会显示工具提示卡片，它盖住纸的左上角，脚本要先点 OK。
+- staging 只给名单里的邮箱发验证码（secret `SIGN_IN_ALLOWED_EMAILS`）。staging 上没设 `DEV_TOKEN`，所以 `/api/dev/look` 在线上不存在。
+- 模型：评测现在用的是 DeepSeek 官方 API（`MODEL=deepseek:deepseek-flash`，只发合成样例，不发学生的东西）。要上线的是 Workers AI 上的同一个模型，接口代码已写好（`workers-ai:@cf/deepseek-ai/deepseek-v4.1-flash-1017`），没实测过。
 
 ## 以后要改回画板原文的文案
 
