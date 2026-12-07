@@ -13,6 +13,9 @@ import { openAiCompatibleModel, type Reasoning } from "./openai-compatible";
  *   deepseek:deepseek-flash       DeepSeek's own API (development only: its
  *                                 terms allow using inputs to improve its
  *                                 services, so no student work goes there)
+ *   openai:<model id>             OpenAI's own API, on the project owner's
+ *                                 account, which has zero data retention and
+ *                                 is opted out of training and sharing
  *
  * On Workers AI the id must start with "@cf/". The same model name without
  * that prefix is a different catalogue: it may be routed to other companies,
@@ -24,6 +27,8 @@ export interface ModelSecrets {
   /** A Cloudflare API token with Workers AI permission. */
   CLOUDFLARE_API_TOKEN?: string;
   DEEPSEEK_API_KEY?: string;
+  /** A key for OpenAI's own API. */
+  OPENAI_API_KEY?: string;
   /** "none", "low" (default), "medium" or "high". See DEFAULT_REASONING. */
   MODEL_REASONING?: string;
 }
@@ -91,6 +96,19 @@ export function selectModel(name: string, secrets: ModelSecrets, options: Select
       apiKey: need(secrets, "DEEPSEEK_API_KEY"),
       model: rest,
       reasoning,
+    });
+  }
+
+  if (provider === "openai") {
+    if (!rest) throw new Error('MODEL "openai" needs a model id, for example "openai:<model id>".');
+    return openAiCompatibleModel({
+      id: name,
+      baseURL: "https://api.openai.com/v1",
+      apiKey: need(secrets, "OPENAI_API_KEY"),
+      model: rest,
+      reasoning,
+      requestUsage: true,
+      limitField: "max_completion_tokens",
     });
   }
 

@@ -160,6 +160,34 @@ describe("the OpenAI-compatible adapter", () => {
     ]);
   });
 
+  it("names the answer's length limit the way the provider wants it", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const answer = async (_url: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return sse([
+        chunk({ content: "ok" }, "stop", { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 }),
+      ]);
+    };
+    const request = { system: "s", content: [{ type: "text" as const, text: "q" }], maxOutputTokens: 300 };
+
+    await collect(openAiCompatibleModel({ ...provider, model: "m", fetch: answer }).stream(request));
+    await collect(
+      openAiCompatibleModel({
+        ...provider,
+        model: "m",
+        fetch: answer,
+        limitField: "max_completion_tokens",
+        requestUsage: true,
+      }).stream(request),
+    );
+
+    expect(bodies[0]).toMatchObject({ max_tokens: 300 });
+    expect(bodies[0]).not.toHaveProperty("max_completion_tokens");
+    // OpenAI's own newer models refuse "max_tokens", and send usage only when asked.
+    expect(bodies[1]).toMatchObject({ max_completion_tokens: 300, stream_options: { include_usage: true } });
+    expect(bodies[1]).not.toHaveProperty("max_tokens");
+  });
+
   it("fails when the answer is cut off", async () => {
     const model = openAiCompatibleModel({
       ...provider,
@@ -197,6 +225,12 @@ describe("choosing a model from the MODEL setting", () => {
     // Without the prefix the name belongs to the third-party catalogue.
     expect(() => selectModel("workers-ai:deepseek-ai/deepseek-v4.1-flash-1017", secrets)).toThrow('"@cf/"');
     expect(() => selectModel(name, { ...secrets, MODEL_REASONING: "lots" })).toThrow("MODEL_REASONING");
+  });
+
+  it("needs a key and a model id for OpenAI", () => {
+    expect(() => selectModel("openai:some-model", {})).toThrow("OPENAI_API_KEY");
+    expect(() => selectModel("openai", { OPENAI_API_KEY: "k" })).toThrow("needs a model id");
+    expect(selectModel("openai:some-model", { OPENAI_API_KEY: "k" }).id).toBe("openai:some-model");
   });
 
   it("rejects a name it does not know", () => {

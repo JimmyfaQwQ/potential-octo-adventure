@@ -27,8 +27,14 @@ export interface OpenAiCompatibleOptions {
   /** The provider's own model id. */
   model: string;
   reasoning: Reasoning;
-  /** Ask for a final usage chunk. Needed by Workers AI. */
+  /** Ask for a final usage chunk. Needed by Workers AI and by OpenAI. */
   requestUsage?: boolean;
+  /**
+   * The name of the field that limits the length of the answer. OpenAI's own
+   * newer models take "max_completion_tokens" and refuse "max_tokens"; the
+   * other providers take "max_tokens", which is the default.
+   */
+  limitField?: "max_tokens" | "max_completion_tokens";
   /** For tests: stands in for the network. */
   fetch?: typeof fetch;
 }
@@ -52,7 +58,7 @@ function toContentPart(part: ModelPart): OpenAI.Chat.Completions.ChatCompletionC
 }
 
 export function openAiCompatibleModel(options: OpenAiCompatibleOptions): Model {
-  const { id, baseURL, apiKey, model, reasoning, requestUsage = false } = options;
+  const { id, baseURL, apiKey, model, reasoning, requestUsage = false, limitField = "max_tokens" } = options;
   const client = new OpenAI({ apiKey, baseURL, fetch: options.fetch, maxRetries: 1 });
 
   return {
@@ -64,7 +70,7 @@ export function openAiCompatibleModel(options: OpenAiCompatibleOptions): Model {
           model,
           stream: true,
           ...(requestUsage ? { stream_options: { include_usage: true } } : {}),
-          max_tokens: request.maxOutputTokens,
+          [limitField]: request.maxOutputTokens,
           reasoning_effort: reasoning,
           messages: [
             { role: "system", content: request.system },
