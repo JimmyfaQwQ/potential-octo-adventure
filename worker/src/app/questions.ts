@@ -1,0 +1,139 @@
+import { Hono } from "hono";
+import type { Config } from "../config";
+import type { Database, FileStore, JobQueue } from "../ports";
+import { requireSession, type SessionEnv } from "./auth";
+
+/**
+ * The questions a student brought (docs/spec.md, "带题来" and "我的题").
+ *
+ * In the first milestone a question is one photo, shown as the student took
+ * it. Nothing reads the photo when it is uploaded; the model sees it only
+ * when the student taps "Show my working".
+ *
+ * A question belongs to one student. Every route here looks rows up by id
+ * and owner together, so another student's id answers "not found" exactly
+ * like an id that does not exist.
+ */
+
+export interface QuestionDeps {
+  db: Database;
+  files: FileStore;
+  jobs: JobQueue;
+  config: Config;
+  now: () => Date;
+}
+
+type ImageType = "image/jpeg" | "image/png" | "image/webp";
+
+/** The image type the bytes really are, whatever the request claimed. */
+function sniff(bytes: Uint8Array): ImageType | null {
+  const starts = (...signature: number[]) => signature.every((byte, i) => bytes[i] === byte);
+  if (starts(0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  // "RIFF" then four size bytes then "WEBP".
+  if (starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42) {
+    return "image/webp";
+  }
+  return null;
+}
+
+export function createQuestionRoutes(deps: QuestionDeps) {
+  const { db, files, jobs, config, now } = deps;
+  const maxBytes = config.upload.maxImageBytes;
+
+  return (
+    new Hono<SessionEnv>()
+      .use(requireSession({ db, now }))
+
+      // The desk: this student's questions, newest first.
+      .get("/", async (c) => {
+        const { rows } = await db.query<{ id: string; created_at: number }>(
+          `SELECT id, created_at FROM questions WHERE user_id = ? ORDER BY created_at DESC, id`,
+          [c.var.user.userId],
+        );
+        return c.json({ questions: rows.map((row) => ({ id: row.id, createdAt: row.created_at })) });
+      })
+
+      // Bring a question: the request body is the photo itself.
+      .post("/", async (c) => {
+        // Refuse an oversized upload before reading it, when its size is declared.
+        const declared = Number(c.req.header("Content-Length") ?? 0);
+        if (declared > maxBytes) return c.json({ error: "too_large" as const, maxBytes }, 413);
+
+        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        if (bytes.length === 0) return c.json({ error: "not_an_image" as const }, 400);
+        if (bytes.length > maxBytes) return c.json({ error: "too_large" as const, maxBytes }, 413);
+
+        const type = sniff(bytes);
+        if (!type) return c.json({ error: "not_an_image" as const }, 400);
+
+        const id = crypto.randomUUID();
+        const key = `users/${c.var.user.userId}/questions/${id}/question`;
+        const time = now().getTime();
+
+        // File first: a row must never point at a photo that is not there.
+        await files.put(key, bytes, { contentType: type, size: bytes.length });
+        try {
+          await db.query(
+            `INSERT INTO questions (id, user_id, image_key, image_type, image_bytes, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [id, c.var.user.userId, key, type, bytes.length, time],
+          );
+        } catch (error) {
+          await files.delete([key]).catch(() => undefined);
+          throw error;
+        }
+        return c.json({ id, createdAt: time }, 201);
+      })
+
+      .get("/:id", async (c) => {
+        const { rows } = await db.query<{ id: string; created_at: number }>(
+          `SELECT id, created_at FROM questions WHERE id = ? AND user_id = ?`,
+          [c.req.param("id"), c.var.user.userId],
+        );
+        const row = rows[0];
+        if (!row) return c.json({ error: "not_found" as const }, 404);
+        return c.json({ id: row.id, createdAt: row.created_at });
+      })
+
+      // The photo, as it was uploaded.
+      .get("/:id/image", async (c) => {
+        const { rows } = await db.query<{ image_key: string }>(
+          `SELECT image_key FROM questions WHERE id = ? AND user_id = ?`,
+          [c.req.param("id"), c.var.user.userId],
+        );
+        const file = rows[0] ? await files.get(rows[0].image_key) : null;
+        if (!file) return c.json({ error: "not_found" as const }, 404);
+        return new Response(file.body, {
+          headers: {
+            "Content-Type": file.contentType,
+            "Content-Length": String(file.size),
+            // Only this student's browser may keep a copy. A question's photo never changes.
+            "Cache-Control": "private, max-age=86400, immutable",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      })
+
+      // "学生随时可以删除一道题": the row goes now, the photo right after.
+      .delete("/:id", async (c) => {
+        const deleted = await db.query<{ image_key: string }>(
+          `DELETE FROM questions WHERE id = ? AND user_id = ? RETURNING image_key`,
+          [c.req.param("id"), c.var.user.userId],
+        );
+        const row = deleted.rows[0];
+        if (!row) return c.json({ error: "not_found" as const }, 404);
+
+        // The queue retries a failed delete, so the photo is not left behind
+        // by one bad call. If even queueing fails, try once directly.
+        const keys = [row.image_key];
+        try {
+          await jobs.send({ kind: "delete_files", keys });
+        } catch (error) {
+          console.error("could not queue the file delete, deleting directly", error);
+          await files.delete(keys);
+        }
+        return c.json({ ok: true as const });
+      })
+  );
+}

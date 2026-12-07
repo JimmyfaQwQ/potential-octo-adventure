@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import type { Config } from "../config";
 import type { Ports } from "../ports";
+import { createAuthRoutes } from "./auth";
 import { createDevRoutes } from "./dev";
 import { createModelEntry } from "./model-entry";
+import { createQuestionRoutes } from "./questions";
 
 /**
  * The backend application: routes and business logic.
@@ -19,9 +21,14 @@ export interface AppDeps {
   config: Config;
   /** The clock. Tests replace it to move between days. */
   now?: () => Date;
+  /**
+   * The network address a request came from, or null when the platform does
+   * not say. Each platform has its own way to know this.
+   */
+  clientAddress?: (request: Request) => string | null;
 }
 
-export function createApp({ ports, config, now = () => new Date() }: AppDeps) {
+export function createApp({ ports, config, now = () => new Date(), clientAddress = () => null }: AppDeps) {
   const entry = createModelEntry({ db: ports.db, model: ports.model, config, now });
 
   const app = new Hono().basePath("/api");
@@ -32,6 +39,11 @@ export function createApp({ ports, config, now = () => new Date() }: AppDeps) {
 
   return app
     .get("/health", (c) => c.json({ ok: true as const }))
+    .route("/auth", createAuthRoutes({ db: ports.db, mail: ports.mail, config, now, clientAddress }))
+    .route(
+      "/questions",
+      createQuestionRoutes({ db: ports.db, files: ports.files, jobs: ports.jobs, config, now }),
+    )
     .notFound((c) => c.json({ error: "not_found" as const }, 404));
 }
 

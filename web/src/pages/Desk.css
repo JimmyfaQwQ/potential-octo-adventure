@@ -1,0 +1,154 @@
+/* Board: PracticeHome. Values are the board's. */
+
+.desk {
+  min-height: 100%;
+  background: var(--color-page);
+}
+
+.desk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 40px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.desk-name {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.desk-main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 40px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.desk-bring {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.desk-dot {
+  width: 36px;
+  height: 36px;
+}
+
+.desk-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.desk-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  max-width: 560px;
+}
+
+.desk-choose {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.desk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.desk-list-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.desk-row,
+.desk-confirm {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+}
+
+.desk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 16px;
+}
+
+.desk-row-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+.desk-row-photo {
+  width: 72px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--color-divider);
+  background: var(--color-page);
+}
+
+.desk-row-date {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.desk-confirm {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.desk-confirm-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.desk-confirm-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
+
+.desk-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 600px) {
+  .desk-header {
+    padding: 12px 16px;
+  }
+  .desk-main {
+    padding: 20px 16px 40px;
+  }
+}
