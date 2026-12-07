@@ -86,6 +86,29 @@
         "removed": false
       },
       "about": "A second look where the student went on to a fourth line and left the 85 as it was. Not real handwriting."
+    },
+    {
+      "id": "heater-crossed-out",
+      "scenario": "S12",
+      "question": "heater-question.png",
+      "working": "heater-crossed-out.png",
+      "source": "screen",
+      "printedLines": 4,
+      "about": "A made-up question. Two values are crossed out and the new ones written above and below. With the crossed-out writing left out, the working is complete. Not real handwriting."
+    },
+    {
+      "id": "heater-second-crossed-out",
+      "scenario": "S12",
+      "question": "heater-question.png",
+      "working": "heater-crossed-out.png",
+      "source": "screen",
+      "printedLines": 4,
+      "before": {
+        "answer": "good: You found the power from the voltage and current before bringing in the time.\ntry: check the product in your first line before you carry it into the next one.\nnote 1: 12 × 3?",
+        "changed": [1, 2, 3, 4],
+        "removed": true
+      },
+      "about": "The same page as a second look, after a reply that pointed at the product in the first line. Not real handwriting."
     }
   ]
 }

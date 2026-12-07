@@ -102,6 +102,8 @@ body {{ margin: 0; background: #F6F4EE; }}
   background-image: radial-gradient(#DAD6CB 1px, transparent 1px); background-size: 24px 24px; }}
 .number {{ position: absolute; left: 28px; font: 500 20px Inter, system-ui, sans-serif; color: #636878; }}
 .line {{ position: absolute; left: 96px; font: 36px/1.2 Caveat, cursive; color: #1F3A6E; }}
+.line s {{ text-decoration-thickness: 3px; }}
+.line .gap {{ display: inline-block; }}
 """
 VECTOR_QUESTION = """
 <div class="question">
@@ -118,6 +120,20 @@ DRAWN_PAGES = {
     "incline-second-two-answers": [*SLIP, "Ep = 0.40 × 9.81 × 0.85"],
     "incline-second-elsewhere": [*SLIP, "W = 333.5 − 2.05"],
 }
+# A page where the student crossed numbers out and wrote the new ones above
+# and below, as on paper (scenario S12). The question is made up.
+HEATER_QUESTION = """
+<div class="question">
+  <p>A heater works at a voltage of 12 V. The current in it is 3.0 A. It is switched on for 20 s.</p>
+  <p>Calculate the energy transferred by the heater. [2]</p>
+</div>
+"""
+DRAWN_PAGES["heater-crossed-out"] = [
+    '<span class="gap" style="width: 150px"></span>36',
+    "12 × 3 = <s>38</s> W",
+    "<s>38</s> × 20 = <s>760</s> J",
+    '36<span class="gap" style="width: 175px"></span>720',
+]
 LINE_STEP = 62
 
 
@@ -126,8 +142,9 @@ def make_drawn_pages(page) -> None:
         page.set_content(f"<style>{STYLE}</style>{body}")
         page.evaluate("document.fonts.ready.then(() => true)")
 
-    show(VECTOR_QUESTION)
-    page.locator(".question").screenshot(path=str(HERE / "vector-question.png"))
+    for name, question in {"vector-question": VECTOR_QUESTION, "heater-question": HEATER_QUESTION}.items():
+        show(question)
+        page.locator(".question").screenshot(path=str(HERE / f"{name}.png"))
     for name, lines in DRAWN_PAGES.items():
         rows = "".join(
             f'<div class="number" style="top: {62 + index * LINE_STEP}px">{index + 1}</div>'

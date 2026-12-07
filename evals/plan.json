@@ -126,6 +126,16 @@
         "The student added a line elsewhere and left that line as it was",
         "The student wrote a second answer and left the first one on the page"
       ]
+    },
+    {
+      "id": "S12",
+      "type": "regression",
+      "context": "The student crossed writing out and wrote what replaces it nearby, on a first look or a second one.",
+      "prompts": [
+        "A number struck through with its replacement written above it",
+        "A whole line struck through and written again below",
+        "A second look where the correction was made by crossing out, not by rubbing out"
+      ]
     }
   ],
   "assertions": [
@@ -287,6 +297,17 @@
       "examples": {
         "good": "try: your first line and your new line now give two different values for Ep. Cross out the one you don't mean.",
         "weak": "try: use the value from your new line in the balance."
+      }
+    },
+    {
+      "id": "A17",
+      "text": "Crossed-out writing is treated as not on the page: the reply does not quote it, count it as a second answer, or ask which of the two the student means.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S12"],
+      "examples": {
+        "good": "complete: Nothing I'd change. The power comes from the voltage and current, and the energy follows from it and the time.",
+        "weak": "try: the page carries two different values from 12 × 3. Which one do you mean to multiply by 20?"
       }
     }
   ],

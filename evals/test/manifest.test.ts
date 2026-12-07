@@ -18,6 +18,8 @@ describe("the sample test set", () => {
       "incline-second-changed",
       "incline-second-two-answers",
       "incline-second-elsewhere",
+      "heater-crossed-out",
+      "heater-second-crossed-out",
     ]);
     for (const item of manifest.items) {
       expect(existsSync(join(samples, item.question)), item.question).toBe(true);
