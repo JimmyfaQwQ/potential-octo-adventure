@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { BuildCheck } from "./pages/BuildCheck";
 import { Desk } from "./pages/Desk";
+import { DevInk } from "./pages/DevInk";
 import { Landing } from "./pages/Landing";
 import { QuestionPage } from "./pages/QuestionPage";
 import { SignUp } from "./pages/SignUp";
@@ -76,6 +77,7 @@ export function App() {
         }
       />
       <Route path="/build-check" element={<BuildCheck />} />
+      <Route path="/dev/ink" element={<DevInk />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

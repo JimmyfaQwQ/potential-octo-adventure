@@ -5,7 +5,8 @@
   "scripts": {
     "eval": "tsx run.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "eval:lines": "tsx line-numbers/probe.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

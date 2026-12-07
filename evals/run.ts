@@ -114,7 +114,9 @@ async function main() {
           data: await readFile(join(setDir, item.working)),
         },
       ],
-      maxOutputTokens: 600,
+      // The limit covers the model's thinking as well as its answer: a reply of
+      // 60 tokens has been seen to use over 500 with thinking set to low.
+      maxOutputTokens: 2000,
     };
 
     for (let run = 1; run <= runs; run++) {

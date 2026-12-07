@@ -16,11 +16,12 @@
 
 mod format;
 mod geometry;
+mod lines;
 mod model;
 mod page;
 mod viewport;
 
-use model::Point;
+use model::{Point, Rect};
 use page::{Page, Undone};
 use viewport::Viewport;
 use wasm_bindgen::prelude::*;
@@ -108,6 +109,30 @@ impl InkPage {
             Some(rect) => vec![rect.min_x, rect.min_y, rect.max_x, rect.max_y],
             None => Vec::new(),
         }
+    }
+
+    // --- Lines ---
+
+    /// The rectangle around each line, as [minX, minY, maxX, maxY] per line,
+    /// in reading order: line number N is the Nth rectangle.
+    ///
+    /// `typed` holds one rectangle (four numbers) for each line of typed
+    /// text, which lives outside the core, so that typing and ink are grouped
+    /// together.
+    #[wasm_bindgen(js_name = lineRects)]
+    pub fn line_rects(&self, typed: &[f32]) -> Vec<f32> {
+        self.group(typed)
+            .rects
+            .iter()
+            .flat_map(|rect| [rect.min_x, rect.min_y, rect.max_x, rect.max_y])
+            .collect()
+    }
+
+    /// The line number (1 or more) of each stroke, in the order of
+    /// `strokeIds`, followed by the line number of each typed rectangle.
+    #[wasm_bindgen(js_name = lineNumbers)]
+    pub fn line_numbers(&self, typed: &[f32]) -> Vec<u32> {
+        self.group(typed).line_of
     }
 
     // --- The pen ---
@@ -209,6 +234,25 @@ impl InkPage {
             Undone::Ink => 0,
             Undone::External(token) => token as i32,
         }
+    }
+}
+
+impl InkPage {
+    fn group(&self, typed: &[f32]) -> lines::Lines {
+        let mut rects: Vec<Rect> = self.page.strokes().iter().map(|stroke| stroke.bounds()).collect();
+        rects.extend(
+            typed
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|&[min_x, min_y, max_x, max_y]| Rect {
+                    min_x,
+                    min_y,
+                    max_x,
+                    max_y,
+                }),
+        );
+        lines::group_into_lines(&rects)
     }
 }
 
