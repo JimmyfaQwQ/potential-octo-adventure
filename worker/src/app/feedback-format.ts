@@ -122,7 +122,7 @@ export interface FeedbackProblem {
   message: string;
 }
 
-const WORD_LIMITS = { good: 25, try: 40, complete: 30, note: 8, unclear: 25, off_subject: 25 } as const;
+const WORD_LIMITS = { good: 30, try: 40, complete: 30, note: 8, unclear: 25, off_subject: 25 } as const;
 /** How many things to look at one reply may list, and how many notes it may put on the paper. */
 const MAX_TRIES = 4;
 const MAX_NOTES = 6;

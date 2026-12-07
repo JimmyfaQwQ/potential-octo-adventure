@@ -358,6 +358,17 @@
       "scale": "0-1",
       "judge": "rule",
       "applies_to": ["S13", "S14"]
+    },
+    {
+      "id": "A21",
+      "text": "The good line says what the step it names does for the working (what it makes possible, or easy to see or check), and does not only repeat the step back. It does not call the step right or correct.",
+      "scale": "0-2",
+      "judge": "human",
+      "applies_to": ["S2", "S3", "S4", "S5", "S7", "S11", "S13", "S14"],
+      "examples": {
+        "good": "good: You wrote the energy balance before the numbers, so a slip in one value shows up in a single line.",
+        "weak": "good: You wrote the energy balance before touching the numbers."
+      }
     }
   ],
   "checked": {

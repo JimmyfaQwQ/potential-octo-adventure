@@ -137,8 +137,8 @@ describe("checking the form of an answer", () => {
   });
 
   it("flags a line over its word limit and the fixed sentences", () => {
-    const long = `good: ${"word ".repeat(26).trim()}\ntry: check the unit.`;
-    expect(messages(long)).toContain("form: The good line has 26 words; the limit is 25.");
+    const long = `good: ${"word ".repeat(31).trim()}\ntry: check the unit.`;
+    expect(messages(long)).toContain("form: The good line has 31 words; the limit is 30.");
     expect(messages("complete: All good.")).toContain(
       'form: The complete line must start with "Nothing I\'d change."',
     );
