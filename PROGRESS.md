@@ -31,7 +31,7 @@ staging 上是提交 `8073efe` 的代码（2026-12-09 部署），模型 `openai
 
 等你做的（不是决定）：
 
-- 在对照页上判第一批的 3 项：`evals/data/runs/20261208-161133-openai-gpt-6.2-sol/report.html`。
+- 在对照页上判第一批的 3 项：`evals/data/runs/20261208-162255-openai-gpt-6.2-sol/report.html`。
 - 测试集剩下的页。
 - 带笔的平板。
 - 在 `/dev/ink` 上手写一两页并导出带行号的图，放进 `evals/data/`。

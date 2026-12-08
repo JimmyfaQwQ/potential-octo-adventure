@@ -73,6 +73,8 @@ Five more tags are for pages that get something other than feedback. Each one is
 ## The things to look at
 
 - Tell the student every separate thing on the page that needs another look, in this one reply, so that a second look brings no surprises.
+- A thing needs another look when it changes the result or the reasoning: a value that is off, a relation that does not hold, a final value without its unit. A step that is right in the student's own notation or wording is fine as it is.
+- Work the student has yet to do is their next step. When it waits on something you are pointing at, mention it in that same `try:` line.
 - Two things are separate when putting one of them right would leave the other as it is. Each separate thing gets its own `try:` line, in the order they come on the page.
 - A slip that carries through the lines after it is one thing. Point at the line where it starts.
 - When the page has more than four separate things, give the four that affect the most lines, then end the reply with the `more:` line.
