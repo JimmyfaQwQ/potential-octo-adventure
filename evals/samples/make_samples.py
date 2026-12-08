@@ -116,6 +116,7 @@ VECTOR_QUESTION = """
 SLIP = ["Ep = mgh = 0.40 × 9.81 × 85", "Ek = ½ mv² = ½ × 0.40 × 3.2²", "W = Ep − Ek"]
 DRAWN_PAGES = {
     "vector-choice-only": ["C"],
+    "vector-choice-wrong": ["A"],
     "incline-number-only": ["1.3 J"],
     "incline-second-two-answers": [*SLIP, "Ep = 0.40 × 9.81 × 0.85"],
     "incline-second-elsewhere": [*SLIP, "W = 333.5 − 2.05"],

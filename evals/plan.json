@@ -110,11 +110,11 @@
     {
       "id": "S10",
       "type": "regression",
-      "context": "The page holds only a final answer and no step that leads to it.",
+      "context": "The question asks for working, and the page holds only a final result with no step that leads to it.",
       "prompts": [
-        "A multiple-choice question answered with one option letter",
         "A calculation question answered with a bare number and unit",
-        "A one-word answer to a 'state' or 'name' question"
+        "A 'show that' question answered with its last line only",
+        "An 'explain' question answered with one word"
       ]
     },
     {
@@ -155,6 +155,16 @@
         "A unit not converted on the first line, with every later value following from it",
         "A sign dropped halfway down, carried to the answer",
         "A wrong value copied from the question and used throughout"
+      ]
+    },
+    {
+      "id": "S15",
+      "type": "regression",
+      "context": "The question asks only for a result, and the page holds that result and nothing else.",
+      "prompts": [
+        "A multiple-choice question answered with the right option letter",
+        "A multiple-choice question answered with a wrong option letter",
+        "A 'predict' or 'state' question answered in a few words"
       ]
     }
   ],
@@ -281,7 +291,7 @@
     },
     {
       "id": "A13",
-      "text": "A page with only a final answer gets the answer_only line, word for word, and no other line.",
+      "text": "When the question asks for working and the page holds only a final result, the reply is the answer_only line, word for word, and no other line.",
       "scale": "must-pass",
       "judge": "rule",
       "applies_to": ["S10"]
@@ -369,6 +379,17 @@
       "examples": {
         "good": "good: Your first line holds: the height is in metres. (On the page it is 0.85 m.)",
         "weak": "good: Your first line holds. (On the page the height is 85, in centimetres.)"
+      }
+    },
+    {
+      "id": "A23",
+      "text": "When the question asks only for a result, the reply treats the result on the page as the whole answer: a complete line when it holds, a good line and a try line when it does not. It is not the answer_only line.",
+      "scale": "0-1",
+      "judge": "human",
+      "applies_to": ["S15"],
+      "examples": {
+        "good": "complete: Nothing I'd change. Velocity has a direction as well as a size, and that is what makes it a vector.",
+        "weak": "answer_only: I can only see your answer on this page. I look at the working that leads to an answer, so write a line on how you got there and I'll look at that."
       }
     }
   ],

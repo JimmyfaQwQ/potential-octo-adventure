@@ -14,6 +14,7 @@ describe("the sample test set", () => {
       "incline-off-track",
       "incline-complete",
       "vector-choice-only",
+      "vector-choice-wrong",
       "incline-number-only",
       "incline-second-changed",
       "incline-second-two-answers",

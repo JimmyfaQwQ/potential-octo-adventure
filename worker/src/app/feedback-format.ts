@@ -131,11 +131,11 @@ const TRY_WORDS_WHEN_SEVERAL = 25;
 export const MORE_REPLY = "There is more to look at after these.";
 export const EMPTY_REPLY = "I can't see any working on this page yet.";
 /**
- * The one sentence for a page with only an answer on it. It is fixed, so that
- * nothing in its wording can hint at whether the answer holds: the companion
- * says whether working holds, but a bare answer gets no verdict, or it would
- * become a way to check answers (docs/decisions.md). The page shows
- * it as the companion's words, so changing it is changing interface copy.
+ * The one sentence for a page that holds only a result where the question asks
+ * for working (docs/decisions.md). A result that is all the question asks for,
+ * such as an option letter, is read like any other page and does not get this
+ * line. The page shows it as the companion's words, so changing it is changing
+ * interface copy.
  */
 export const ANSWER_ONLY_REPLY =
   "I can only see your answer on this page. I look at the working that leads to an answer, so write a line on how you got there and I'll look at that.";
