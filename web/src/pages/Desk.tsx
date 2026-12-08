@@ -15,9 +15,19 @@ import "./Desk.css";
 // The boards' own title and text come back when working and mark schemes can be brought too.
 const copy = { ...fromBoards.desk, ...stepTwo.desk };
 
+/** A row of the desk: a question brought on its own, or a paper. */
 interface DeskQuestion {
   id: string;
   createdAt: number;
+  /** Set when the row is a paper. */
+  paper?: {
+    /** Null until the paper is kept. */
+    name: string | null;
+    /** False while the paper is still on its way in or waiting to be checked. */
+    kept: boolean;
+    pageCount: number;
+    questionCount: number;
+  };
 }
 
 /** "7 December", with the year when it is not this year. Never a countdown. */
@@ -46,7 +56,8 @@ export function momentOf(time: number): string {
  * Board: PracticeHome ("Practice: your desk"), cut down to what is built:
  * one upload door and the list "On your desk". One photo is one question
  * and opens at once; several files, or a PDF, are the pages of a paper and
- * go to the paper's own page (PaperPage).
+ * go to the paper's own page (PaperPage). A paper is one row here (board:
+ * DeskPaper), with its name and how many questions it has.
  *
  * Left out because their features are not built yet: the Practice / Learn /
  * You navigation, the QR code, and the sections "With your teacher", "Saved
@@ -68,9 +79,15 @@ export function Desk() {
 
   const load = useCallback(async () => {
     try {
-      const response = await api.questions.$get();
-      if (!response.ok) throw new Error(`questions: ${response.status}`);
-      setQuestions((await response.json()).questions);
+      const [alone, papers] = await Promise.all([api.questions.$get(), api.papers.$get()]);
+      if (!alone.ok) throw new Error(`questions: ${alone.status}`);
+      if (!papers.ok) throw new Error(`papers: ${papers.status}`);
+      const rows: DeskQuestion[] = [
+        ...(await alone.json()).questions,
+        ...(await papers.json()).papers.map(({ id, createdAt, ...paper }) => ({ id, createdAt, paper })),
+      ];
+      // Newest first, whichever kind.
+      setQuestions(rows.sort((a, b) => b.createdAt - a.createdAt));
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -164,16 +181,18 @@ export function Desk() {
     setConfirming(undefined);
   }
 
-  async function remove(id: string) {
+  async function remove({ id, paper }: DeskQuestion) {
     focusAfter.current = "list";
     setBusy(true);
     setNote(undefined);
     try {
-      const response = await api.questions[":id"].$delete({ param: { id } });
+      const response = paper
+        ? await api.papers[":id"].$delete({ param: { id } })
+        : await api.questions[":id"].$delete({ param: { id } });
       if (!response.ok && response.status !== 404) throw new Error("delete failed");
       setQuestions((current) => current?.filter((question) => question.id !== id));
     } catch {
-      setNote(drafts.deleteFailed);
+      setNote(paper ? drafts.deletePaperFailed : drafts.deleteFailed);
     } finally {
       setConfirming(undefined);
       setBusy(false);
@@ -247,10 +266,10 @@ export function Desk() {
                   }}
                 >
                   <h3 className="desk-confirm-title" id="delete-title">
-                    {drafts.deleteTitle}
+                    {question.paper ? drafts.deletePaperTitle : drafts.deleteTitle}
                   </h3>
                   <p className="desk-confirm-text">
-                    {drafts.deleteWhat} {fromBoards.goneForGood}
+                    {question.paper ? drafts.deletePaperWhat : drafts.deleteWhat} {fromBoards.goneForGood}
                   </p>
                   <div className="desk-confirm-actions">
                     <button
@@ -266,11 +285,35 @@ export function Desk() {
                       className="button-quiet"
                       type="button"
                       disabled={busy}
-                      onClick={() => void remove(question.id)}
+                      onClick={() => void remove(question)}
                     >
-                      {drafts.deleteConfirm}
+                      {question.paper ? drafts.deletePaperConfirm : drafts.deleteConfirm}
                     </button>
                   </div>
+                </div>
+              ) : question.paper ? (
+                <div className="desk-row" key={question.id}>
+                  <Link className="desk-row-open desk-row-paper" to={`/papers/${question.id}`}>
+                    <span className="desk-row-name">
+                      {question.paper.name ?? fromBoards.cut.defaultName(dateOf(question.createdAt))}
+                    </span>
+                    <span className="desk-row-about">
+                      {question.paper.kept
+                        ? drafts.paperQuestions(question.paper.questionCount)
+                        : drafts.paperWaiting(question.paper.pageCount)}
+                    </span>
+                  </Link>
+                  <button
+                    className="link-quiet"
+                    type="button"
+                    data-delete-for={question.id}
+                    aria-label={drafts.deletePaperLabel(
+                      question.paper.name ?? fromBoards.cut.defaultName(dateOf(question.createdAt)),
+                    )}
+                    onClick={() => setConfirming(question.id)}
+                  >
+                    {drafts.delete}
+                  </button>
                 </div>
               ) : (
                 <div className="desk-row" key={question.id}>

@@ -129,6 +129,16 @@ export const drafts = {
   /** The paper's page could not be loaded. */
   paperFailed: "These pages could not be opened. They are still saved. Check your connection and try again.",
   deleteFailed: "The question could not be deleted. It is still on your desk. Try again.",
+  /** A paper's row on the desk: the second line. The board's own line counts what is done, which is not built. */
+  paperQuestions: (count: number) => `${count} ${count === 1 ? "question" : "questions"}`,
+  /** The same line for a paper that was brought but not kept yet. */
+  paperWaiting: (pages: number) => `${pages} ${pages === 1 ? "page" : "pages"}, not cut into questions yet`,
+  /** Deleting a paper, after the sentences for deleting a question. */
+  deletePaperLabel: (name: string) => `Delete ${name}`,
+  deletePaperTitle: "Delete this paper?",
+  deletePaperWhat: "Its questions and your working on them go too.",
+  deletePaperConfirm: "Delete this paper",
+  deletePaperFailed: "The paper could not be deleted. It is still on your desk. Try again.",
   /** The desk's list did not arrive (PROGRESS.md, interface review, item 2). */
   deskFailed:
     "Your desk could not be loaded. Your questions are still saved. Check your connection and try again.",
