@@ -257,6 +257,8 @@
 .paper-main:has(.cut-head) {
   max-width: 1100px;
   padding-top: 24px;
+  /* The bar at the bottom brings its own space. */
+  padding-bottom: 0;
   gap: 22px;
 }
 
@@ -421,13 +423,25 @@
   color: var(--color-text-secondary);
 }
 
+/*
+ * The paper's name and "Looks right" stay at the bottom of the screen while
+ * the pages and the list scroll above them. On the board they sit under the
+ * pages, which works for the six pages drawn there; a real paper has 13 to
+ * 25, and the button would be several screens down.
+ */
 .cut-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 16px 24px;
+  /* A little wider than the column, to cover the cut lines, which reach past the pages' edges. */
+  margin: 0 -8px;
+  padding: 16px 8px 20px;
   border-top: 1px solid var(--color-divider);
-  padding-top: 20px;
+  background: var(--color-page);
 }
 
 .cut-name {
