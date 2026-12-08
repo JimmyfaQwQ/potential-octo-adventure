@@ -1,5 +1,5 @@
 -- The first tables: accounts, and the record of every model call.
--- SQLite dialect only (docs/engineering.md). Times are Unix milliseconds.
+-- SQLite dialect only (docs/decisions.md). Times are Unix milliseconds.
 
 CREATE TABLE users (
   id TEXT PRIMARY KEY,

@@ -2,7 +2,7 @@
  * The line-number experiment: can a model tell which printed number is
  * beside which line?
  *
- * The companion's notes point at lines by number (docs/engineering.md,
+ * The companion's notes point at lines by number (docs/decisions.md,
  * "给伴侣看一页"). If a model reads the numbers unreliably, notes land on the
  * wrong line and the fallback in that document applies: notes are listed in
  * the feedback card instead. This script measures it.

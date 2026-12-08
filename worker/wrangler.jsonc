@@ -4,7 +4,7 @@
   "name": "potential-octo-adventure",
   "main": "./src/index.ts",
   "compatibility_date": "2026-12-01",
-  // Node compatibility is on by default from 2026-08-04. docs/engineering.md
+  // Node compatibility is on by default from 2026-08-04. docs/decisions.md
   // says the backend uses Web-standard APIs only, so it is switched off here:
   // an accidental Node import then fails instead of quietly working.
   "compatibility_flags": ["no_nodejs_compat", "no_nodejs_compat_v2"],
@@ -39,7 +39,7 @@
   // Bindings are not inherited by environments, so each one lists its own.
   // There is no "production" environment yet: a D1 database and an R2 bucket
   // can only be given a jurisdiction when they are created, and where
-  // production data lives has not been decided (PROGRESS.md, section 5).
+  // production data lives has not been decided (PROGRESS.md).
   "env": {
     "staging": {
       "d1_databases": [

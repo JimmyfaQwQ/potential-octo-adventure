@@ -2,7 +2,7 @@ import type { Config } from "../config";
 import type { Database, Model, ModelEvent, ModelRequest } from "../ports";
 
 /**
- * The single entry point for model calls (docs/engineering.md, "模型").
+ * The single entry point for model calls (docs/decisions.md, "模型").
  *
  * Nothing else in the backend may call a `Model`. Every call passes through
  * here so that three things always happen: the call is written to the
@@ -23,6 +23,20 @@ export interface EntryCall {
   prepared: boolean;
   request: ModelRequest;
   signal?: AbortSignal;
+  /**
+   * Says whether a whole answer is one the page can show. An answer it turns
+   * down is recorded like a look the companion could not finish: the student
+   * can try again and it does not use up a look (docs/spec.md, "出错时").
+   */
+  accept?: (answer: string) => boolean;
+}
+
+/** The model answered, but not in a form the page can show. */
+export class AnswerNotShowable extends Error {
+  constructor() {
+    super("The model's answer was not in a form the page can show.");
+    this.name = "AnswerNotShowable";
+  }
 }
 
 /** The student has used all of today's looks. The site says so, not the companion. */
@@ -170,8 +184,10 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
 
       let outcome: "finished" | "failed" | "cancelled" = "cancelled";
       let usage: { inputTokens: number; outputTokens: number } | undefined;
+      let answer = "";
       try {
         for await (const event of model.stream(call.request, call.signal)) {
+          if (event.type === "text") answer += event.text;
           if (event.type === "finish") {
             usage = event.usage;
             outcome = "finished";
@@ -180,6 +196,7 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
         }
         // A stream that ends without a "finish" event was cut off.
         if (outcome !== "finished") throw new Error("The model's answer ended early.");
+        if (call.accept && !call.accept(answer)) throw new AnswerNotShowable();
       } catch (error) {
         // An abort is the student pressing Cancel; anything else is a failure.
         outcome = call.signal?.aborted ? "cancelled" : "failed";

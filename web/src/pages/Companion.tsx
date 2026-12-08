@@ -29,7 +29,7 @@ import "./Companion.css";
  * Who speaks: the companion says what it sees in the working, in its own
  * card. That it could not finish, that today's looks are used up, and what
  * to do when someone may be in danger are said by the site, in a white card
- * marked "From [Name]" (docs/rules.md, "谁在说话").
+ * marked "From [Name]" (docs/decisions.md, "谁在说话").
  *
  * Left out because their features are not built yet: Explore this concept,
  * Another way to see it, Didn't help, On to (b), Compare with the mark

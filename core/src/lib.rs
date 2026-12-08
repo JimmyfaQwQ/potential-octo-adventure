@@ -10,7 +10,7 @@
 //! - a lasso is a flat array of x, y pairs;
 //! - a saved page is bytes.
 //!
-//! What stays in TypeScript (docs/engineering.md): collecting pointer events,
+//! What stays in TypeScript (docs/decisions.md): collecting pointer events,
 //! drawing to the canvas from the samples this crate returns, typed text, and
 //! everything that floats above the paper.
 

@@ -1,5 +1,5 @@
 /**
- * The six interfaces from docs/engineering.md. They are the only way the
+ * The six interfaces from docs/decisions.md. They are the only way the
  * backend reaches anything outside itself. Code under `src/app/` imports from
  * here and from nowhere platform-specific.
  */

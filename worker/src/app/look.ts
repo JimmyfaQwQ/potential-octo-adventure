@@ -3,7 +3,7 @@ import { parseFeedback, shapeOf } from "./feedback-format";
 
 /**
  * One look: the companion is shown a question and one page of working
- * (docs/engineering.md, "给伴侣看一页").
+ * (docs/decisions.md, "给伴侣看一页").
  *
  * This file holds the two things about a look that more than one place has
  * to agree on: what the model is sent, which the eval scripts must send in

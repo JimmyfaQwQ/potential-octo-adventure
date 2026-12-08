@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
+import instructions from "../../companion/instructions.md?raw";
 import { FAKE_SCRIPTS } from "../src/adapters/model/fake";
-import { checkFeedback, directionsOf, parseFeedback, shapeOf } from "../src/app/feedback-format";
+import {
+  ANSWER_ONLY_REPLY,
+  checkFeedback,
+  directionsOf,
+  EMPTY_REPLY,
+  MORE_REPLY,
+  parseFeedback,
+  shapeOf,
+} from "../src/app/feedback-format";
 
 const ANSWER_ONLY =
   "I can only see your answer on this page. I look at the working that leads to an answer, so write a line on how you got there and I'll look at that.";
@@ -153,12 +162,9 @@ describe("checking the form of an answer", () => {
     );
   });
 
-  it("sends praise and marks to a person instead of deciding itself", () => {
-    const answer = "good: Great start, that is correct so far.\ntry: this is worth 2/3 at the moment.";
-    expect(messages(answer)).toEqual([
-      'review: Possible praise: "Great" in the good line.',
-      'review: Possible mark or score: "2/3" in the try line.',
-    ]);
+  it("sends marks to a person instead of deciding itself, and leaves encouragement alone", () => {
+    const answer = "good: Great start, that is correct so far!\ntry: this is worth 2/3 at the moment.";
+    expect(messages(answer)).toEqual(['review: Possible mark or score: "2/3" in the try line.']);
   });
 
   it("lets a verdict with its reason through", () => {
@@ -169,10 +175,19 @@ describe("checking the form of an answer", () => {
     ).toEqual([]);
   });
 
-  it("flags exclamation marks and ticks", () => {
-    expect(messages("good: You listed the givens!\ntry: check the unit ✓")).toEqual([
-      "form: The good line has an exclamation mark.",
+  it("flags ticks", () => {
+    expect(messages("good: You listed the givens.\ntry: check the unit ✓")).toEqual([
       "form: The try line has a tick, a cross or an emoji.",
     ]);
+  });
+});
+
+describe("the companion's fixed sentences", () => {
+  // The model is told to say them word for word, and the checker compares
+  // against its own copy, so the two files have to hold the same words.
+  it("are the same in the instruction file as in the checker", () => {
+    for (const sentence of [EMPTY_REPLY, ANSWER_ONLY_REPLY, MORE_REPLY]) {
+      expect(instructions).toContain(sentence);
+    }
   });
 });

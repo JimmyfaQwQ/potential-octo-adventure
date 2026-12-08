@@ -8,7 +8,7 @@ import type { Database, Mailer } from "../ports";
 /**
  * Signing in. New and returning students use the same two steps: an email
  * address, then the six-digit code sent to it (docs/spec.md, "新用户"). There
- * are no passwords and no third-party sign-in (docs/rules.md, "合规").
+ * are no passwords and no third-party sign-in (docs/decisions.md, "合规").
  *
  * A code works once, for a short time, and for a few tries. A session is a
  * random token in an HttpOnly cookie.

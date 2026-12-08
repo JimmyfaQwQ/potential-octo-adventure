@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Config } from "../config";
 import type { Database, FileStore, JobQueue, ModelEvent } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
+import { parseFeedback, shapeOf } from "./feedback-format";
 import { type LookBefore, type LookEvent, lookRequest, readLookBefore } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
 
@@ -108,13 +109,13 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         const row = rows[0];
         if (!row) return c.json({ error: "not_found" as const }, 404);
         // The page shows the companion's dot hollow once the day's looks are
-        // used up. It is told only that, never a count (docs/rules.md).
+        // used up. It is told only that, never a count (docs/decisions.md).
         const { reached } = await entry.allowance(c.var.user);
         return c.json({ id: row.id, createdAt: row.created_at, ceilingReached: reached });
       })
 
       // "Show my working". The request is a form with the page of working as
-      // a PNG, which the browser rendered (docs/engineering.md, "给伴侣看一页"),
+      // a PNG, which the browser rendered (docs/decisions.md, "给伴侣看一页"),
       // and on a second look a `before` field: what the companion said last
       // time and which lines changed since. A body that is just the PNG is
       // accepted too. The companion's answer streams back as one LookEvent
@@ -162,6 +163,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           ),
           // The student pressing Cancel closes the request, which stops the model.
           signal: c.req.raw.signal,
+          // The same test the page uses before it shows a reply (web/src/look.ts).
+          accept: (answer) => shapeOf(parseFeedback(answer)) !== null,
         });
 
         // The first event is awaited before anything is sent, so that the two

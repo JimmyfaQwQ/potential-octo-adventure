@@ -1,7 +1,7 @@
 /**
  * Drawing ink with the browser's Canvas. The same functions draw the page on
  * screen and the image that is sent to the companion, so the two cannot
- * disagree (docs/engineering.md, "给伴侣看一页").
+ * disagree (docs/decisions.md, "给伴侣看一页").
  *
  * The core hands over a stroke as a flat array of x, y, pressure triples in
  * page units. Whoever calls these functions sets the canvas transform first.

@@ -2,9 +2,14 @@
 
 仓库名和产品名都是占位，界面里写作 `[Name]`。
 
-一个给中学物理学生用的学习伴侣网站：学生带自己的题来，在屏幕或纸上写，伴侣看他写的东西，说一处做得好的和一个可以改的方向。免费，开源，靠捐款运行。
+一个给中学物理学生用的学习伴侣网站：学生带自己的题来，在屏幕或纸上写，伴侣看他写的过程，说哪里成立、哪里要再看。免费，开源，靠捐款运行。
 
-现在的状态：交互设计已定，代码刚搭好骨架。设计从 [docs/README.md](docs/README.md) 读起，进度和计划在 [PROGRESS.md](PROGRESS.md)。
+现在的状态：第一步（一道题，在屏幕上，走通）的功能已经做完，部署在测试站上，正在做实测。学生可以用邮箱验证码登录、带一道题的照片来、在点阵纸上手写或打字、点 Show my working 让伴侣看。
+
+- 要做什么：[docs/spec.md](docs/spec.md)，画板在 [docs/mockup/](docs/mockup/boards.md)。
+- 已经定下的事：[docs/decisions.md](docs/decisions.md)。
+- 做到哪了、还要定什么：[PROGRESS.md](PROGRESS.md)。
+- 伴侣收到的指令原文：[companion/instructions.md](companion/instructions.md)。
 
 ## 开发
 

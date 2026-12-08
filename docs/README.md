@@ -4,13 +4,12 @@
 
 | 文件 | 内容 |
 |---|---|
-| `rules.md` | 不能破的规矩 |
+| `decisions.md` | spec 之外已经定下的事：产品设计和工程决定 |
 | `spec.md` | 要做什么，按板块列。从设计文档导出，导出时是第 65 版 |
 | `mockup/boards.md` | 画板索引：174 张画板按流程分行，附画布上的说明便签 |
 | `mockup/boards/` | 每张画板的 HTML 原文件 |
 | `mockup/canvas.json` | 画板在画布上的位置、标题和便签 |
 | `design.md` | 颜色、字体、尺寸、五种声音 |
-| `engineering.md` | 已定的工程决定，和还没定的 |
 | `milestones.md` | 第零步、第一步的范围和完成标准 |
 | `open.md` | 占位、以后再做的、上线前要核实的、还没写的 |
 

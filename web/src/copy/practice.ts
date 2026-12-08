@@ -75,7 +75,7 @@ export const fromBoards = {
  * Sentences that differ from the boards on purpose.
  *
  * ReadFail: the board has the companion say "I couldn't finish reading
- * that." docs/spec.md ("谁在说话") and docs/rules.md have faults said by the
+ * that." docs/spec.md ("谁在说话") and docs/decisions.md have faults said by the
  * site, without "I", and the spec comes before the boards. So the site says
  * it (2026-12-08; PROGRESS.md, question G3).
  */

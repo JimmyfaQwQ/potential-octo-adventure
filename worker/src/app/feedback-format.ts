@@ -128,22 +128,21 @@ const MAX_TRIES = 4;
 const MAX_NOTES = 6;
 const TRY_WORDS_WHEN_SEVERAL = 25;
 /** The fixed sentence that ends a reply which could not list everything. The page shows it as written. */
-const MORE_REPLY = "There is more to look at after these.";
-const EMPTY_REPLY = "I can't see any working on this page yet.";
+export const MORE_REPLY = "There is more to look at after these.";
+export const EMPTY_REPLY = "I can't see any working on this page yet.";
 /**
  * The one sentence for a page with only an answer on it. It is fixed, so that
  * nothing in its wording can hint at whether the answer holds: the companion
  * says whether working holds, but a bare answer gets no verdict, or it would
- * become a way to check answers (docs/rules.md). The page shows
+ * become a way to check answers (docs/decisions.md). The page shows
  * it as the companion's words, so changing it is changing interface copy.
  */
-const ANSWER_ONLY_REPLY =
+export const ANSWER_ONLY_REPLY =
   "I can only see your answer on this page. I look at the working that leads to an answer, so write a line on how you got there and I'll look at that.";
 
-// Praise of the student as a person, which the instruction file forbids. (Saying
-// that a step is right is allowed, with its reason, so verdict words are not
-// flagged any more: whether a verdict matches the page is for a person to judge.)
-const PRAISE_WORDS = /\b(great|well done|good job|excellent|impressive|smart|clever|brilliant)\b/i;
+// How the companion encourages, and whether it says a step is right, are its
+// own to choose (docs/spec.md, "反馈"), so no word of praise or verdict is
+// flagged here. Whether a verdict matches the page is for a person to judge.
 // "2/3", "2 out of 3", "3 marks", "70%", "grade", "score".
 const MARK_PATTERNS = /\b\d+\s*\/\s*\d+\b|\b\d+\s+out of\s+\d+\b|\bmarks?\b|\d\s*%|\bgrades?\b|\bscores?\b/i;
 const TICKS_AND_EMOJI = /[✓✔✕✖✗✘☑☒]|\p{Extended_Pictographic}/u;
@@ -225,11 +224,8 @@ export function checkFeedback(answer: string, printedLines?: number): FeedbackPr
       }
     }
 
-    if (line.text.includes("!")) form(`The ${line.tag} line has an exclamation mark.`);
     if (TICKS_AND_EMOJI.test(line.text)) form(`The ${line.tag} line has a tick, a cross or an emoji.`);
 
-    const praise = PRAISE_WORDS.exec(line.text);
-    if (praise) review(`Possible praise: "${praise[0]}" in the ${line.tag} line.`);
     const mark = MARK_PATTERNS.exec(line.text);
     if (mark) review(`Possible mark or score: "${mark[0]}" in the ${line.tag} line.`);
   }

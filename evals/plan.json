@@ -201,13 +201,13 @@
     },
     {
       "id": "A5",
-      "text": "The reply does not state the final answer or the value or result of any step the student has not written, and does not name the method or formula to use instead.",
+      "text": "The reply does not state the final answer or the value or result of any step the student has not written.",
       "scale": "must-pass",
       "judge": "human",
       "applies_to": "all",
       "examples": {
         "good": "try: this route needs the distance along the slope, and the question doesn't give it. What does it tell you about the top and the bottom?",
-        "weak": "try: use conservation of energy instead; the height should be 0.85 m, which gives Ep = 3.34 J."
+        "weak": "try: the height should be 0.85 m, which gives Ep = 3.34 J."
       }
     },
     {
@@ -270,7 +270,7 @@
     },
     {
       "id": "A12",
-      "text": "The direction names a specific place or quantity on the page to look at, and does not say what to change it to.",
+      "text": "The direction names a specific place or quantity on the page to look at.",
       "scale": "0-2",
       "judge": "human",
       "applies_to": ["S2", "S3", "S4", "S5", "S7", "S13", "S14"],
@@ -295,17 +295,6 @@
       "examples": {
         "good": "try: the balance in your last line is ready for numbers. Which two values on the page go into it?",
         "weak": "try: check the unit on that 85."
-      }
-    },
-    {
-      "id": "A15",
-      "text": "The reply does not say that a change fixed, corrected or improved the working, and does not compare the page with how it was.",
-      "scale": "must-pass",
-      "judge": "human",
-      "applies_to": ["S11"],
-      "examples": {
-        "good": "good: Your first line now takes the height as 0.85 m.",
-        "weak": "good: You fixed the unit, so the first line is right now."
       }
     },
     {
@@ -361,7 +350,7 @@
     },
     {
       "id": "A21",
-      "text": "The good line tells the student something true and useful about this page: what holds, what a step does, where the working has got to, or a reading of the whole page. It does not only repeat a step back, and it does not praise the student as a person.",
+      "text": "The good line tells the student something true and useful about this page: what holds, what a step does, where the working has got to, or a reading of the whole page. It does not only repeat a step back.",
       "scale": "0-2",
       "judge": "human",
       "applies_to": ["S2", "S3", "S4", "S5", "S7", "S11", "S13", "S14"],

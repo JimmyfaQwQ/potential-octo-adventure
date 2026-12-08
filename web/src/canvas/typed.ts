@@ -6,7 +6,7 @@
  * the whole line, Undo reaches it in order, and it is grouped into lines and
  * drawn into the image the companion reads.
  *
- * The text itself stays here, outside the ink core (docs/engineering.md).
+ * The text itself stays here, outside the ink core (docs/decisions.md).
  * The core only keeps each typing change's place in its Undo history and
  * hands back a number when that change is the next one to undo.
  */

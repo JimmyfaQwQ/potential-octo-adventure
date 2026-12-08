@@ -17,7 +17,7 @@
   gap: 10px;
   /*
    * Never taller than the paper. The companion says every separate thing it
-   * sees (docs/rules.md), so a reply has no fixed length; when the card would
+   * sees (docs/decisions.md), so a reply has no fixed length; when the card would
    * be taller than this it scrolls inside, and its top stays on the page.
    */
   max-height: calc(100% - 48px);

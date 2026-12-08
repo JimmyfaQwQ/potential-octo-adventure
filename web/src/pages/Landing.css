@@ -81,7 +81,7 @@
   /*
    * The student's dark blue, not the near-black of the other main buttons:
    * black was the heaviest thing on a quiet page. A button's words are said
-   * for the student (docs/rules.md), and this is the colour of the student's
+   * for the student (docs/decisions.md), and this is the colour of the student's
    * handwriting on the sheet beside it.
    */
   background: var(--color-student-ink);

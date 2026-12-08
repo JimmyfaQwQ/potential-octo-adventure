@@ -1,7 +1,7 @@
 //! Grouping what is on a page into lines, and numbering them.
 //!
 //! The companion points at a line by a number printed beside it
-//! (docs/engineering.md, "给伴侣看一页"). So "a line" has to mean what a
+//! (docs/decisions.md, "给伴侣看一页"). So "a line" has to mean what a
 //! student would call one: a row of writing, even when two columns sit side
 //! by side, and a diagram as a whole rather than sliced into rows.
 //!

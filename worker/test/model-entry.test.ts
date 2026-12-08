@@ -110,6 +110,23 @@ describe("the model entry point", () => {
     await look(entryWith({ config: { dailyLookLimit: 1 } }), caller);
   });
 
+  it("does not count a look whose answer the page cannot show", async () => {
+    const caller = await student("hal");
+    const entry = entryWith({ config: { dailyLookLimit: 1 } });
+
+    const reading = (async () => {
+      const call = { purpose: "look", prepared: false, request, accept: () => false } as const;
+      for await (const _ of entry.stream(caller, call)) {
+        // Read to the end, as the route does.
+      }
+    })();
+    await expect(reading).rejects.toThrow("not in a form the page can show");
+
+    expect(await calls("hal")).toMatchObject([{ status: "failed", counts_toward_ceiling: 0 }]);
+    // The one look of the day is still there.
+    await look(entry, caller);
+  });
+
   it("records a cancelled look, and counts it while that is the setting", async () => {
     const caller = await student("eli");
     const abort = new AbortController();
