@@ -143,23 +143,44 @@ function text(tag, content, className) {
 }
 
 // The same reading of the tagged lines as worker/src/app/feedback-format.ts,
-// kept small here so the page has no dependencies.
+// kept small here so the page has no dependencies. It shows a reply the way
+// the question page does: one direction follows "One thing to try:", several
+// are numbered and carry the label of their part.
 function renderReply(answer) {
   const box = $("reply");
   box.replaceChildren();
-  let any = false;
+  const lines = [];
   for (const raw of answer.split("\\n")) {
     const line = raw.trim();
     let match;
-    if ((match = /^good:\\s*(.*)$/.exec(line))) box.append(text("p", match[1]));
-    else if ((match = /^try:\\s*(.*)$/.exec(line))) box.append(text("p", "One thing to try: " + match[1]));
-    else if ((match = /^(complete|unclear|empty|off_subject):\\s*(.*)$/.exec(line))) box.append(text("p", match[2]));
-    else if ((match = /^note\\s+(\\d+):\\s*(.*)$/.exec(line))) box.append(text("p", "第 " + match[1] + " 行旁边：← " + match[2], "note"));
-    else if (line === "safety:") box.append(text("p", "（模型标记了安全情况，由网站来说话）", "note"));
-    else continue;
-    any = true;
+    if ((match = /^try((?:\\s*\\([^()\\s]{1,6}\\)){0,3}):\\s*(.*)$/.exec(line))) {
+      lines.push({ tag: "try", part: match[1].replace(/\\s+/g, ""), text: match[2] });
+    } else if ((match = /^note\\s+(\\d+):\\s*(.*)$/.exec(line))) {
+      lines.push({ tag: "note", line: match[1], text: match[2] });
+    } else if ((match = /^(good|complete|more|unclear|empty|answer_only|off_subject):\\s*(.*)$/.exec(line))) {
+      lines.push({ tag: match[1], text: match[2] });
+    } else if (line === "safety:") {
+      lines.push({ tag: "safety" });
+    }
   }
-  if (!any) box.append(text("p", "（没有能按格式读出来的内容）", "note"));
+  const tries = lines.filter((line) => line.tag === "try").length;
+  let number = 0;
+  for (const line of lines) {
+    if (line.tag === "try" && tries === 1) {
+      box.append(text("p", "One thing to try: " + line.text));
+    } else if (line.tag === "try") {
+      number += 1;
+      const sentence = line.text.charAt(0).toUpperCase() + line.text.slice(1);
+      box.append(text("p", number + ". " + (line.part ? line.part + " " : "") + sentence));
+    } else if (line.tag === "note") {
+      box.append(text("p", "第 " + line.line + " 行旁边：← " + line.text, "note"));
+    } else if (line.tag === "safety") {
+      box.append(text("p", "（模型标记了安全情况，由网站来说话）", "note"));
+    } else {
+      box.append(text("p", line.text));
+    }
+  }
+  if (lines.length === 0) box.append(text("p", "（没有能按格式读出来的内容）", "note"));
 }
 
 function tally() {
