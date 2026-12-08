@@ -122,7 +122,9 @@ export function QuestionPage() {
       )}
       {state !== "failed" && (
         <div className="question-body">
-          <aside className="question-aside">
+          {/* It scrolls by itself, so it can be reached and scrolled from the keyboard. */}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to take the focus to be scrolled with the keys */}
+          <aside className="question-aside" tabIndex={0}>
             <div className="question-card">
               {state === "found" && (
                 <img
