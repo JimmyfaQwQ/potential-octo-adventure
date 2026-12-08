@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { PRODUCT_NAME, SOURCE_URL } from "../config";
 import { fromBoards as practiceCopy } from "../copy/practice";
 import { fromBoards } from "../copy/sign-in";
+import { usePageTitle } from "../page-title";
 import "./Landing.css";
 
 const copy = fromBoards.landing;
@@ -17,8 +18,7 @@ const copy = fromBoards.landing;
  * There is one thing to do here, Start, and one button for it. New and
  * returning students sign in the same way (an email, then a code), so the
  * board's second way in, "I've been here before", led to the same page and
- * is gone. The button is under the lead. Landing.css says what is still
- * unsettled about it.
+ * is gone. The button is under the lead; Landing.css says why it is there.
  *
  * The page does not say that the companion gives no marks and no answers.
  * Those are rules it keeps, not a reason to come here; they belong on the
@@ -28,6 +28,7 @@ const copy = fromBoards.landing;
  * left out, because the first milestone has no ledger page.
  */
 export function Landing() {
+  usePageTitle();
   return (
     <div className="landing">
       <header className="landing-header">

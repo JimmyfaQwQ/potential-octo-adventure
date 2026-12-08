@@ -352,7 +352,7 @@
   line-height: 1.2;
   color: var(--color-companion);
   /*
-   * Always one line. Wrapping before the paper's edge was tried (2026-12-09):
+   * Always one line. Wrapping before the paper's edge was tried (2026-12-08):
    * on consecutive lines a wrapped note runs into the next line's note, which
    * is worse than a note cut off at the edge.
    */

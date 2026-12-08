@@ -5,6 +5,7 @@ import { SiteNote } from "../components/SiteNote";
 import { PRODUCT_NAME } from "../config";
 import { drafts, firstMilestone, fromBoards } from "../copy/desk";
 import { fromBoards as signInCopy } from "../copy/sign-in";
+import { usePageTitle } from "../page-title";
 import { NotAnImage, prepareImage } from "../prepare-image";
 import { useSession } from "../session";
 import "./Desk.css";
@@ -18,7 +19,7 @@ interface DeskQuestion {
 }
 
 /** "7 December", with the year when it is not this year. Never a countdown. */
-function dateOf(time: number): string {
+export function dateOf(time: number): string {
   const date = new Date(time);
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return date.toLocaleDateString("en-GB", {
@@ -26,6 +27,17 @@ function dateOf(time: number): string {
     month: "long",
     year: sameYear ? undefined : "numeric",
   });
+}
+
+/**
+ * "7 December at 14:05": the day and the time, for names a screen reader says.
+ * A row shows only the day, and the photo tells a seeing student which
+ * question it is; without the time, every question brought on one day would
+ * be announced the same.
+ */
+export function momentOf(time: number): string {
+  const clock = new Date(time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${dateOf(time)} at ${clock}`;
 }
 
 /**
@@ -48,6 +60,7 @@ export function Desk() {
   const [note, setNote] = useState<string>();
   const [confirming, setConfirming] = useState<string>();
   const picker = useRef<HTMLInputElement>(null);
+  usePageTitle(drafts.pageTitle);
 
   const load = useCallback(async () => {
     try {
@@ -225,7 +238,7 @@ export function Desk() {
                   <Link
                     className="desk-row-open"
                     to={`/questions/${question.id}`}
-                    aria-label={drafts.rowLabel(dateOf(question.createdAt))}
+                    aria-label={drafts.rowLabel(momentOf(question.createdAt))}
                   >
                     <img
                       className="desk-row-photo"
@@ -239,6 +252,7 @@ export function Desk() {
                     className="link-quiet"
                     type="button"
                     data-delete-for={question.id}
+                    aria-label={drafts.deleteLabel(momentOf(question.createdAt))}
                     onClick={() => setConfirming(question.id)}
                   >
                     {drafts.delete}

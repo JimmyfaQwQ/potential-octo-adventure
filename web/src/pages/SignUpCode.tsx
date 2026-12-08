@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { api } from "../api";
 import { SiteNote } from "../components/SiteNote";
 import { drafts, fromBoards } from "../copy/sign-in";
+import { usePageTitle } from "../page-title";
 import { useSession } from "../session";
 import { requestCode } from "./SignUp";
 import "./SignIn.css";
@@ -19,6 +20,7 @@ export function SignUpCode() {
   const navigate = useNavigate();
   const { refresh } = useSession();
   const email = (useLocation().state as { email?: string } | null)?.email;
+  usePageTitle(copy.title);
 
   const [digits, setDigits] = useState<string[]>(() => Array<string>(LENGTH).fill(""));
   const [busy, setBusy] = useState(false);

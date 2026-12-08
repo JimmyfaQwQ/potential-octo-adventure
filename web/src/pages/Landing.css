@@ -3,9 +3,9 @@
  *
  * What lines up with what (checked with guide lines, 2026-12-08):
  *
- * - One left edge: the name, the sentence, the lead and the footer. The dot
- *   hangs to the left of that edge, the way a bullet does.
- * - One right edge: the Start button and the companion's card.
+ * - One left edge: the name, the sentence, the lead, Start and the footer.
+ *   The dot hangs to the left of that edge, the way a bullet does.
+ * - One right edge, where the companion's card ends.
  * - The question and the companion's card overhang the sheet by the same
  *   20px, at opposite corners.
  * - The handwriting sits on the paper's dots: it starts on a column of dots

@@ -70,7 +70,7 @@
       },
       // Which model answers on staging. Keys are secrets, set with
       // `wrangler secret put`, never written here.
-      // OpenAI's gpt-6.2-sol since 2026-12-09, on the project owner's
+      // OpenAI's gpt-6.2-sol since 2026-12-08, on the project owner's
       // account (zero data retention, opted out of training and sharing). On
       // the sample pages it worded its replies more naturally than
       // gpt-6.1-terra and saw one separate thing terra missed, at twice the

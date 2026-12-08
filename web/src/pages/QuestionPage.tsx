@@ -15,7 +15,9 @@ import { SiteNote } from "../components/SiteNote";
 import { Toolbar } from "../components/Toolbar";
 import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
 import { drafts, firstMilestone, fromBoards } from "../copy/practice";
+import { usePageTitle } from "../page-title";
 import { Companion } from "./Companion";
+import { momentOf } from "./Desk";
 import "./QuestionPage.css";
 
 /** The dots on the paper are this far apart at zoom 1 (docs/design.md). */
@@ -60,6 +62,9 @@ export function QuestionPage() {
   const [attempt, setAttempt] = useState(0);
   /** Today's looks were already used up when the page opened. */
   const [ceilingReached, setCeilingReached] = useState(false);
+  /** When the question was brought: the page is named by it, as its row on the desk is. */
+  const [createdAt, setCreatedAt] = useState<number>();
+  usePageTitle(createdAt === undefined ? undefined : deskDrafts.rowLabel(momentOf(createdAt)));
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is how "Try again" asks for the question once more
   useEffect(() => {
@@ -76,6 +81,7 @@ export function QuestionPage() {
         const question = await response.json();
         if (!current) return;
         setCeilingReached(question.ceilingReached);
+        setCreatedAt(question.createdAt);
         setState("found");
       })
       .catch(() => current && setState("failed"));

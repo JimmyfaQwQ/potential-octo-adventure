@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { api } from "../api";
 import { SiteNote } from "../components/SiteNote";
 import { drafts, fromBoards } from "../copy/sign-in";
+import { usePageTitle } from "../page-title";
 import "./SignIn.css";
 
 const copy = fromBoards.email;
@@ -50,6 +51,7 @@ export function SignUp() {
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
   const field = useRef<HTMLInputElement>(null);
+  usePageTitle(copy.title);
 
   // Back to the field with the problem, which then reads the message out:
   // the button that was pressed was disabled while sending and lost the focus.

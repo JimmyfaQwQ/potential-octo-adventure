@@ -46,6 +46,13 @@ export const firstMilestone = {
 export const drafts = {
   /** The accessible name of a desk row, which shows only a photo and a date. */
   rowLabel: (date: string) => `Question from ${date}`,
+  /**
+   * The accessible name of a row's Delete. Every row's button reads "Delete",
+   * so on its own a screen reader could not tell which question it removes.
+   */
+  deleteLabel: (date: string) => `Delete question from ${date}`,
+  /** The desk's name in the browser tab: the words of the back link "‹ Your desk". */
+  pageTitle: "Your desk",
   delete: "Delete",
   deleteTitle: "Delete this question?",
   deleteWhat: "Its photo and your working on it go too.",
