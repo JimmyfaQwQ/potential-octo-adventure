@@ -9,9 +9,9 @@
 
 只有一条。**第一步（一道题，在屏幕上，走通）的功能做完了；下一步是第二步（带题来）。** 之后是第三步（卡住菜单、评分标准、小问、书桌的各种状态）和第四步（在纸上做，手机拍照），2026-12-09 你调的顺序。
 
-第二步的范围定了，在 `docs/milestones.md`；开工前的三个问题你在 2026-12-09 答了，写进了 `docs/decisions.md`。**现在等你批准下面的任务清单和“做到哪算完”，批准之前不写功能代码。**
+第二步的范围定了，在 `docs/milestones.md`；开工前的三个问题你在 2026-12-09 答了，写进了 `docs/decisions.md`。任务清单、“做到哪算完”和书桌的三句文案在 2026-12-09 随整体通过（你没有逐条看过），记在 `docs/decisions.md` 和 `docs/milestones.md`。
 
-第二步的任务（建议，等你批准）：
+第二步的任务：
 
 | # | 任务 | 状态 |
 |---|---|---|
@@ -49,19 +49,11 @@ staging 上是提交 `e351fec` 的代码（2026-12-09 部署），模型 `openai
 - 测试集剩下的页。
 - 带笔的平板。
 - 在 `/dev/ink` 上手写一两页并导出带行号的图，放进 `evals/data/`。
-- 给 U1 用的整张卷子的原页，放进 `evals/data/`：一份卷子的 PDF，加上同一张或另一张卷子用手机拍的几页。只要题目页，不用有作答。现在本机的 `evals/data/paper-whole` 是已经裁好的一道道大题，没有一页上有几道题的原页。
+- 给 U1 用的手机拍的卷子页，放进 `evals/data/`：几页就够，只要题目页。PDF 的卷子有了（你本机下载目录里的那批）；现在缺的是照片，照片有歪斜、阴影和透视，PDF 说明不了。
 
 ## 等你定的
 
-1. **第二步的任务清单**（上面 U1 到 U6）。建议照这个顺序：U1 排最前，因为模型给的切线准不准还没测过，后面的界面都建在它上面。
-2. **第二步“做到哪算完”**，批准后写进 `docs/milestones.md`。建议三条：
-   - 在 staging 上两条路都走通：一份卷子的 PDF；几张手机拍的卷子页。都走到切题页、书桌上的一行、点开一道题、Show my working 有回应。
-   - 只带一张照片、上面只有一道题时，和现在一样直接打开。
-   - 切题有实测数：在你给的卷子上，每道题的起止切对了的比例，读一张卷子的耗时和花费。
-3. **书桌的三句文案。** 画板原文说的比第二步能做的多（作答、评分标准、自动分堆）。建议换成只说第二步能做的：
-   - 标题：画板 "Bring whatever you have"，现在显示 "Bring a question"，建议 "Bring a question or a paper"。
-   - 说明：画板 "One question or a whole paper, your working, a mark scheme. Photos or PDFs, all in one go. I'll sort out which is which."，建议 "One question or a whole paper. Photos or PDFs, all in one go."
-   - 按钮：改回画板原文 "Choose files"。
+现在没有。
 
 ## 以后再说
 
