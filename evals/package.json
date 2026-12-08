@@ -6,7 +6,8 @@
     "eval": "tsx run.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "eval:lines": "tsx line-numbers/probe.ts"
+    "eval:lines": "tsx line-numbers/probe.ts",
+    "eval:cut": "tsx cut/cut.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
