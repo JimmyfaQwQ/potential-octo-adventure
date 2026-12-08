@@ -1,0 +1,175 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { testEnv } from "./env";
+import { emptyDatabase, setupApp } from "./helpers";
+
+beforeEach(emptyDatabase);
+
+// The first bytes are what make a file a JPEG; the rest is filler.
+const jpeg = (fill: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, fill, fill, fill, fill]);
+
+type App = ReturnType<typeof setupApp>;
+
+const start = (t: App, cookie: string, pages: number) => t.post("/papers", { pages }, { Cookie: cookie });
+
+function sendPage(
+  t: App,
+  cookie: string,
+  id: string,
+  number: number,
+  page = jpeg(number),
+  ruled = jpeg(100 + number),
+) {
+  const form = new FormData();
+  form.set("page", new Blob([page], { type: "image/jpeg" }), "page.jpg");
+  form.set("ruled", new Blob([ruled], { type: "image/jpeg" }), "ruled.jpg");
+  form.set("width", "1131");
+  form.set("height", "1600");
+  return t.request(`/papers/${id}/pages/${number}`, {
+    method: "PUT",
+    headers: { Cookie: cookie },
+    body: form,
+  });
+}
+
+const stored = async () => (await testEnv.FILES.list()).objects.map((object) => object.key).sort();
+
+async function paperOf(t: App, cookie: string, pages: number): Promise<string> {
+  const response = await start(t, cookie, pages);
+  expect(response.status).toBe(201);
+  return ((await response.json()) as { id: string }).id;
+}
+
+describe("bringing several pages", () => {
+  it("takes the pages one at a time and settles when the last one comes", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 2);
+
+    const first = await sendPage(t, ada, id, 1);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({
+      pageCount: 2,
+      status: "arriving",
+      pages: [{ number: 1, width: 1131, height: 1600 }],
+    });
+
+    const second = await sendPage(t, ada, id, 2);
+    expect(await second.json()).toMatchObject({ status: "arrived", pages: [{ number: 1 }, { number: 2 }] });
+
+    const image = await t.get(`/papers/${id}/pages/2/image`, ada);
+    expect(image.status).toBe(200);
+    expect(image.headers.get("Cache-Control")).toContain("private");
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(jpeg(2));
+    // The page and its ruled copy are both kept.
+    expect(await stored()).toHaveLength(4);
+  });
+
+  it("lets a page be sent again while the paper is arriving", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 2);
+
+    await sendPage(t, ada, id, 1, jpeg(1));
+    expect((await sendPage(t, ada, id, 1, jpeg(9))).status).toBe(200);
+    const image = await t.get(`/papers/${id}/pages/1/image`, ada);
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(jpeg(9));
+    expect(((await (await t.get(`/papers/${id}`, ada)).json()) as { pages: unknown[] }).pages).toHaveLength(
+      1,
+    );
+  });
+
+  it("carries on without the pages that never came, and then takes no more", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 3);
+
+    // Nothing has arrived yet: there is nothing to carry on with.
+    expect((await t.post(`/papers/${id}/carry-on`, {}, { Cookie: ada })).status).toBe(409);
+
+    await sendPage(t, ada, id, 1);
+    await sendPage(t, ada, id, 3);
+    const carried = await t.post(`/papers/${id}/carry-on`, {}, { Cookie: ada });
+    expect(await carried.json()).toMatchObject({ status: "arrived", pages: [{ number: 1 }, { number: 3 }] });
+
+    const late = await sendPage(t, ada, id, 2);
+    expect(late.status).toBe(409);
+    expect(await late.json()).toEqual({ error: "settled" });
+  });
+
+  it("refuses what is not a page of this paper", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 2);
+
+    expect((await sendPage(t, ada, id, 3)).status).toBe(400);
+    expect((await sendPage(t, ada, id, 0)).status).toBe(400);
+    const text = new Uint8Array(new TextEncoder().encode("%PDF-1.7 not an image"));
+    expect((await sendPage(t, ada, id, 1, text)).status).toBe(400);
+    expect((await sendPage(t, ada, id, 1, jpeg(1), text)).status).toBe(400);
+    expect(await stored()).toEqual([]);
+  });
+
+  it("keeps a paper to the student who brought it", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const bob = await t.signIn("bob@example.com");
+    const id = await paperOf(t, ada, 1);
+    await sendPage(t, ada, id, 1);
+
+    expect((await t.get(`/papers/${id}`, bob)).status).toBe(404);
+    expect((await t.get(`/papers/${id}/pages/1/image`, bob)).status).toBe(404);
+    expect((await sendPage(t, bob, id, 1)).status).toBe(404);
+    expect((await t.request(`/papers/${id}`, { method: "DELETE", headers: { Cookie: bob } })).status).toBe(
+      404,
+    );
+    expect((await t.get(`/papers/${id}`)).status).toBe(401);
+  });
+
+  it("deletes a paper with every image of it", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 2);
+    await sendPage(t, ada, id, 1);
+    expect(await stored()).toHaveLength(2);
+
+    const gone = await t.request(`/papers/${id}`, { method: "DELETE", headers: { Cookie: ada } });
+    expect(gone.status).toBe(200);
+    expect((await t.get(`/papers/${id}`, ada)).status).toBe(404);
+    expect(await stored()).toEqual([]);
+  });
+});
+
+describe("how many pages can be brought", () => {
+  it("refuses more pages in one go than the limit", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+
+    const tooMany = await start(t, ada, 41);
+    expect(tooMany.status).toBe(413);
+    expect(await tooMany.json()).toEqual({ error: "too_many_pages", max: 40 });
+    expect((await start(t, ada, 0)).status).toBe(400);
+    expect((await start(t, ada, 2.5)).status).toBe(400);
+  });
+
+  it("counts a day's pages by the student's own day, and deleting a paper does not hand them back", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+
+    const first = await paperOf(t, ada, 40);
+    await paperOf(t, ada, 40);
+    await paperOf(t, ada, 40);
+    await t.request(`/papers/${first}`, { method: "DELETE", headers: { Cookie: ada } });
+
+    const full = await start(t, ada, 1);
+    expect(full.status).toBe(429);
+    expect(await full.json()).toEqual({ error: "day_full", max: 120 });
+
+    // Another student has their own count.
+    const bob = await t.signIn("bob@example.com");
+    expect((await start(t, bob, 1)).status).toBe(201);
+
+    // The next day starts a new count.
+    t.advance(24 * 60 * 60 * 1000);
+    expect((await start(t, ada, 1)).status).toBe(201);
+  });
+});

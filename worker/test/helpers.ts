@@ -81,9 +81,17 @@ export const cookieOf = (response: Response) =>
 /** Empties every table and the file bucket, since storage is shared by the tests in a file. */
 export async function emptyDatabase() {
   await testEnv.DB.batch(
-    ["questions", "model_calls", "login_codes", "login_sends", "sessions", "users"].map((table) =>
-      testEnv.DB.prepare(`DELETE FROM ${table}`),
-    ),
+    [
+      "paper_pages",
+      "papers",
+      "page_days",
+      "questions",
+      "model_calls",
+      "login_codes",
+      "login_sends",
+      "sessions",
+      "users",
+    ].map((table) => testEnv.DB.prepare(`DELETE FROM ${table}`)),
   );
   const { objects } = await testEnv.FILES.list();
   if (objects.length > 0) await testEnv.FILES.delete(objects.map((object) => object.key));

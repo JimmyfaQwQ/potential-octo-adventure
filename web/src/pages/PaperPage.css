@@ -1,0 +1,156 @@
+/*
+ * The pages of a paper. Boards: TestBackUpload ("Pages so far" and its
+ * sheets) and UploadFail (the card that lists pages that did not arrive).
+ */
+
+.paper {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-page);
+}
+
+.paper-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.paper-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
+  font-size: 15px;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.paper-main {
+  width: 100%;
+  max-width: 960px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 32px 40px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Board: UploadFail. */
+.paper-missing {
+  max-width: 440px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.paper-missing-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.paper-missing-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid #efece4;
+  font-size: 15px;
+}
+
+.paper-arrived {
+  color: var(--color-text-secondary);
+}
+
+.paper-not-arrived {
+  color: #8c1d18;
+}
+
+.paper-missing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+/* Board: TestBackUpload, "Pages so far". */
+.paper-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.paper-pages-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.paper-sending {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+/* Empty between sendings. It stays in the page so that a screen reader hears
+   the next line put into it; it only gives up its row. */
+.paper-sending:empty {
+  margin-top: -12px;
+}
+
+.paper-sheets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.paper-sheet {
+  position: relative;
+  margin: 0;
+  width: 132px;
+}
+
+.paper-sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: 1px solid #d9d4c7;
+  border-radius: 4px;
+}
+
+.paper-sheet figcaption {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+/* The next page, on its way. */
+.paper-sheet-coming {
+  width: 132px;
+  height: 176px;
+  margin-bottom: 24px;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--color-control-border);
+  border-radius: 4px;
+}
+
+@media (max-width: 600px) {
+  .paper-main {
+    padding: 24px 20px 40px;
+  }
+}

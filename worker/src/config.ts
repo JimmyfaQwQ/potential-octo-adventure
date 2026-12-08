@@ -98,6 +98,14 @@ export interface Config {
      * hundreds of kilobytes.
      */
     maxPageBytes: number;
+    /**
+     * How many pages can be brought in one go, and in one of the student's
+     * days. Reading pages costs the pool money and is counted apart from
+     * "Show my working" (docs/decisions.md). Both are placeholders
+     * (docs/open.md): a paper is 13 to 25 pages.
+     */
+    maxPagesPerUpload: number;
+    maxPagesPerDay: number;
   };
 }
 
@@ -150,6 +158,11 @@ export function loadConfig(vars: ConfigVars): Config {
               .split(/[\s,]+/)
               .filter(Boolean),
     },
-    upload: { maxImageBytes: 8 * 1024 * 1024, maxPageBytes: 2 * 1024 * 1024 },
+    upload: {
+      maxImageBytes: 8 * 1024 * 1024,
+      maxPageBytes: 2 * 1024 * 1024,
+      maxPagesPerUpload: 40,
+      maxPagesPerDay: 120,
+    },
   };
 }

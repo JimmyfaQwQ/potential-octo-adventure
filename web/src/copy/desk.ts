@@ -2,7 +2,8 @@
  * Every sentence the desk and the question page show.
  *
  * `fromBoards` is copied word for word from the boards (PracticeHome,
- * UploadOpen, SettingsDelete) and must not be changed without asking.
+ * UploadOpen, SettingsDelete, UploadFail, TestBackUpload) and must not be
+ * changed without asking.
  *
  * `drafts` covers what the boards do not draw: deleting one question, an
  * upload that fails, and a desk or question that could not be loaded. They are first drafts waiting for review (PROGRESS.md,
@@ -12,7 +13,7 @@
 
 export const fromBoards = {
   desk: {
-    // The first three are not shown yet: see `firstMilestone` below.
+    // The first two are not shown yet: see `stepTwo` below.
     title: "Bring whatever you have",
     text: "One question or a whole paper, your working, a mark scheme. Photos or PDFs, all in one go. I'll sort out which is which.",
     choose: "Choose files",
@@ -22,24 +23,34 @@ export const fromBoards = {
     back: "‹ Your desk",
     photoLabel: "Your own photo of the question",
   },
+  /** Boards: TestBackUpload (the heading over the pages) and UploadFail (the rest). */
+  paper: {
+    pagesSoFar: "Pages so far",
+    missingTitle: (missing: number, total: number) => `${missing} of your ${total} pages didn't arrive`,
+    page: (number: number) => `Page ${number}`,
+    arrived: "arrived",
+    missing: "didn't arrive",
+    sendAgain: "Send them again",
+    carryOn: "Carry on without them",
+  },
   keepIt: "Keep it",
   goneForGood: "It is gone straight away and can't be brought back.",
 } as const;
 
 /**
- * What the desk says instead while the first milestone takes one photo of one
- * question. The boards' sentences above promise a whole paper, working, a
- * mark scheme and PDFs, none of which is built yet.
+ * What the desk says in step two, when it takes one question or a whole
+ * paper as photos or PDFs (docs/decisions.md, "第二步书桌的三句"). The boards'
+ * title and text above also promise the student's working, a mark scheme and
+ * sorting them apart, which are not built yet.
  *
- * TO REVERT: when those uploads exist, make Desk.tsx read `fromBoards.desk`
- * again and delete this block. PROGRESS.md lists every sentence changed this
- * way under "以后要改回画板原文的文案".
+ * TO REVERT: when those exist, make Desk.tsx read `fromBoards.desk` alone
+ * and delete this block. PROGRESS.md lists every sentence changed this way
+ * under "功能做出来后要改回画板原文的文案".
  */
-export const firstMilestone = {
+export const stepTwo = {
   desk: {
-    title: "Bring a question",
-    text: "Take a photo of the question you are working on and bring it here.",
-    choose: "Choose a photo",
+    title: "Bring a question or a paper",
+    text: "One question or a whole paper. Photos or PDFs, all in one go.",
   },
 } as const;
 
@@ -60,6 +71,22 @@ export const drafts = {
   notAnImage: "That file isn't a photo this page can open. Try a JPEG or a PNG.",
   tooLarge: "That photo is too large to send. Try a smaller one.",
   uploadFailed: "The photo didn't arrive, and nothing was saved. Try again.",
+  /** One of several chosen files is neither a photo the browser can open nor a PDF it can read. */
+  cannotOpen: "One of those files isn't a photo or a PDF this page can open. Try a JPEG, a PNG or a PDF.",
+  /** More pages chosen at once than the limit (docs/open.md). */
+  tooManyPages: (max: number) => `That is more than ${max} pages. Bring up to ${max} in one go.`,
+  /** The day's pages are used up (docs/decisions.md: read apart from "Show my working"). */
+  dayFull: "No more pages can be brought today. More tomorrow.",
+  /** A paper could not be started for another reason. */
+  pagesFailed: "The pages didn't arrive, and nothing was saved. Try again.",
+  /** What a screen reader hears while pages go out, and the line under the heading. */
+  sending: (page: number, total: number) => `Sending page ${page} of ${total}`,
+  /** The paper page's name in the browser tab. */
+  paperPageTitle: "Your pages",
+  /** A page thumbnail's accessible name. */
+  pageAlt: (number: number) => `Page ${number}`,
+  /** The paper's page could not be loaded. */
+  paperFailed: "These pages could not be opened. They are still saved. Check your connection and try again.",
   deleteFailed: "The question could not be deleted. It is still on your desk. Try again.",
   /** The desk's list did not arrive (PROGRESS.md, interface review, item 2). */
   deskFailed:

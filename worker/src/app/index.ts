@@ -3,6 +3,7 @@ import type { Config } from "../config";
 import type { Ports } from "../ports";
 import { createAuthRoutes } from "./auth";
 import { createModelEntry } from "./model-entry";
+import { createPaperRoutes } from "./papers";
 import { createQuestionRoutes } from "./questions";
 
 /**
@@ -58,6 +59,7 @@ export function createApp({
         now,
       }),
     )
+    .route("/papers", createPaperRoutes({ db: ports.db, files: ports.files, jobs: ports.jobs, config, now }))
     .notFound((c) => c.json({ error: "not_found" as const }, 404));
 }
 

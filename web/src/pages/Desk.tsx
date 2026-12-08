@@ -1,17 +1,19 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api";
+import { CannotOpen, isOnePhoto, openFiles } from "../bring/pages";
+import { startSending } from "../bring/sending";
 import { SiteNote } from "../components/SiteNote";
 import { PRODUCT_NAME } from "../config";
-import { drafts, firstMilestone, fromBoards } from "../copy/desk";
+import { drafts, fromBoards, stepTwo } from "../copy/desk";
 import { fromBoards as signInCopy } from "../copy/sign-in";
 import { usePageTitle } from "../page-title";
 import { NotAnImage, prepareImage } from "../prepare-image";
 import { useSession } from "../session";
 import "./Desk.css";
 
-// The boards' own sentences come back when whole papers and mark schemes can be brought.
-const copy = { ...fromBoards.desk, ...firstMilestone.desk };
+// The boards' own title and text come back when working and mark schemes can be brought too.
+const copy = { ...fromBoards.desk, ...stepTwo.desk };
 
 interface DeskQuestion {
   id: string;
@@ -41,8 +43,10 @@ export function momentOf(time: number): string {
 }
 
 /**
- * Board: PracticeHome ("Practice: your desk"), cut down to the first
- * milestone: one upload door and the list "On your desk".
+ * Board: PracticeHome ("Practice: your desk"), cut down to what is built:
+ * one upload door and the list "On your desk". One photo is one question
+ * and opens at once; several files, or a PDF, are the pages of a paper and
+ * go to the paper's own page (PaperPage).
  *
  * Left out because their features are not built yet: the Practice / Learn /
  * You navigation, the QR code, and the sections "With your teacher", "Saved
@@ -78,12 +82,18 @@ export function Desk() {
   }, [load]);
 
   async function bring(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const chosen = [...(event.target.files ?? [])];
     event.target.value = ""; // so choosing the same file again still fires
+    const file = chosen[0];
     if (!file) return;
 
     setBusy(true);
     setNote(undefined);
+    if (!isOnePhoto(chosen)) {
+      await bringPages(chosen);
+      setBusy(false);
+      return;
+    }
     try {
       const photo = await prepareImage(file);
       // The body is the photo itself, so this call does not go through the typed client.
@@ -109,6 +119,28 @@ export function Desk() {
       setNote(error instanceof NotAnImage ? drafts.notAnImage : drafts.uploadFailed);
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Several files, or a PDF: the pages of a paper. They are sent from the paper's own page. */
+  async function bringPages(chosen: File[]) {
+    try {
+      const sources = await openFiles(chosen);
+      const pages = sources.reduce((sum, source) => sum + source.pages, 0);
+      const response = await api.papers.$post({ json: { pages } });
+      if (response.status === 201) {
+        const { id } = await response.json();
+        startSending(id, sources);
+        navigate(`/papers/${id}`);
+        return;
+      }
+      if (response.status === 413) {
+        setNote(drafts.tooManyPages(((await response.json()) as { max: number }).max));
+      } else {
+        setNote(response.status === 429 ? drafts.dayFull : drafts.pagesFailed);
+      }
+    } catch (error) {
+      setNote(error instanceof CannotOpen ? drafts.cannotOpen : drafts.pagesFailed);
     }
   }
 
@@ -171,7 +203,14 @@ export function Desk() {
             >
               {copy.choose}
             </button>
-            <input ref={picker} type="file" accept="image/*" hidden onChange={bring} />
+            <input
+              ref={picker}
+              type="file"
+              accept="image/*,application/pdf"
+              multiple
+              hidden
+              onChange={bring}
+            />
           </div>
           {note && <SiteNote>{note}</SiteNote>}
         </section>
