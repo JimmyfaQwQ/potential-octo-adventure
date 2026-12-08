@@ -1,16 +1,30 @@
 /*
- * The pages of a paper. Boards: TestBackUpload ("Pages so far" and its
- * sheets) and UploadFail (the card that lists pages that did not arrive).
+ * The pages of a paper. Boards: TestBackUpload (the pages as they arrive),
+ * UploadFail (pages that did not arrive), CantRead (no question found),
+ * WholeSplit (the cut screen) and WholePickThin (a kept paper's list).
+ *
+ * From the first page arriving to "Looks right" the screen is two columns
+ * that keep their place: the pages on the left, what is happening to them
+ * on the right. Each scrolls inside itself and the page does not scroll, so
+ * nothing the student has to press is ever several screens down. The boards
+ * draw these screens as pages that scroll, with six pages on them; a real
+ * paper has 13 to 25.
  */
 
 .paper {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--color-page);
 }
 
+/* The two-column screens fill the window exactly. */
+.paper-fixed {
+  height: 100dvh;
+}
+
 .paper-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -29,19 +43,170 @@
   text-decoration: none;
 }
 
-.paper-main {
-  width: 100%;
-  max-width: 960px;
-  box-sizing: border-box;
-  margin: 0 auto;
-  padding: 32px 40px 56px;
+.paper-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* The left column: the pages. Two across. */
+.paper-pages {
+  flex: 0 0 340px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  border-right: 1px solid var(--color-divider);
+}
+
+.paper-pages-head {
+  flex-shrink: 0;
+  padding: 20px 24px 6px;
+}
+
+.paper-pages-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+/* While the pages go out: one plain line, where "Reading your pages" comes next. */
+.paper-sending {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  margin: 24px 0 0;
+  min-height: 48px;
+  font-size: 15px;
+  color: var(--color-text-secondary);
+}
+
+.paper-sheets {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 24px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 14px 12px;
+}
+
+.paper-sheets:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: -2px;
+}
+
+.paper-sheet {
+  flex: 0 0 132px;
+  margin: 0;
+}
+
+.paper-sheet-frame {
+  position: relative;
+}
+
+.paper-sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: 1px solid #d5d0c3;
+  border-radius: 6px;
+}
+
+.paper-sheet figcaption {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+/* The next page, on its way. */
+.paper-sheet-coming {
+  flex: 0 0 132px;
+  aspect-ratio: 132 / 186;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--color-control-border);
+  border-radius: 6px;
+}
+
+/* Board: WholeSplit. Where one question ends and the next begins. */
+.cut-line {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  border-top: 2px dashed var(--color-companion);
+}
+
+.cut-line-label {
+  position: absolute;
+  left: 12px;
+  top: 2px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--color-companion-text);
+  background: var(--color-surface);
+}
+
+/* The right column: what is happening to the pages. */
+.paper-side {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.paper-side > * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 860px;
+  padding-left: 40px;
+  padding-right: 40px;
+}
+
+.paper-side-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 20px;
+  padding-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.paper-side-scroll:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: -2px;
+}
+
+/* While the pages are read: the companion's dot and one line, as on the
+   question page (board: PracticeReading). */
+.paper-reading {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 0 0;
+  min-height: 48px;
+  color: var(--color-companion-text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.paper-reading-dot {
+  width: 32px;
+  height: 32px;
 }
 
 /* Board: UploadFail. */
 .paper-missing {
+  flex-shrink: 0;
   max-width: 440px;
   background: var(--color-surface);
   border: 1px solid var(--color-divider);
@@ -83,103 +248,9 @@
   gap: 8px 16px;
 }
 
-/* Board: TestBackUpload, "Pages so far". */
-.paper-pages {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.paper-pages-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-}
-
-.paper-sending {
-  margin: 0;
-  font-size: 14px;
-  color: var(--color-text-secondary);
-}
-
-/* Empty between sendings. It stays in the page so that a screen reader hears
-   the next line put into it; it only gives up its row. */
-.paper-sending:empty {
-  margin-top: -12px;
-}
-
-.paper-sheets {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 14px;
-}
-
-.paper-sheet {
-  position: relative;
-  margin: 0;
-  width: 132px;
-}
-
-.paper-sheet img {
-  display: block;
-  width: 100%;
-  height: auto;
-  box-sizing: border-box;
-  background: var(--color-surface);
-  border: 1px solid #d9d4c7;
-  border-radius: 4px;
-}
-
-.paper-sheet figcaption {
-  margin-top: 4px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-/* The next page, on its way. */
-.paper-sheet-coming {
-  width: 132px;
-  height: 176px;
-  margin-bottom: 24px;
-  box-sizing: border-box;
-  border: 1.5px dashed var(--color-control-border);
-  border-radius: 4px;
-}
-
-@media (max-width: 600px) {
-  .paper-main {
-    padding: 24px 20px 40px;
-  }
-}
-
-/* While the pages are read: the companion's dot and one line, as on the
-   question page (board: PracticeReading). */
-.paper-reading {
-  align-self: flex-start;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  min-height: 48px;
-  padding: 0 18px 0 8px;
-  border-radius: 999px;
-  border: 1px solid var(--color-companion-border);
-  background: var(--color-companion-surface);
-  color: var(--color-companion-text);
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.paper-reading-dot {
-  width: 32px;
-  height: 32px;
-}
-
 /* Board: CantRead. The companion speaks. */
 .paper-cant-read {
+  flex-shrink: 0;
   max-width: 440px;
   background: var(--color-companion-surface);
   border: 1px solid var(--color-companion-border);
@@ -253,13 +324,10 @@
   outline-offset: 2px;
 }
 
-/* Board: WholeSplit, the cut screen. */
-.paper-main:has(.cut-head) {
-  max-width: 1100px;
+/* Board: WholeSplit, the cut screen: its head, its list, its foot. */
+.cut-head {
+  flex-shrink: 0;
   padding-top: 24px;
-  /* The bar at the bottom brings its own space. */
-  padding-bottom: 0;
-  gap: 22px;
 }
 
 .cut-dot {
@@ -282,69 +350,8 @@
   color: var(--color-text-soft);
 }
 
-.cut-body {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px;
-  align-items: flex-start;
-}
-
-.cut-pages {
-  flex: 0 1 300px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.cut-page {
-  margin: 0;
-  width: 132px;
-}
-
-.cut-page figcaption {
-  margin-top: 4px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-
-.cut-sheet {
-  position: relative;
-}
-
-.cut-sheet img {
-  display: block;
-  width: 100%;
-  height: auto;
-  box-sizing: border-box;
-  background: var(--color-surface);
-  border: 1px solid #d5d0c3;
-  border-radius: 6px;
-}
-
-/* Where one question ends and the next begins. */
-.cut-line {
-  position: absolute;
-  left: -6px;
-  right: -6px;
-  border-top: 2px dashed var(--color-companion);
-}
-
-.cut-line-label {
-  position: absolute;
-  left: 12px;
-  top: 2px;
-  padding: 0 4px;
-  font-size: 11px;
-  line-height: 1.4;
-  white-space: nowrap;
-  color: var(--color-companion-text);
-  background: var(--color-surface);
-}
-
 .cut-list {
-  flex: 1 1 480px;
-  min-width: 0;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -423,25 +430,16 @@
   color: var(--color-text-secondary);
 }
 
-/*
- * The paper's name and "Looks right" stay at the bottom of the screen while
- * the pages and the list scroll above them. On the board they sit under the
- * pages, which works for the six pages drawn there; a real paper has 13 to
- * 25, and the button would be several screens down.
- */
+/* The paper's name and "Looks right": always at the bottom of the column. */
 .cut-foot {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 16px 24px;
-  /* A little wider than the column, to cover the cut lines, which reach past the pages' edges. */
-  margin: 0 -8px;
-  padding: 16px 8px 20px;
+  padding-top: 16px;
+  padding-bottom: 20px;
   border-top: 1px solid var(--color-divider);
-  background: var(--color-page);
 }
 
 .cut-name {
@@ -469,7 +467,18 @@
   background: var(--color-surface);
 }
 
-/* A kept paper: its questions in the paper's order (board: WholePickThin). */
+/* A kept paper: its questions in the paper's order (board: WholePickThin). An ordinary page. */
+.paper-main {
+  width: 100%;
+  max-width: 960px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 32px 40px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
 .paper-kept {
   display: flex;
   flex-direction: column;
@@ -500,4 +509,85 @@
 .paper-kept-row:focus-visible {
   outline: 2px solid var(--color-companion);
   outline-offset: 2px;
+}
+
+/*
+ * Narrow screens: the pages become one row across the top that scrolls
+ * sideways, and the right column goes under it. Both still keep their
+ * place, and the foot still sits at the bottom of the screen.
+ */
+@media (max-width: 799px) {
+  .paper-body {
+    flex-direction: column;
+  }
+
+  .paper-pages {
+    flex: 0 0 auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .paper-pages-head {
+    padding: 12px 20px 4px;
+  }
+
+  .paper-sending,
+  .paper-reading {
+    margin-top: 12px;
+  }
+
+  .paper-sheets {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px 20px 12px;
+  }
+
+  .paper-sheet,
+  .paper-sheet-coming {
+    flex-basis: 104px;
+  }
+
+  .paper-side > * {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .cut-head {
+    padding-top: 16px;
+  }
+
+  .cut-dot {
+    width: 28px;
+    height: 28px;
+  }
+
+  .cut-title {
+    font-size: 22px;
+  }
+
+  .cut-text {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+
+  .paper-side-scroll {
+    padding-top: 14px;
+    padding-bottom: 16px;
+  }
+
+  .cut-foot {
+    gap: 10px 16px;
+    padding-top: 12px;
+    padding-bottom: 14px;
+  }
+
+  .cut-name input {
+    min-height: 48px;
+  }
+
+  .paper-main {
+    padding: 24px 20px 40px;
+  }
 }

@@ -122,6 +122,8 @@ export const drafts = {
   unsureSeveral: (count: number) => `I'm unsure about ${count}.`,
   /** "Looks right" did not go through. */
   keepFailed: "The paper could not be kept, and your pages are still here. Try again.",
+  /** Over the pages once they are all in, where "Pages so far" was while they arrived. */
+  pagesCount: (pages: number) => `${pages} ${pages === 1 ? "page" : "pages"}`,
   /** The paper page's name in the browser tab. */
   paperPageTitle: "Your pages",
   /** A page thumbnail's accessible name. */

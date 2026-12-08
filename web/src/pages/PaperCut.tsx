@@ -1,11 +1,30 @@
 import { useMemo, useState } from "react";
 import { api } from "../api";
 import { questionImage, type Strip } from "../bring/crop";
-import { SiteNote } from "../components/SiteNote";
 import { drafts, fromBoards } from "../copy/desk";
 import { dateOf } from "./Desk";
 
 const copy = fromBoards.cut;
+
+/**
+ * The cut screen. Board: WholeSplit ("Whole paper 1: where it was cut").
+ *
+ * The pages are shown small with a dashed line where one question ends and
+ * the next begins, beside the list of questions. Where the model was unsure
+ * whether two blocks are one question or two, the student says which; that
+ * is the only thing asked (docs/spec.md, "只问拿不准的那一处"). "Looks right"
+ * cuts each question's picture out of the pages, sends them, and keeps the
+ * paper under its name.
+ *
+ * This file holds the screen's state (`useCut`) and its three pieces. The
+ * paper's page (PaperPage) places them: the head and the list in its right
+ * column, the foot under them, and the cut lines on the pages in its left
+ * column, which is why the state lives in a hook and not in one component.
+ *
+ * Left out, with step two: the navigation in the board's header, and the
+ * four ways of using a paper that the board's button leads to
+ * (docs/decisions.md, "推进").
+ */
 
 export interface CutQuestion {
   number: string;
@@ -16,23 +35,31 @@ export interface CutQuestion {
   unsure: boolean;
 }
 
-interface Props {
-  paper: {
-    id: string;
-    createdAt: number;
-    pages: { number: number; width: number; height: number }[];
-    questions: CutQuestion[];
-  };
-  /** Called with the backend's description of the paper once it is kept. */
-  onKept: (kept: unknown) => void;
-}
-
 /** A question as it stands on this screen, after the student's answers. */
-interface Standing extends CutQuestion {
+export interface Standing extends CutQuestion {
   /** Its place in the model's list, to record an answer against and to tell rows apart. */
   source: number;
   /** True while the student has not yet said whether it is one with the question before it. */
   asked: boolean;
+}
+
+export interface Cut {
+  /** The questions as they stand: two blocks the student called one are joined. */
+  questions: Standing[];
+  /** How many "one question, or two?" are still unanswered. */
+  asking: number;
+  answer: (source: number, said: "one" | "two") => void;
+  name: string;
+  setName: (name: string) => void;
+  keep: () => Promise<void>;
+  busy: boolean;
+  failed: boolean;
+}
+
+interface CutPaper {
+  id: string;
+  createdAt: number;
+  questions: CutQuestion[];
 }
 
 /** How many rows of the list are shown before "and N more, no problems". */
@@ -47,30 +74,22 @@ function where(strips: readonly Strip[]): string {
 }
 
 /**
- * Board: WholeSplit ("Whole paper 1: where it was cut").
- *
- * The pages are shown small with a dashed line where one question ends and
- * the next begins, beside the list of questions. Where the model was unsure
- * whether two blocks are one question or two, the student says which; that
- * is the only thing asked (docs/spec.md, "只问拿不准的那一处"). "Looks right"
- * cuts each question's picture out of the pages, sends them, and keeps the
- * paper under its name.
- *
- * Left out, with step two: the navigation in the board's header, and the
- * four ways of using a paper that the board's button leads to
- * (docs/decisions.md, "推进").
+ * The state of the cut screen for `paper`. It is safe to call before the
+ * paper has loaded or while it has nothing to cut: the list is then empty.
+ * `onKept` is called with the backend's description of the paper once it is kept.
  */
-export function PaperCut({ paper, onKept }: Props) {
+export function useCut(paper: CutPaper | undefined, onKept: (kept: unknown) => void): Cut {
   /** What the student said about each unsure question, by its place in the model's list. */
   const [answers, setAnswers] = useState<Record<number, "one" | "two">>({});
-  const [name, setName] = useState(() => copy.defaultName(dateOf(paper.createdAt)));
+  /** Undefined until the student types one: the default is made from the paper's date. */
+  const [typedName, setName] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  // The questions as they stand: two blocks the student called one are joined.
+  const found = paper?.questions;
   const questions = useMemo(() => {
     const joined: Standing[] = [];
-    paper.questions.forEach((question, index) => {
+    (found ?? []).forEach((question, index) => {
       const before = joined.at(-1);
       if (question.unsure && answers[index] === "one" && before) {
         before.strips = [...before.strips, ...question.strips];
@@ -88,11 +107,12 @@ export function PaperCut({ paper, onKept }: Props) {
       });
     });
     return joined;
-  }, [paper.questions, answers]);
+  }, [found, answers]);
 
-  const asking = questions.filter((question) => question.asked).length;
+  const defaultName = paper ? copy.defaultName(dateOf(paper.createdAt)) : "";
 
   async function keep() {
+    if (!paper) return;
     setBusy(true);
     setFailed(false);
     try {
@@ -112,10 +132,7 @@ export function PaperCut({ paper, onKept }: Props) {
       const kept = await api.papers[":id"].keep.$post({
         param: { id: paper.id },
         // A name wiped out goes back to the default: a paper always has one.
-        json: {
-          name: name.trim() || copy.defaultName(dateOf(paper.createdAt)),
-          questions: questions.length,
-        },
+        json: { name: typedName?.trim() || defaultName, questions: questions.length },
       });
       if (!kept.ok) throw new Error(`keep: ${kept.status}`);
       onKept(await kept.json());
@@ -125,111 +142,110 @@ export function PaperCut({ paper, onKept }: Props) {
     }
   }
 
-  // The rows to show: the first few, and any further one that asks something.
+  return {
+    questions,
+    asking: questions.filter((question) => question.asked).length,
+    answer: (source, said) => setAnswers((current) => ({ ...current, [source]: said })),
+    name: typedName ?? defaultName,
+    setName,
+    keep,
+    busy,
+    failed,
+  };
+}
+
+/** Where the cut lines fall on one page: at the start of every question but the first. */
+export function cutLinesOn(questions: readonly Standing[], page: number) {
+  return questions.flatMap((question, index) => {
+    const before = questions[index - 1];
+    const start = question.strips[0];
+    if (!before || !start || start.page !== page) return [];
+    return [
+      {
+        key: question.source,
+        /** Ruler marks from the top of the page, which are also percent of its height. */
+        top: start.from,
+        label: `${copy.between(before.number, question.number)}${question.asked ? " ?" : ""}`,
+      },
+    ];
+  });
+}
+
+/** The companion's dot, what it found, and what it asks the student to check. */
+export function CutHead({ cut, pages }: { cut: Cut; pages: number }) {
+  return (
+    <div className="cut-head">
+      <span className="companion-dot cut-dot" aria-hidden="true" />
+      <h1 className="cut-title">{copy.found(cut.questions.length, pages)}</h1>
+      <p className="cut-text">
+        {copy.check}
+        {cut.asking === 1 && ` ${copy.unsureOne}`}
+        {cut.asking > 1 && ` ${drafts.unsureSeveral(cut.asking)}`}
+      </p>
+    </div>
+  );
+}
+
+/** The questions: the first few, and any further one that asks something. */
+export function CutList({ cut }: { cut: Cut }) {
+  const { questions } = cut;
   const shown = questions
     .map((question, index) => ({ question, index, next: questions[index + 1] }))
     .filter(({ index, next }) => index < ROWS_SHOWN || next?.asked);
   const more = questions.length - shown.length;
 
   return (
-    <>
-      <div className="cut-head">
-        <span className="companion-dot cut-dot" aria-hidden="true" />
-        <h1 className="cut-title">{copy.found(questions.length, paper.pages.length)}</h1>
-        <p className="cut-text">
-          {copy.check}
-          {asking === 1 && ` ${copy.unsureOne}`}
-          {asking > 1 && ` ${drafts.unsureSeveral(asking)}`}
-        </p>
-      </div>
-
-      <div className="cut-body">
-        <div className="cut-pages">
-          {paper.pages.map((page) => (
-            <figure className="cut-page" key={page.number}>
-              <div className="cut-sheet">
-                <img
-                  src={`/api/papers/${paper.id}/pages/${page.number}/image`}
-                  alt={drafts.pageAlt(page.number)}
-                  width={page.width}
-                  height={page.height}
-                  loading="lazy"
-                />
-                {questions.map((question, index) => {
-                  const before = questions[index - 1];
-                  const start = question.strips[0];
-                  if (!before || !start || start.page !== page.number) return null;
-                  return (
-                    <span className="cut-line" style={{ top: `${start.from}%` }} key={question.source}>
-                      <span className="cut-line-label">
-                        {copy.between(before.number, question.number)}
-                        {question.asked && " ?"}
-                      </span>
-                    </span>
-                  );
-                })}
-              </div>
-              <figcaption>{copy.pageLabel(page.number)}</figcaption>
-            </figure>
-          ))}
+    <div className="cut-list">
+      {shown.map(({ question, next }) => (
+        <div className={next?.asked ? "cut-row cut-row-asking" : "cut-row"} key={question.source}>
+          <span className="cut-row-number">{question.number}</span>
+          <span className="cut-row-words">{question.words}…</span>
+          <span className="cut-row-facts">
+            {question.marks !== null && `${copy.marks(question.marks)} · `}
+            {where(question.strips)}
+          </span>
+          {next?.asked && (
+            <span className="cut-ask">
+              {copy.ask(question.number, next.number)}{" "}
+              <button type="button" onClick={() => cut.answer(next.source, "one")}>
+                {copy.one}
+              </button>
+              <button type="button" onClick={() => cut.answer(next.source, "two")}>
+                {copy.two}
+              </button>
+            </span>
+          )}
         </div>
+      ))}
+      {more > 0 && <div className="cut-more">{copy.more(more)}</div>}
+    </div>
+  );
+}
 
-        <div className="cut-list">
-          {shown.map(({ question, next }) => (
-            <div className={next?.asked ? "cut-row cut-row-asking" : "cut-row"} key={question.source}>
-              <span className="cut-row-number">{question.number}</span>
-              <span className="cut-row-words">{question.words}…</span>
-              <span className="cut-row-facts">
-                {question.marks !== null && `${copy.marks(question.marks)} · `}
-                {where(question.strips)}
-              </span>
-              {next?.asked && (
-                <span className="cut-ask">
-                  {copy.ask(question.number, next.number)}{" "}
-                  <button
-                    type="button"
-                    onClick={() => setAnswers((current) => ({ ...current, [next.source]: "one" }))}
-                  >
-                    {copy.one}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAnswers((current) => ({ ...current, [next.source]: "two" }))}
-                  >
-                    {copy.two}
-                  </button>
-                </span>
-              )}
-            </div>
-          ))}
-          {more > 0 && <div className="cut-more">{copy.more(more)}</div>}
-        </div>
+/** The paper's name and "Looks right". */
+export function CutFoot({ cut }: { cut: Cut }) {
+  return (
+    <div className="cut-foot">
+      <div className="cut-name">
+        <label htmlFor="paper-name">{copy.nameLabel}</label>
+        <input
+          id="paper-name"
+          type="text"
+          maxLength={80}
+          value={cut.name}
+          onChange={(event) => cut.setName(event.target.value)}
+        />
       </div>
-
-      {failed && <SiteNote>{drafts.keepFailed}</SiteNote>}
-
-      <div className="cut-foot">
-        <div className="cut-name">
-          <label htmlFor="paper-name">{copy.nameLabel}</label>
-          <input
-            id="paper-name"
-            type="text"
-            maxLength={80}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-        {/* It waits for every "one or two?" to be answered (docs/open.md lists the board's slip here). */}
-        <button
-          className="button-primary"
-          type="button"
-          disabled={busy || asking > 0}
-          aria-busy={busy}
-          onClick={() => void keep()}
-        >
-          {copy.looksRight}
-        </button>
-      </div>
-    </>
+      {/* It waits for every "one or two?" to be answered (docs/open.md lists the board's slip here). */}
+      <button
+        className="button-primary"
+        type="button"
+        disabled={cut.busy || cut.asking > 0}
+        aria-busy={cut.busy}
+        onClick={() => void cut.keep()}
+      >
+        {copy.looksRight}
+      </button>
+    </div>
   );
 }

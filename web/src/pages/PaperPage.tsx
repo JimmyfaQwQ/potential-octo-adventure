@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api";
 import { bringQuestion, questionImage, type Strip } from "../bring/crop";
@@ -7,7 +7,7 @@ import { SiteNote } from "../components/SiteNote";
 import { drafts, fromBoards } from "../copy/desk";
 import { changedFromBoards, fromBoards as practiceCopy } from "../copy/practice";
 import { usePageTitle } from "../page-title";
-import { type CutQuestion, PaperCut } from "./PaperCut";
+import { CutFoot, CutHead, CutList, type CutQuestion, cutLinesOn, useCut } from "./PaperCut";
 import "./PaperPage.css";
 
 const copy = fromBoards.paper;
@@ -39,22 +39,24 @@ const opening = new Set<string>();
 /**
  * The pages a student brought in one go (docs/milestones.md, step two).
  *
- * While the pages go out, each appears under "Pages so far" as it arrives
- * (board: TestBackUpload). When some did not arrive, the card from the board
- * UploadFail lists every page and offers to send the missing ones again or
- * to carry on without them.
+ * From the first page arriving to "Looks right" the screen has two columns
+ * that keep their place, and the page itself does not scroll
+ * (docs/decisions.md, "第二步的界面"). On the left are the pages, small,
+ * scrolling inside their column; a page appears there as it arrives (board:
+ * TestBackUpload). On the right is what is happening to them:
  *
- * Once the pages are settled the backend reads them, and this page waits:
+ * - some did not arrive: the card from the board UploadFail, which lists
+ *   every page and offers to send the missing ones again or to carry on;
+ * - they are being read: the companion's dot and one line;
  * - one question found: it is put on the desk and opened at once, as a
  *   single photo would be;
  * - none found: the card from the board CantRead;
- * - the reading did not finish: the site says so and offers another try.
+ * - the reading did not finish: the site says so and offers another try;
+ * - several found: the cut screen (PaperCut), whose list scrolls inside the
+ *   column, over the paper's name and "Looks right" at the bottom.
  *
- * - several found: the cut screen (PaperCut), where the student checks the
- *   cuts and keeps the paper.
- *
- * A kept paper is the list of its questions in the paper's order (board:
- * WholePickThin, its list); each opens the question page.
+ * A kept paper is something else: the list of its questions in the paper's
+ * order (board: WholePickThin, its list), an ordinary page that scrolls.
  */
 export function PaperPage() {
   const { id } = useParams();
@@ -64,6 +66,7 @@ export function PaperPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
+  const cut = useCut(paper?.status === "cut" ? paper : undefined, (kept) => setPaper(kept as Paper));
   usePageTitle(paper?.name ?? drafts.paperPageTitle);
 
   const load = useCallback(async () => {
@@ -85,6 +88,17 @@ export function PaperPage() {
   useEffect(() => {
     void load();
   }, [load, landed, going]);
+
+  // While pages arrive, the newest is scrolled into view in the pages' column.
+  const sheets = useRef<HTMLDivElement>(null);
+  const shown = paper?.pages.length ?? 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `shown` is what says a page was added
+  useEffect(() => {
+    const column = sheets.current;
+    if (!column) return;
+    // Once they are all in, the column goes back to the first page.
+    column.scrollTo(going ? { top: column.scrollHeight, left: column.scrollWidth } : { top: 0, left: 0 });
+  }, [shown, going]);
 
   // While the pages are being read, ask again every so often.
   const reading = paper?.status === "arrived" || paper?.status === "reading";
@@ -154,146 +168,19 @@ export function PaperPage() {
   const wholePages = (pages: Paper["pages"]): Strip[][] =>
     pages.map((page) => [{ page: page.number, from: 0, to: 100 }]);
 
-  const total = paper?.pageCount ?? sending?.total ?? 0;
-  // What the backend listed, and what this tab has seen arrive since: the
-  // list is a moment behind the sending, and a page must not be called
-  // missing in between.
-  const here = new Set([...(paper?.pages.map((page) => page.number) ?? []), ...(sending?.arrived ?? [])]);
-  const missing = Array.from({ length: total }, (_, index) => index + 1).filter(
-    (number) => !here.has(number),
+  const back = (
+    <header className="paper-header">
+      <Link className="paper-back" to="/desk">
+        {fromBoards.question.back}
+      </Link>
+    </header>
   );
-  // Some pages are missing and nothing is on its way: say so, as the board does.
-  const stalled = paper?.status === "arriving" && !going && missing.length > 0;
-  const cutting = paper?.status === "cut" && paper.questions.length > 1;
 
-  return (
-    <div className="paper">
-      <header className="paper-header">
-        <Link className="paper-back" to="/desk">
-          {fromBoards.question.back}
-        </Link>
-      </header>
-      <main className="paper-main">
-        {loadFailed && (
-          <SiteNote
-            action={
-              <button className="button-quiet" type="button" onClick={() => void load()}>
-                {drafts.tryAgain}
-              </button>
-            }
-          >
-            {drafts.paperFailed}
-          </SiteNote>
-        )}
-
-        {stalled && id && (
-          <section className="paper-missing" aria-labelledby="missing-title">
-            <h1 className="paper-missing-title" id="missing-title">
-              {copy.missingTitle(missing.length, total)}
-            </h1>
-            <div>
-              {Array.from({ length: total }, (_, index) => index + 1).map((number) => (
-                <div className="paper-missing-row" key={number}>
-                  <span>{copy.page(number)}</span>
-                  <span className={here.has(number) ? "paper-arrived" : "paper-not-arrived"}>
-                    {here.has(number) ? copy.arrived : copy.missing}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="paper-missing-actions">
-              {canSendAgain(id) && (
-                <button className="button-primary" type="button" onClick={() => sendAgain(id)}>
-                  {copy.sendAgain}
-                </button>
-              )}
-              {here.size > 0 && (
-                <button
-                  className="link-quiet"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void post("carry-on")}
-                >
-                  {copy.carryOn}
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* Reading, and the moment after one question was found while it is put on the desk. */}
-        {(reading || (only && !openFailed)) && (
-          <p className="paper-reading" role="status">
-            <span className="companion-dot paper-reading-dot" aria-hidden="true" />
-            {drafts.readingPages}
-          </p>
-        )}
-
-        {paper?.status === "unread" && (
-          <SiteNote
-            action={
-              <button
-                className="button-quiet"
-                type="button"
-                disabled={busy}
-                onClick={() => void post("read")}
-              >
-                {practiceCopy.readFail.tryAgain}
-              </button>
-            }
-          >
-            {changedFromBoards.readFail}
-          </SiteNote>
-        )}
-
-        {openFailed && paper && (
-          <SiteNote
-            action={
-              <button
-                className="button-quiet"
-                type="button"
-                disabled={busy}
-                onClick={() => void open(paper.id, only ? [only.strips] : wholePages(paper.pages))}
-              >
-                {drafts.tryAgain}
-              </button>
-            }
-          >
-            {drafts.openFailed}
-          </SiteNote>
-        )}
-
-        {paper?.status === "none" && (
-          <section className="paper-cant-read" aria-label="Companion">
-            <div className="paper-cant-read-line">
-              <span className="companion-dot paper-cant-read-dot" aria-hidden="true" />
-              <p>{paper.pages.length === 1 ? fromBoards.cantRead.notFound : drafts.cantReadPages}</p>
-            </div>
-            <p>{fromBoards.cantRead.asItIs}</p>
-            <div className="paper-cant-read-actions">
-              <button
-                className="paper-cant-read-again"
-                type="button"
-                disabled={busy}
-                onClick={() => void takeAgain()}
-              >
-                {fromBoards.cantRead.again}
-              </button>
-              <button
-                className="paper-cant-read-open"
-                type="button"
-                disabled={busy}
-                onClick={() => void open(paper.id, wholePages(paper.pages))}
-              >
-                {fromBoards.cantRead.open}
-              </button>
-            </div>
-          </section>
-        )}
-
-        {paper && cutting && <PaperCut paper={paper} onKept={(kept) => setPaper(kept as Paper)} />}
-
-        {paper?.status === "kept" && (
+  if (paper?.status === "kept") {
+    return (
+      <div className="paper">
+        {back}
+        <main className="paper-main">
           <section className="paper-kept" aria-labelledby="paper-name-title">
             <h1 className="paper-kept-title" id="paper-name-title">
               {paper.name}
@@ -310,20 +197,41 @@ export function PaperPage() {
               ))}
             </div>
           </section>
-        )}
+        </main>
+      </div>
+    );
+  }
 
-        {paper && !cutting && paper.status !== "kept" && (
-          <section className="paper-pages" aria-labelledby="pages-so-far">
-            <h2 className="paper-pages-title" id="pages-so-far">
-              {copy.pagesSoFar}
+  const total = paper?.pageCount ?? sending?.total ?? 0;
+  // What the backend listed, and what this tab has seen arrive since: the
+  // list is a moment behind the sending, and a page must not be called
+  // missing in between.
+  const here = new Set([...(paper?.pages.map((page) => page.number) ?? []), ...(sending?.arrived ?? [])]);
+  const missing = Array.from({ length: total }, (_, index) => index + 1).filter(
+    (number) => !here.has(number),
+  );
+  // Some pages are missing and nothing is on its way: say so, as the board does.
+  const stalled = paper?.status === "arriving" && !going && missing.length > 0;
+  const cutting = paper?.status === "cut" && paper.questions.length > 1;
+
+  return (
+    <div className="paper paper-fixed">
+      {back}
+      <div className="paper-body">
+        <section className="paper-pages" aria-labelledby="pages-title">
+          <div className="paper-pages-head">
+            <h2 className="paper-pages-title" id="pages-title">
+              {/* "Pages so far" while they arrive; how many there are once the set is settled. */}
+              {!paper || paper.status === "arriving"
+                ? copy.pagesSoFar
+                : drafts.pagesCount(paper.pages.length)}
             </h2>
-            {/* Said aloud as each page goes out; seen as one quiet line. */}
-            <p className="paper-sending" role="status">
-              {sending && sending.current !== null ? drafts.sending(sending.current, sending.total) : ""}
-            </p>
-            <div className="paper-sheets">
-              {paper.pages.map((page) => (
-                <figure className="paper-sheet" key={page.number}>
+          </div>
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to take the focus to be scrolled with the keys */}
+          <div className="paper-sheets" tabIndex={0} ref={sheets}>
+            {paper?.pages.map((page) => (
+              <figure className="paper-sheet" key={page.number}>
+                <div className="paper-sheet-frame">
                   <img
                     src={`/api/papers/${paper.id}/pages/${page.number}/image`}
                     alt={drafts.pageAlt(page.number)}
@@ -331,14 +239,157 @@ export function PaperPage() {
                     height={page.height}
                     loading="lazy"
                   />
-                  <figcaption aria-hidden="true">{page.number}</figcaption>
-                </figure>
-              ))}
-              {going && <div className="paper-sheet-coming" aria-hidden="true" />}
-            </div>
-          </section>
-        )}
-      </main>
+                  {cutting &&
+                    cutLinesOn(cut.questions, page.number).map((line) => (
+                      <span className="cut-line" style={{ top: `${line.top}%` }} key={line.key}>
+                        <span className="cut-line-label">{line.label}</span>
+                      </span>
+                    ))}
+                </div>
+                <figcaption aria-hidden="true">{fromBoards.cut.pageLabel(page.number)}</figcaption>
+              </figure>
+            ))}
+            {going && <div className="paper-sheet-coming" aria-hidden="true" />}
+          </div>
+        </section>
+
+        <main className="paper-side">
+          {/*
+            What does not scroll away. One place says what is happening to the
+            pages, in turn: they are being sent, they are being read, what was found.
+          */}
+          {going && sending && sending.current !== null && (
+            <p className="paper-sending" role="status">
+              {drafts.sending(sending.current, sending.total)}
+            </p>
+          )}
+          {cutting && paper && <CutHead cut={cut} pages={paper.pages.length} />}
+          {/* Reading, and the moment after one question was found while it is put on the desk. */}
+          {(reading || (only && !openFailed)) && (
+            <p className="paper-reading" role="status">
+              <span className="companion-dot paper-reading-dot" aria-hidden="true" />
+              {drafts.readingPages}
+            </p>
+          )}
+
+          {/* With a list in it, it scrolls, and has to take the focus to be scrolled with the keys. */}
+          <div className="paper-side-scroll" tabIndex={cutting ? 0 : undefined}>
+            {loadFailed && (
+              <SiteNote
+                action={
+                  <button className="button-quiet" type="button" onClick={() => void load()}>
+                    {drafts.tryAgain}
+                  </button>
+                }
+              >
+                {drafts.paperFailed}
+              </SiteNote>
+            )}
+
+            {stalled && id && (
+              <section className="paper-missing" aria-labelledby="missing-title">
+                <h1 className="paper-missing-title" id="missing-title">
+                  {copy.missingTitle(missing.length, total)}
+                </h1>
+                <div>
+                  {Array.from({ length: total }, (_, index) => index + 1).map((number) => (
+                    <div className="paper-missing-row" key={number}>
+                      <span>{copy.page(number)}</span>
+                      <span className={here.has(number) ? "paper-arrived" : "paper-not-arrived"}>
+                        {here.has(number) ? copy.arrived : copy.missing}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="paper-missing-actions">
+                  {canSendAgain(id) && (
+                    <button className="button-primary" type="button" onClick={() => sendAgain(id)}>
+                      {copy.sendAgain}
+                    </button>
+                  )}
+                  {here.size > 0 && (
+                    <button
+                      className="link-quiet"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void post("carry-on")}
+                    >
+                      {copy.carryOn}
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {paper?.status === "unread" && (
+              <SiteNote
+                action={
+                  <button
+                    className="button-quiet"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void post("read")}
+                  >
+                    {practiceCopy.readFail.tryAgain}
+                  </button>
+                }
+              >
+                {changedFromBoards.readFail}
+              </SiteNote>
+            )}
+
+            {openFailed && paper && (
+              <SiteNote
+                action={
+                  <button
+                    className="button-quiet"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void open(paper.id, only ? [only.strips] : wholePages(paper.pages))}
+                  >
+                    {drafts.tryAgain}
+                  </button>
+                }
+              >
+                {drafts.openFailed}
+              </SiteNote>
+            )}
+
+            {paper?.status === "none" && (
+              <section className="paper-cant-read" aria-label="Companion">
+                <div className="paper-cant-read-line">
+                  <span className="companion-dot paper-cant-read-dot" aria-hidden="true" />
+                  <p>{paper.pages.length === 1 ? fromBoards.cantRead.notFound : drafts.cantReadPages}</p>
+                </div>
+                <p>{fromBoards.cantRead.asItIs}</p>
+                <div className="paper-cant-read-actions">
+                  <button
+                    className="paper-cant-read-again"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void takeAgain()}
+                  >
+                    {fromBoards.cantRead.again}
+                  </button>
+                  <button
+                    className="paper-cant-read-open"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void open(paper.id, wholePages(paper.pages))}
+                  >
+                    {fromBoards.cantRead.open}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {cutting && <CutList cut={cut} />}
+            {cutting && cut.failed && <SiteNote>{drafts.keepFailed}</SiteNote>}
+          </div>
+
+          {cutting && <CutFoot cut={cut} />}
+        </main>
+      </div>
     </div>
   );
 }
