@@ -2,7 +2,7 @@
  * Every sentence the desk and the question page show.
  *
  * `fromBoards` is copied word for word from the boards (PracticeHome,
- * UploadOpen, SettingsDelete, UploadFail, TestBackUpload) and must not be
+ * UploadOpen, SettingsDelete, UploadFail, TestBackUpload, CantRead) and must not be
  * changed without asking.
  *
  * `drafts` covers what the boards do not draw: deleting one question, an
@@ -32,6 +32,13 @@ export const fromBoards = {
     missing: "didn't arrive",
     sendAgain: "Send them again",
     carryOn: "Carry on without them",
+  },
+  /** Board: CantRead. Said by the companion. */
+  cantRead: {
+    notFound: "I can't find a question on this page. It may be too dark, cut off, or on another sheet.",
+    asItIs: "Opened as it is, I'll be less sure what was asked.",
+    again: "Take it again",
+    open: "Open it as it is",
   },
   keepIt: "Keep it",
   goneForGood: "It is gone straight away and can't be brought back.",
@@ -81,6 +88,12 @@ export const drafts = {
   pagesFailed: "The pages didn't arrive, and nothing was saved. Try again.",
   /** What a screen reader hears while pages go out, and the line under the heading. */
   sending: (page: number, total: number) => `Sending page ${page} of ${total}`,
+  /** While the pages are read. Said by the companion, like "Reading your working" on the question page. */
+  readingPages: "Reading your pages",
+  /** CantRead for several pages: the board's sentence speaks of one page. */
+  cantReadPages: "I can't find a question on these pages. They may be too dark, cut off, or other sheets.",
+  /** A question cut from the pages could not be put on the desk. */
+  openFailed: "That could not be opened, and your pages are still here. Try again.",
   /** The paper page's name in the browser tab. */
   paperPageTitle: "Your pages",
   /** A page thumbnail's accessible name. */

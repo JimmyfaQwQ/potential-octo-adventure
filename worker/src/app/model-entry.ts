@@ -8,6 +8,11 @@ import type { Database, Model, ModelEvent, ModelRequest } from "../ports";
  * here so that three things always happen: the call is written to the
  * accounts with its token counts and cost, the student's daily ceiling is
  * checked first, and the "how eagerly to prepare ahead" setting is obeyed.
+ *
+ * The ceiling counts looks. Reading the pages a student brings ('cut') is
+ * written to the accounts like any call but is counted apart, by pages
+ * (docs/decisions.md, "钱和账号"; the limits are in app/papers.ts), so it
+ * neither uses up a look nor is stopped by the ceiling.
  */
 
 /** Who the call is for. The time zone decides when their day starts. */
@@ -17,8 +22,11 @@ export interface Caller {
 }
 
 export interface EntryCall {
-  /** What the call is for. 'look' is a tap on "Show my working". */
-  purpose: "look";
+  /**
+   * What the call is for. 'look' is a tap on "Show my working"; 'cut' is
+   * reading the pages of a paper to find its questions.
+   */
+  purpose: "look" | "cut";
   /** True when the call is made ahead of a tap, to have feedback ready. */
   prepared: boolean;
   request: ModelRequest;
@@ -159,13 +167,17 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
       const id = crypto.randomUUID();
       const day = localDay(now(), caller.timezone);
 
+      // Only a look uses up one of the day's looks.
+      const isLook = call.purpose === "look";
+
       // The check and the reservation are one statement, so two requests
-      // arriving together cannot both take the last look of the day.
+      // arriving together cannot both take the last look of the day. A call
+      // that is not a look is let through by the first half of the WHERE.
       const reserved = await db.query(
         `INSERT INTO model_calls
            (id, user_id, purpose, model, prepared, counts_toward_ceiling, ceiling_day, status, started_at)
-         SELECT ?, ?, ?, ?, ?, 1, ?, 'started', ?
-         WHERE (SELECT COUNT(*) FROM model_calls
+         SELECT ?, ?, ?, ?, ?, ?, ?, 'started', ?
+         WHERE ? = 0 OR (SELECT COUNT(*) FROM model_calls
                 WHERE user_id = ? AND ceiling_day = ? AND counts_toward_ceiling = 1) < ?`,
         [
           id,
@@ -173,8 +185,10 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
           call.purpose,
           model.id,
           call.prepared ? 1 : 0,
+          isLook ? 1 : 0,
           day,
           now().getTime(),
+          isLook ? 1 : 0,
           caller.userId,
           day,
           config.dailyLookLimit,
@@ -204,7 +218,8 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
       } finally {
         // Reached on success, on failure, and when the caller stops reading
         // the stream early (which is also a cancel).
-        const counts = outcome === "finished" || (outcome === "cancelled" && config.cancelledLooksCount);
+        const counts =
+          isLook && (outcome === "finished" || (outcome === "cancelled" && config.cancelledLooksCount));
         await close(id, outcome, counts, usage);
       }
     },

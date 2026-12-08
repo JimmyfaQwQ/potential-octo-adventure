@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Config } from "../config";
 import type { Database, FileStore, JobQueue } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
+import type { Cut } from "./cut";
 import { localDay } from "./model-entry";
 import { sniff } from "./questions";
 
@@ -16,6 +17,9 @@ import { sniff } from "./questions";
  * without the rest (docs/spec.md, "出错时": "部分页面没传到：列出缺的页，可以重传").
  * Each page comes as two images: the page itself, and the same page with the
  * ruler the model reads positions from (worker/src/app/cut.ts).
+ *
+ * Once the set of pages is settled, a background job reads them
+ * (app/read-paper.ts) and the paper's page asks here how that went.
  *
  * A paper belongs to one student. Every route here looks rows up by id and
  * owner together, so another student's id answers "not found" exactly like
@@ -35,11 +39,23 @@ const startRequest = z.object({ pages: z.number().int().min(1) });
 /** A side of a page in pixels. The browser sends pages no larger than 1600; this is a guard. */
 const MAX_SIDE = 10000;
 
+/**
+ * A read that has run this long is taken to have died with its job, and the
+ * student is offered another try. A paper of 25 pages was read in 26 seconds
+ * when cutting was measured.
+ */
+const READ_GIVEN_UP_MS = 5 * 60 * 1000;
+
+/** See migrations 0004 and 0005 for what each status means. */
+type PaperStatus = "arriving" | "arrived" | "reading" | "cut" | "none" | "unread";
+
 interface PaperRow {
   id: string;
   page_count: number;
-  status: "arriving" | "arrived";
+  status: PaperStatus;
   created_at: number;
+  cut: string | null;
+  read_started_at: number | null;
 }
 
 export function createPaperRoutes(deps: PaperDeps) {
@@ -53,13 +69,29 @@ export function createPaperRoutes(deps: PaperDeps) {
 
   async function find(userId: string, id: string): Promise<PaperRow | null> {
     const { rows } = await db.query<PaperRow>(
-      `SELECT id, page_count, status, created_at FROM papers WHERE id = ? AND user_id = ?`,
+      `SELECT id, page_count, status, created_at, cut, read_started_at
+       FROM papers WHERE id = ? AND user_id = ?`,
       [id, userId],
     );
     return rows[0] ?? null;
   }
 
-  /** What the page shows of a paper: which pages are here, and whether the set is settled. */
+  /** Whether a paper marked 'reading' has been so for too long to still be under way. */
+  const givenUp = (paper: PaperRow) =>
+    paper.status === "reading" && now().getTime() - (paper.read_started_at ?? 0) > READ_GIVEN_UP_MS;
+
+  /** Puts a settled paper in the queue to be read. */
+  async function queueRead(paperId: string) {
+    try {
+      await jobs.send({ kind: "read_paper", paperId });
+    } catch (error) {
+      // Nothing will read it now, so say so: the student can ask again.
+      console.error("could not queue the reading of a paper", paperId, error);
+      await db.query(`UPDATE papers SET status = 'unread' WHERE id = ? AND status = 'arrived'`, [paperId]);
+    }
+  }
+
+  /** What the page shows of a paper: which pages are here, how the reading stands, and what was found. */
   async function describe(paper: PaperRow) {
     const { rows } = await db.query<{ number: number; width: number; height: number }>(
       `SELECT number, width, height FROM paper_pages WHERE paper_id = ? ORDER BY number`,
@@ -69,8 +101,9 @@ export function createPaperRoutes(deps: PaperDeps) {
       id: paper.id,
       createdAt: paper.created_at,
       pageCount: paper.page_count,
-      status: paper.status,
+      status: givenUp(paper) ? ("unread" as const) : paper.status,
       pages: rows,
+      questions: paper.status === "cut" && paper.cut ? (JSON.parse(paper.cut) as Cut).questions : [],
     };
   }
 
@@ -166,28 +199,53 @@ export function createPaperRoutes(deps: PaperDeps) {
           [paper.id, number, keys[0], keys[1], width, height, now().getTime()],
         );
 
-        // The last page to come settles the set.
-        await db.query(
+        // The last page to come settles the set, and the reading starts.
+        const settled = await db.query(
           `UPDATE papers SET status = 'arrived'
-           WHERE id = ? AND page_count = (SELECT COUNT(*) FROM paper_pages WHERE paper_id = ?)`,
+           WHERE id = ? AND status = 'arriving'
+             AND page_count = (SELECT COUNT(*) FROM paper_pages WHERE paper_id = ?)
+           RETURNING id`,
           [paper.id, paper.id],
         );
+        if (settled.rows.length > 0) await queueRead(paper.id);
         const after = await find(userId, paper.id);
         return c.json(await describe(after ?? paper));
       })
 
       // "Carry on without them": the pages that came are the paper.
       .post("/:id/carry-on", async (c) => {
-        const paper = await find(c.var.user.userId, c.req.param("id"));
+        const userId = c.var.user.userId;
+        const paper = await find(userId, c.req.param("id"));
         if (!paper) return c.json({ error: "not_found" as const }, 404);
-        const settled = await db.query(
-          `UPDATE papers SET status = 'arrived'
-           WHERE id = ? AND EXISTS (SELECT 1 FROM paper_pages WHERE paper_id = ?)
-           RETURNING id`,
-          [paper.id, paper.id],
-        );
-        if (settled.rows.length === 0) return c.json({ error: "no_pages" as const }, 409);
-        return c.json(await describe({ ...paper, status: "arrived" }));
+        if (paper.status === "arriving") {
+          const settled = await db.query(
+            `UPDATE papers SET status = 'arrived'
+             WHERE id = ? AND status = 'arriving'
+               AND EXISTS (SELECT 1 FROM paper_pages WHERE paper_id = ?)
+             RETURNING id`,
+            [paper.id, paper.id],
+          );
+          if (settled.rows.length === 0) return c.json({ error: "no_pages" as const }, 409);
+          await queueRead(paper.id);
+        }
+        const after = await find(userId, paper.id);
+        return c.json(await describe(after ?? paper));
+      })
+
+      // "Try again", after a reading that did not finish.
+      .post("/:id/read", async (c) => {
+        const userId = c.var.user.userId;
+        const paper = await find(userId, c.req.param("id"));
+        if (!paper) return c.json({ error: "not_found" as const }, 404);
+        if (paper.status === "unread" || givenUp(paper)) {
+          const again = await db.query(
+            `UPDATE papers SET status = 'arrived' WHERE id = ? AND status IN ('unread', 'reading') RETURNING id`,
+            [paper.id],
+          );
+          if (again.rows.length > 0) await queueRead(paper.id);
+        }
+        const after = await find(userId, paper.id);
+        return c.json(await describe(after ?? paper));
       })
 
       // A page, as it was brought.

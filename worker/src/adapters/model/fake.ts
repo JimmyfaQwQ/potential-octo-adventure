@@ -30,7 +30,51 @@ export const FAKE_SCRIPTS = {
   ],
   /** ReadFail: the first sentence arrives, then the provider fails. */
   fail: ["good: You wrote the energy balance before touching the numbers."],
+  /** For cutting a paper: no question is found. A look answers as "direction". */
+  no_questions: [
+    "good: You wrote the energy balance before touching the numbers.",
+    "note 3: balance first, numbers after",
+    "try: check the unit on that 85.",
+    "note 1: what unit is this?",
+  ],
 } as const;
+
+/** The openings of the questions on the WholeSplit board. */
+const FAKE_WORDS = [
+  "A ball is thrown horizontally from",
+  "A gas is held in a cylinder by",
+  "Two charges are placed 4.0 cm",
+  "A block of mass 0.40 kg is released",
+  "A student investigates how the",
+];
+
+/**
+ * What the fake model says when it is shown the pages of a paper
+ * (worker/src/app/cut.ts): one question on each page, and on the last of
+ * three or more pages two, the second marked unsure, so that every state of
+ * the cut screen can be reached without a real model. One page is one
+ * question.
+ */
+function fakeCut(pages: number): string {
+  const questions: object[] = [];
+  const add = (page: number, from: number, to: number, unsure = false) =>
+    questions.push({
+      number: String(questions.length + 1),
+      words: FAKE_WORDS[questions.length % FAKE_WORDS.length],
+      marks: 6 + (questions.length % 4),
+      strips: [{ page, from, to }],
+      ...(unsure ? { unsure: true } : {}),
+    });
+  for (let page = 1; page <= pages; page++) {
+    if (pages >= 3 && page === pages) {
+      add(page, 10, 46);
+      add(page, 49, 88, true);
+    } else {
+      add(page, 10, 88);
+    }
+  }
+  return JSON.stringify({ questions });
+}
 
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
@@ -48,8 +92,17 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
   return {
     id: script === "direction" ? "fake" : `fake:${script}`,
 
-    async *stream(_request, signal): AsyncGenerator<ModelEvent> {
-      const words = FAKE_SCRIPTS[script].join("\n").split(/(?<=\s)/);
+    async *stream(request, signal): AsyncGenerator<ModelEvent> {
+      // A request that opens with "Page 1:" is the pages of a paper to cut.
+      const first = request.content[0];
+      const cutting = first?.type === "text" && first.text === "Page 1:";
+      const pages = request.content.filter((part) => part.type === "image").length;
+      const reply = !cutting
+        ? FAKE_SCRIPTS[script].join("\n")
+        : script === "no_questions"
+          ? '{"questions":[]}'
+          : fakeCut(pages);
+      const words = reply.split(/(?<=\s)/);
       for (const word of words) {
         signal?.throwIfAborted();
         if (wordDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, wordDelayMs));

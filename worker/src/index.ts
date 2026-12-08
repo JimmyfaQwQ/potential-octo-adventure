@@ -1,5 +1,7 @@
 // The instruction file is bundled into the Worker as text. It lives at the
 // top of the repository because it is public and the eval scripts read it too.
+// So is the file that tells the model how to cut a paper into questions.
+import cutting from "../../companion/cutting.md?raw";
 import instructions from "../../companion/instructions.md?raw";
 import { d1Database } from "./adapters/cloudflare/d1";
 import { cloudflareMailer } from "./adapters/cloudflare/email";
@@ -8,6 +10,7 @@ import { r2FileStore } from "./adapters/cloudflare/r2";
 import { type ModelSecrets, selectModel } from "./adapters/model";
 import { createApp } from "./app/index";
 import { handleJob } from "./app/jobs";
+import { createModelEntry } from "./app/model-entry";
 import { type Config, type ConfigVars, loadConfig } from "./config";
 import type { FileStore, Job, Mailer, Ports } from "./ports";
 
@@ -60,7 +63,16 @@ function build(env: WorkerEnv) {
   const ports = buildPorts(env, config);
   // Cloudflare puts the visitor's address in this header on every request.
   const clientAddress = (request: Request) => request.headers.get("CF-Connecting-IP");
-  return { ports, app: createApp({ ports, config, instructions, clientAddress }) };
+  // What a background job is given. It has its own way to the model, through
+  // the same entry point as every other call.
+  const jobDeps = {
+    db: ports.db,
+    files: ports.files,
+    entry: createModelEntry({ db: ports.db, model: ports.model, config, now: () => new Date() }),
+    cutting,
+    now: () => new Date(),
+  };
+  return { ports, jobDeps, app: createApp({ ports, config, instructions, clientAddress }) };
 }
 
 // `env` is the same object for the life of an isolate, so the app and its
@@ -80,7 +92,7 @@ export default {
   fetch: (request, env, ctx) => forEnv(env).app.fetch(request, env, ctx),
 
   queue: (batch, env) => {
-    const { ports } = forEnv(env);
-    return consumeBatch(batch as MessageBatch<Job>, (job) => handleJob(job, ports));
+    const { jobDeps } = forEnv(env);
+    return consumeBatch(batch as MessageBatch<Job>, (job) => handleJob(job, jobDeps));
   },
 } satisfies ExportedHandler<WorkerEnv>;

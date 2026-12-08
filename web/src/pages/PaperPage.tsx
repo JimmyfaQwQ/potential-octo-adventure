@@ -1,20 +1,42 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api";
+import { bringQuestion, questionImage, type Strip } from "../bring/crop";
 import { canSendAgain, sendAgain, useSending } from "../bring/sending";
 import { SiteNote } from "../components/SiteNote";
 import { drafts, fromBoards } from "../copy/desk";
+import { changedFromBoards, fromBoards as practiceCopy } from "../copy/practice";
 import { usePageTitle } from "../page-title";
 import "./PaperPage.css";
 
 const copy = fromBoards.paper;
 
+interface CutQuestion {
+  number: string;
+  words: string;
+  marks: number | null;
+  strips: Strip[];
+  unsure: boolean;
+}
+
 interface Paper {
   id: string;
   pageCount: number;
-  status: "arriving" | "arrived";
+  /** See worker/migrations/0004 and 0005 for what each means. */
+  status: "arriving" | "arrived" | "reading" | "cut" | "none" | "unread";
   pages: { number: number; width: number; height: number }[];
+  questions: CutQuestion[];
 }
+
+/** How often the page asks how the reading is going. A paper takes 13 to 26 seconds to read. */
+const ASK_EVERY_MS = 1500;
+
+/**
+ * Papers this tab is already turning into questions. It is kept outside the
+ * component because React runs an effect twice in development, and a ref
+ * would not stop the second run from bringing the same question again.
+ */
+const opening = new Set<string>();
 
 /**
  * The pages a student brought in one go (docs/milestones.md, step two).
@@ -24,15 +46,22 @@ interface Paper {
  * UploadFail lists every page and offers to send the missing ones again or
  * to carry on without them.
  *
- * Reading the pages and cutting them into questions comes next and is not
- * here yet.
+ * Once the pages are settled the backend reads them, and this page waits:
+ * - one question found: it is put on the desk and opened at once, as a
+ *   single photo would be;
+ * - none found: the card from the board CantRead;
+ * - the reading did not finish: the site says so and offers another try.
+ *
+ * Several questions found is the cut screen, which is not here yet.
  */
 export function PaperPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const sending = useSending(id);
   const [paper, setPaper] = useState<Paper>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [openFailed, setOpenFailed] = useState(false);
   usePageTitle(drafts.paperPageTitle);
 
   const load = useCallback(async () => {
@@ -55,11 +84,51 @@ export function PaperPage() {
     void load();
   }, [load, landed, going]);
 
-  async function carryOn() {
+  // While the pages are being read, ask again every so often.
+  const reading = paper?.status === "arrived" || paper?.status === "reading";
+  useEffect(() => {
+    if (!reading) return;
+    const timer = setInterval(() => void load(), ASK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [reading, load]);
+
+  /**
+   * Puts each of `questions` on the desk as a question of its own and lets
+   * the paper go. With one question the student lands on it; with more, on
+   * the desk.
+   */
+  const open = useCallback(
+    async (paperId: string, questions: Strip[][]) => {
+      if (opening.has(paperId)) return;
+      opening.add(paperId);
+      setBusy(true);
+      setOpenFailed(false);
+      try {
+        const ids: string[] = [];
+        for (const strips of questions) ids.push(await bringQuestion(await questionImage(paperId, strips)));
+        // The questions hold their own pictures now; the pages are no longer needed.
+        await api.papers[":id"].$delete({ param: { id: paperId } });
+        navigate(ids.length === 1 ? `/questions/${ids[0]}` : "/desk", { replace: true });
+      } catch {
+        opening.delete(paperId);
+        setOpenFailed(true);
+        setBusy(false);
+      }
+    },
+    [navigate],
+  );
+
+  // One question found: it opens straight away (docs/milestones.md, "只有一道题时直接打开").
+  const only = paper?.status === "cut" && paper.questions.length === 1 ? paper.questions[0] : undefined;
+  useEffect(() => {
+    if (paper && only) void open(paper.id, [only.strips]);
+  }, [paper, only, open]);
+
+  async function post(path: "carry-on" | "read") {
     if (!id) return;
     setBusy(true);
     try {
-      const response = await api.papers[":id"]["carry-on"].$post({ param: { id } });
+      const response = await api.papers[":id"][path].$post({ param: { id } });
       if (response.ok) setPaper(await response.json());
       else await load();
     } catch {
@@ -68,6 +137,20 @@ export function PaperPage() {
       setBusy(false);
     }
   }
+
+  async function takeAgain() {
+    if (!id) return;
+    setBusy(true);
+    try {
+      await api.papers[":id"].$delete({ param: { id } });
+    } finally {
+      navigate("/desk");
+    }
+  }
+
+  /** As it is: every page, whole, is a question. */
+  const wholePages = (pages: Paper["pages"]): Strip[][] =>
+    pages.map((page) => [{ page: page.number, from: 0, to: 100 }]);
 
   const total = paper?.pageCount ?? sending?.total ?? 0;
   // What the backend listed, and what this tab has seen arrive since: the
@@ -122,10 +205,85 @@ export function PaperPage() {
                 </button>
               )}
               {here.size > 0 && (
-                <button className="link-quiet" type="button" disabled={busy} onClick={() => void carryOn()}>
+                <button
+                  className="link-quiet"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void post("carry-on")}
+                >
                   {copy.carryOn}
                 </button>
               )}
+            </div>
+          </section>
+        )}
+
+        {/* Reading, and the moment after one question was found while it is put on the desk. */}
+        {(reading || (only && !openFailed)) && (
+          <p className="paper-reading" role="status">
+            <span className="companion-dot paper-reading-dot" aria-hidden="true" />
+            {drafts.readingPages}
+          </p>
+        )}
+
+        {paper?.status === "unread" && (
+          <SiteNote
+            action={
+              <button
+                className="button-quiet"
+                type="button"
+                disabled={busy}
+                onClick={() => void post("read")}
+              >
+                {practiceCopy.readFail.tryAgain}
+              </button>
+            }
+          >
+            {changedFromBoards.readFail}
+          </SiteNote>
+        )}
+
+        {openFailed && paper && (
+          <SiteNote
+            action={
+              <button
+                className="button-quiet"
+                type="button"
+                disabled={busy}
+                onClick={() => void open(paper.id, only ? [only.strips] : wholePages(paper.pages))}
+              >
+                {drafts.tryAgain}
+              </button>
+            }
+          >
+            {drafts.openFailed}
+          </SiteNote>
+        )}
+
+        {paper?.status === "none" && (
+          <section className="paper-cant-read" aria-label="Companion">
+            <div className="paper-cant-read-line">
+              <span className="companion-dot paper-cant-read-dot" aria-hidden="true" />
+              <p>{paper.pages.length === 1 ? fromBoards.cantRead.notFound : drafts.cantReadPages}</p>
+            </div>
+            <p>{fromBoards.cantRead.asItIs}</p>
+            <div className="paper-cant-read-actions">
+              <button
+                className="paper-cant-read-again"
+                type="button"
+                disabled={busy}
+                onClick={() => void takeAgain()}
+              >
+                {fromBoards.cantRead.again}
+              </button>
+              <button
+                className="paper-cant-read-open"
+                type="button"
+                disabled={busy}
+                onClick={() => void open(paper.id, wholePages(paper.pages))}
+              >
+                {fromBoards.cantRead.open}
+              </button>
             </div>
           </section>
         )}

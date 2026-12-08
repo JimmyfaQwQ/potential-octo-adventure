@@ -14,8 +14,12 @@
  * gone. It is a job, not part of the request, so that a failed delete is
  * retried: a student who deletes a question must not be left with its photo
  * sitting in storage because one call failed.
+ *
+ * `read_paper`: show the pages of a paper to the model and keep what it
+ * says about where the questions are. It is a job so that the reading
+ * finishes even if the student closes the page while it runs.
  */
-export type Job = { kind: "delete_files"; keys: string[] };
+export type Job = { kind: "delete_files"; keys: string[] } | { kind: "read_paper"; paperId: string };
 
 export interface JobQueue {
   send(job: Job, options?: { delaySeconds?: number }): Promise<void>;

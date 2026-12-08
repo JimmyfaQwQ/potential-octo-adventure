@@ -54,7 +54,8 @@ describe("bringing several pages", () => {
     });
 
     const second = await sendPage(t, ada, id, 2);
-    expect(await second.json()).toMatchObject({ status: "arrived", pages: [{ number: 1 }, { number: 2 }] });
+    // Every page is in, so the paper was read on the spot (the tests run jobs at once).
+    expect(await second.json()).toMatchObject({ status: "cut", pages: [{ number: 1 }, { number: 2 }] });
 
     const image = await t.get(`/papers/${id}/pages/2/image`, ada);
     expect(image.status).toBe(200);
@@ -89,7 +90,7 @@ describe("bringing several pages", () => {
     await sendPage(t, ada, id, 1);
     await sendPage(t, ada, id, 3);
     const carried = await t.post(`/papers/${id}/carry-on`, {}, { Cookie: ada });
-    expect(await carried.json()).toMatchObject({ status: "arrived", pages: [{ number: 1 }, { number: 3 }] });
+    expect(await carried.json()).toMatchObject({ status: "cut", pages: [{ number: 1 }, { number: 3 }] });
 
     const late = await sendPage(t, ada, id, 2);
     expect(late.status).toBe(409);
@@ -171,5 +172,117 @@ describe("how many pages can be brought", () => {
     // The next day starts a new count.
     t.advance(24 * 60 * 60 * 1000);
     expect((await start(t, ada, 1)).status).toBe(201);
+  });
+});
+
+describe("reading a paper", () => {
+  const calls = async () =>
+    (
+      await testEnv.DB.prepare(
+        `SELECT purpose, status, counts_toward_ceiling AS counts FROM model_calls ORDER BY started_at`,
+      ).all<{ purpose: string; status: string; counts: number }>()
+    ).results;
+
+  it("reads the pages once they are all in, without using up a look", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 2);
+    await sendPage(t, ada, id, 1);
+    expect(t.jobs).toEqual([]);
+    await sendPage(t, ada, id, 2);
+    expect(t.jobs).toEqual([{ kind: "read_paper", paperId: id }]);
+
+    const paper = (await (await t.get(`/papers/${id}`, ada)).json()) as {
+      status: string;
+      questions: { number: string; words: string; marks: number; strips: unknown[]; unsure: boolean }[];
+    };
+    expect(paper.status).toBe("cut");
+    expect(paper.questions).toEqual([
+      {
+        number: "1",
+        words: "A ball is thrown horizontally from",
+        marks: 6,
+        strips: [{ page: 1, from: 10, to: 88 }],
+        unsure: false,
+      },
+      {
+        number: "2",
+        words: "A gas is held in a cylinder by",
+        marks: 7,
+        strips: [{ page: 2, from: 10, to: 88 }],
+        unsure: false,
+      },
+    ]);
+    expect(await calls()).toEqual([{ purpose: "cut", status: "finished", counts: 0 }]);
+  });
+
+  it("gives the paper's own page numbers when it was read without some pages", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 3);
+    await sendPage(t, ada, id, 1);
+    await sendPage(t, ada, id, 3);
+    const carried = await t.post(`/papers/${id}/carry-on`, {}, { Cookie: ada });
+    const { questions } = (await carried.json()) as { questions: { strips: { page: number }[] }[] };
+    // The model was shown two pages and called them 1 and 2.
+    expect(questions.map((question) => question.strips[0]?.page)).toEqual([1, 3]);
+  });
+
+  it("says so when no question is found", async () => {
+    const t = setupApp({ MODEL: "fake:no_questions" });
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 1);
+    const read = await sendPage(t, ada, id, 1);
+    expect(await read.json()).toMatchObject({ status: "none", questions: [] });
+  });
+
+  it("offers another try when the model fails, and does not retry by itself", async () => {
+    const t = setupApp({ MODEL: "fake:fail" });
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 1);
+    const read = await sendPage(t, ada, id, 1);
+    expect(await read.json()).toMatchObject({ status: "unread", questions: [] });
+    expect(await calls()).toEqual([{ purpose: "cut", status: "failed", counts: 0 }]);
+
+    const again = await t.post(`/papers/${id}/read`, {}, { Cookie: ada });
+    expect(await again.json()).toMatchObject({ status: "unread" });
+    expect(await calls()).toHaveLength(2);
+  });
+
+  it("does nothing when the queue delivers the same job twice", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 1);
+    await sendPage(t, ada, id, 1);
+    await t.runJob({ kind: "read_paper", paperId: id });
+    expect(await calls()).toHaveLength(1);
+    expect(await (await t.get(`/papers/${id}`, ada)).json()).toMatchObject({ status: "cut" });
+  });
+
+  it("offers another try for a read that never finished", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 1);
+    t.holdJobs();
+    const waiting = await sendPage(t, ada, id, 1);
+    expect(await waiting.json()).toMatchObject({ status: "arrived" });
+
+    // The job took the paper and then died.
+    await testEnv.DB.prepare(`UPDATE papers SET status = 'reading', read_started_at = ? WHERE id = ?`)
+      .bind(new Date("2026-12-07T12:00:00Z").getTime(), id)
+      .run();
+    expect(await (await t.get(`/papers/${id}`, ada)).json()).toMatchObject({ status: "reading" });
+    // Asking again while it may still be under way changes nothing.
+    await t.post(`/papers/${id}/read`, {}, { Cookie: ada });
+    expect(t.jobs).toHaveLength(1);
+
+    t.advance(6 * 60 * 1000);
+    expect(await (await t.get(`/papers/${id}`, ada)).json()).toMatchObject({ status: "unread" });
+    const again = await t.post(`/papers/${id}/read`, {}, { Cookie: ada });
+    expect(await again.json()).toMatchObject({ status: "arrived" });
+    expect(t.jobs).toHaveLength(2);
+
+    await t.runJob({ kind: "read_paper", paperId: id });
+    expect(await (await t.get(`/papers/${id}`, ada)).json()).toMatchObject({ status: "cut" });
   });
 });

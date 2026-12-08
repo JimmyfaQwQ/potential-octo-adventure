@@ -1,5 +1,6 @@
 import { createApp } from "../src/app/index";
 import { handleJob } from "../src/app/jobs";
+import { createModelEntry } from "../src/app/model-entry";
 import { loadConfig } from "../src/config";
 import { buildPorts } from "../src/index";
 import type { EmailMessage, Job } from "../src/ports";
@@ -17,11 +18,20 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
   const jobs: Job[] = [];
   let failMail = false;
   let time = new Date("2026-12-07T12:00:00Z").getTime();
+  let holdJobs = false;
+  const now = () => new Date(time);
+  const jobDeps = {
+    db: ports.db,
+    files: ports.files,
+    entry: createModelEntry({ db: ports.db, model: ports.model, config, now }),
+    cutting: "The cutting instructions, as the tests know them.",
+    now,
+  };
 
   const app = createApp({
     config,
     instructions: "The instruction file, as the tests know it.",
-    now: () => new Date(time),
+    now,
     clientAddress: (request) => request.headers.get("x-test-address"),
     ports: {
       ...ports,
@@ -34,7 +44,7 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
       jobs: {
         async send(job) {
           jobs.push(job);
-          await handleJob(job, ports);
+          if (!holdJobs) await handleJob(job, jobDeps);
         },
       },
     },
@@ -63,6 +73,12 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
     advance: (ms: number) => {
       time += ms;
     },
+    /** From now on jobs are only recorded, as if the queue had not delivered them yet. */
+    holdJobs: () => {
+      holdJobs = true;
+    },
+    /** Runs a job now, as the queue would. */
+    runJob: (job: Job) => handleJob(job, jobDeps),
     breakMail: () => {
       failMail = true;
     },

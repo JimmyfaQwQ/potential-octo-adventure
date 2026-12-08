@@ -154,3 +154,101 @@
     padding: 24px 20px 40px;
   }
 }
+
+/* While the pages are read: the companion's dot and one line, as on the
+   question page (board: PracticeReading). */
+.paper-reading {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-height: 48px;
+  padding: 0 18px 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--color-companion-border);
+  background: var(--color-companion-surface);
+  color: var(--color-companion-text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.paper-reading-dot {
+  width: 32px;
+  height: 32px;
+}
+
+/* Board: CantRead. The companion speaks. */
+.paper-cant-read {
+  max-width: 440px;
+  background: var(--color-companion-surface);
+  border: 1px solid var(--color-companion-border);
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.paper-cant-read p {
+  margin: 0;
+  font-family: var(--font-companion);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.paper-cant-read-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.paper-cant-read-dot {
+  width: 32px;
+  height: 32px;
+}
+
+.paper-cant-read-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.paper-cant-read-again,
+.paper-cant-read-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.paper-cant-read-again {
+  padding: 0 16px;
+  border: 0;
+  background: var(--color-companion);
+  color: #ffffff;
+}
+
+.paper-cant-read-open {
+  padding: 0 14px;
+  border: 1px solid var(--color-companion-border);
+  background: var(--color-surface);
+  color: var(--color-companion-text);
+}
+
+.paper-cant-read-again:disabled,
+.paper-cant-read-open:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.paper-cant-read-again:focus-visible,
+.paper-cant-read-open:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}
