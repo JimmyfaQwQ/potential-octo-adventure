@@ -21,6 +21,11 @@ import { sniff } from "./questions";
  * Once the set of pages is settled, a background job reads them
  * (app/read-paper.ts) and the paper's page asks here how that went.
  *
+ * When the student has checked where the paper was cut, the browser sends
+ * each question's picture, cut out of the pages, and the paper is kept: its
+ * questions are rows in `questions` like any other, in the paper's order,
+ * and the pages are deleted.
+ *
  * A paper belongs to one student. Every route here looks rows up by id and
  * owner together, so another student's id answers "not found" exactly like
  * an id that does not exist.
@@ -36,6 +41,14 @@ export interface PaperDeps {
 
 const startRequest = z.object({ pages: z.number().int().min(1) });
 
+/** A guard, not a design limit: a multiple-choice paper has 25 to 40 questions. */
+const MAX_QUESTIONS = 200;
+const keepRequest = z.object({
+  name: z.string().trim().min(1).max(80),
+  /** How many questions the paper has, now that the student has checked the cuts. */
+  questions: z.number().int().min(1).max(MAX_QUESTIONS),
+});
+
 /** A side of a page in pixels. The browser sends pages no larger than 1600; this is a guard. */
 const MAX_SIDE = 10000;
 
@@ -46,8 +59,8 @@ const MAX_SIDE = 10000;
  */
 const READ_GIVEN_UP_MS = 5 * 60 * 1000;
 
-/** See migrations 0004 and 0005 for what each status means. */
-type PaperStatus = "arriving" | "arrived" | "reading" | "cut" | "none" | "unread";
+/** See migrations 0004 to 0006 for what each status means. */
+type PaperStatus = "arriving" | "arrived" | "reading" | "cut" | "none" | "unread" | "kept";
 
 interface PaperRow {
   id: string;
@@ -56,6 +69,7 @@ interface PaperRow {
   created_at: number;
   cut: string | null;
   read_started_at: number | null;
+  name: string | null;
 }
 
 export function createPaperRoutes(deps: PaperDeps) {
@@ -69,11 +83,35 @@ export function createPaperRoutes(deps: PaperDeps) {
 
   async function find(userId: string, id: string): Promise<PaperRow | null> {
     const { rows } = await db.query<PaperRow>(
-      `SELECT id, page_count, status, created_at, cut, read_started_at
+      `SELECT id, page_count, status, created_at, cut, read_started_at, name
        FROM papers WHERE id = ? AND user_id = ?`,
       [id, userId],
     );
     return rows[0] ?? null;
+  }
+
+  // The same keys as app/questions.ts uses, so that a question cut from a
+  // paper is served, shown to the companion and written on like any other.
+  const questionKey = (userId: string, questionId: string) =>
+    `users/${userId}/questions/${questionId}/question`;
+  const inkKey = (userId: string, questionId: string) => `users/${userId}/questions/${questionId}/page`;
+
+  /** Every page image a paper could have, so that one whose row was never written is removed as well. */
+  const pageKeys = (userId: string, paper: PaperRow) =>
+    Array.from({ length: paper.page_count }, (_, index) => [
+      pageKey(userId, paper.id, index + 1),
+      ruledKey(userId, paper.id, index + 1),
+    ]).flat();
+
+  /** Deletes files after their rows are gone. The queue retries; if even queueing fails, try once directly. */
+  async function removeFiles(keys: string[]) {
+    if (keys.length === 0) return;
+    try {
+      await jobs.send({ kind: "delete_files", keys });
+    } catch (error) {
+      console.error("could not queue the file delete, deleting directly", error);
+      await files.delete(keys);
+    }
   }
 
   /** Whether a paper marked 'reading' has been so for too long to still be under way. */
@@ -97,19 +135,65 @@ export function createPaperRoutes(deps: PaperDeps) {
       `SELECT number, width, height FROM paper_pages WHERE paper_id = ? ORDER BY number`,
       [paper.id],
     );
+    const kept =
+      paper.status === "kept"
+        ? (
+            await db.query<{
+              id: string;
+              position: number;
+              number: string | null;
+              words: string | null;
+              marks: number | null;
+            }>(
+              `SELECT id, position, number, words, marks FROM questions WHERE paper_id = ? ORDER BY position`,
+              [paper.id],
+            )
+          ).rows
+        : [];
     return {
       id: paper.id,
       createdAt: paper.created_at,
       pageCount: paper.page_count,
       status: givenUp(paper) ? ("unread" as const) : paper.status,
+      name: paper.name,
       pages: rows,
+      /** What the model found, while the student is checking it. */
       questions: paper.status === "cut" && paper.cut ? (JSON.parse(paper.cut) as Cut).questions : [],
+      /** The paper's questions once it is kept, in its order. */
+      kept,
     };
   }
 
   return (
     new Hono<SessionEnv>()
       .use(requireSession({ db, now }))
+
+      // The desk's papers, newest first.
+      .get("/", async (c) => {
+        const { rows } = await db.query<{
+          id: string;
+          name: string | null;
+          status: PaperStatus;
+          page_count: number;
+          created_at: number;
+          question_count: number;
+        }>(
+          `SELECT id, name, status, page_count, created_at,
+                  (SELECT COUNT(*) FROM questions WHERE questions.paper_id = papers.id) AS question_count
+           FROM papers WHERE user_id = ? ORDER BY created_at DESC, id`,
+          [c.var.user.userId],
+        );
+        return c.json({
+          papers: rows.map((row) => ({
+            id: row.id,
+            name: row.name,
+            kept: row.status === "kept",
+            pageCount: row.page_count,
+            questionCount: row.question_count,
+            createdAt: row.created_at,
+          })),
+        });
+      })
 
       // Start a paper: the browser says how many pages it is about to send.
       .post(
@@ -248,6 +332,108 @@ export function createPaperRoutes(deps: PaperDeps) {
         return c.json(await describe(after ?? paper));
       })
 
+      // One question of a paper that has been cut: a form with `image` (its
+      // strips, stacked into one picture by the browser), `number`, `words`
+      // and, when the paper prints them, `marks`. Sending a place again
+      // replaces what was there, so a retry is safe.
+      .put("/:id/questions/:position", async (c) => {
+        const userId = c.var.user.userId;
+        const paper = await find(userId, c.req.param("id"));
+        if (!paper) return c.json({ error: "not_found" as const }, 404);
+        if (paper.status !== "cut") return c.json({ error: "not_cut" as const }, 409);
+
+        const position = Number(c.req.param("position"));
+        if (!Number.isInteger(position) || position < 1 || position > MAX_QUESTIONS) {
+          return c.json({ error: "no_such_place" as const }, 400);
+        }
+        const form = await c.req.formData().catch(() => null);
+        const image = form?.get("image");
+        if (!form || !image || typeof image === "string") {
+          return c.json({ error: "not_an_image" as const }, 400);
+        }
+        if (image.size > limits.maxImageBytes) {
+          return c.json({ error: "too_large" as const, maxBytes: limits.maxImageBytes }, 413);
+        }
+        const bytes = new Uint8Array(await image.arrayBuffer());
+        const type = sniff(bytes);
+        if (!type) return c.json({ error: "not_an_image" as const }, 400);
+
+        const text = (name: string, max: number) => {
+          const value = form.get(name);
+          return typeof value === "string" ? value.trim().slice(0, max) : "";
+        };
+        const marks = Number(form.get("marks"));
+        const details = [
+          text("number", 16),
+          text("words", 200),
+          Number.isInteger(marks) && marks > 0 && marks < 1000 ? marks : null,
+        ];
+
+        const { rows } = await db.query<{ id: string }>(
+          `SELECT id FROM questions WHERE paper_id = ? AND position = ?`,
+          [paper.id, position],
+        );
+        const id = rows[0]?.id ?? crypto.randomUUID();
+        const key = questionKey(userId, id);
+        // File first: a row must never point at a picture that is not there.
+        await files.put(key, bytes, { contentType: type, size: bytes.length });
+        if (rows[0]) {
+          await db.query(
+            `UPDATE questions SET image_type = ?, image_bytes = ?, number = ?, words = ?, marks = ? WHERE id = ?`,
+            [type, bytes.length, ...details, id],
+          );
+        } else {
+          await db.query(
+            `INSERT INTO questions
+               (id, user_id, image_key, image_type, image_bytes, created_at, paper_id, position, number, words, marks)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [id, userId, key, type, bytes.length, now().getTime(), paper.id, position, ...details],
+          );
+        }
+        return c.json({ id });
+      })
+
+      // "Looks right": the paper is kept under its name with the questions
+      // that were sent, and the pages they were cut from are let go.
+      .post(
+        "/:id/keep",
+        zValidator("json", keepRequest, (result, c) => {
+          if (!result.success) return c.json({ error: "bad_request" as const }, 400);
+        }),
+        async (c) => {
+          const userId = c.var.user.userId;
+          const paper = await find(userId, c.req.param("id"));
+          if (!paper) return c.json({ error: "not_found" as const }, 404);
+          // Asked twice: the first time did it.
+          if (paper.status === "kept") return c.json(await describe(paper));
+          if (paper.status !== "cut") return c.json({ error: "not_cut" as const }, 409);
+
+          const { name, questions } = c.req.valid("json");
+          const { rows: made } = await db.query<{ id: string; image_key: string; position: number }>(
+            `SELECT id, image_key, position FROM questions WHERE paper_id = ?`,
+            [paper.id],
+          );
+          const places = new Set(made.map((question) => question.position));
+          for (let place = 1; place <= questions; place++) {
+            if (!places.has(place)) return c.json({ error: "questions_missing" as const }, 409);
+          }
+          // A place beyond the count was sent before the student joined two questions into one.
+          const extra = made.filter((question) => question.position > questions);
+
+          await db.query(`DELETE FROM questions WHERE paper_id = ? AND position > ?`, [paper.id, questions]);
+          await db.query(`DELETE FROM paper_pages WHERE paper_id = ?`, [paper.id]);
+          await db.query(`UPDATE papers SET status = 'kept', name = ?, cut = NULL WHERE id = ?`, [
+            name,
+            paper.id,
+          ]);
+          await removeFiles([
+            ...pageKeys(userId, paper),
+            ...extra.flatMap((question) => [question.image_key, inkKey(userId, question.id)]),
+          ]);
+          return c.json(await describe({ ...paper, status: "kept", name, cut: null }));
+        },
+      )
+
       // A page, as it was brought.
       .get("/:id/pages/:number/image", async (c) => {
         const { rows } = await db.query<{ image_key: string }>(
@@ -275,19 +461,17 @@ export function createPaperRoutes(deps: PaperDeps) {
         const userId = c.var.user.userId;
         const paper = await find(userId, c.req.param("id"));
         if (!paper) return c.json({ error: "not_found" as const }, 404);
-        // Every page the paper could have, so that an image whose row was
-        // never written is removed as well.
-        const keys = Array.from({ length: paper.page_count }, (_, index) => [
-          pageKey(userId, paper.id, index + 1),
-          ruledKey(userId, paper.id, index + 1),
-        ]).flat();
+        // Its pages, and the picture and the working of every question cut from it.
+        const { rows: questions } = await db.query<{ id: string; image_key: string }>(
+          `SELECT id, image_key FROM questions WHERE paper_id = ?`,
+          [paper.id],
+        );
+        const keys = [
+          ...pageKeys(userId, paper),
+          ...questions.flatMap((question) => [question.image_key, inkKey(userId, question.id)]),
+        ];
         await db.query(`DELETE FROM papers WHERE id = ? AND user_id = ?`, [paper.id, userId]);
-        try {
-          await jobs.send({ kind: "delete_files", keys });
-        } catch (error) {
-          console.error("could not queue the file delete, deleting directly", error);
-          await files.delete(keys);
-        }
+        await removeFiles(keys);
         return c.json({ ok: true as const });
       })
   );

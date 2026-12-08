@@ -2,7 +2,8 @@
  * Every sentence the desk and the question page show.
  *
  * `fromBoards` is copied word for word from the boards (PracticeHome,
- * UploadOpen, SettingsDelete, UploadFail, TestBackUpload, CantRead) and must not be
+ * UploadOpen, SettingsDelete, UploadFail, TestBackUpload, CantRead, WholeSplit,
+ * WholePickThin) and must not be
  * changed without asking.
  *
  * `drafts` covers what the boards do not draw: deleting one question, an
@@ -32,6 +33,29 @@ export const fromBoards = {
     missing: "didn't arrive",
     sendAgain: "Send them again",
     carryOn: "Carry on without them",
+  },
+  /**
+   * Board: WholeSplit. The numbers are filled in; "page" and "mark" lose
+   * their "s" for one, which the board, drawn with larger numbers, never had
+   * to show.
+   */
+  cut: {
+    found: (questions: number, pages: number) =>
+      `I found ${questions} questions on ${pages} ${pages === 1 ? "page" : "pages"}`,
+    check: "Check where I split the paper into questions.",
+    unsureOne: "I'm unsure about one.",
+    pageLabel: (number: number) => `page ${number}`,
+    between: (before: string, after: string) => `${before} | ${after}`,
+    marks: (marks: number) => `${marks} ${marks === 1 ? "mark" : "marks"}`,
+    onePage: (page: number) => `page ${page}`,
+    pages: (first: number, last: number) => `pages ${first}–${last}`,
+    ask: (before: string, after: string) => `Are ${before} and ${after} one question, or two?`,
+    one: "One",
+    two: "Two",
+    more: (count: number) => `and ${count} more, no problems`,
+    nameLabel: "Name this paper",
+    defaultName: (date: string) => `Paper from ${date}`,
+    looksRight: "Looks right",
   },
   /** Board: CantRead. Said by the companion. */
   cantRead: {
@@ -94,6 +118,10 @@ export const drafts = {
   cantReadPages: "I can't find a question on these pages. They may be too dark, cut off, or other sheets.",
   /** A question cut from the pages could not be put on the desk. */
   openFailed: "That could not be opened, and your pages are still here. Try again.",
+  /** WholeSplit when the model is unsure about more than one cut: the board only draws one. */
+  unsureSeveral: (count: number) => `I'm unsure about ${count}.`,
+  /** "Looks right" did not go through. */
+  keepFailed: "The paper could not be kept, and your pages are still here. Try again.",
   /** The paper page's name in the browser tab. */
   paperPageTitle: "Your pages",
   /** A page thumbnail's accessible name. */

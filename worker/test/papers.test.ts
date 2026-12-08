@@ -286,3 +286,152 @@ describe("reading a paper", () => {
     expect(await (await t.get(`/papers/${id}`, ada)).json()).toMatchObject({ status: "cut" });
   });
 });
+
+describe("keeping a paper", () => {
+  function sendQuestion(
+    t: App,
+    cookie: string,
+    id: string,
+    position: number,
+    fields: Record<string, string>,
+  ) {
+    const form = new FormData();
+    form.set("image", new Blob([jpeg(50 + position)], { type: "image/jpeg" }), "question.jpg");
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    return t.request(`/papers/${id}/questions/${position}`, {
+      method: "PUT",
+      headers: { Cookie: cookie },
+      body: form,
+    });
+  }
+
+  /** A paper of three pages, read: the fake model finds four questions on it. */
+  async function cutPaper(t: App, cookie: string): Promise<string> {
+    const id = await paperOf(t, cookie, 3);
+    for (const page of [1, 2, 3]) await sendPage(t, cookie, id, page);
+    return id;
+  }
+
+  it("turns the questions into questions of the student's, in order, and lets the pages go", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await cutPaper(t, ada);
+
+    const ids: string[] = [];
+    for (const [index, words] of ["A ball", "A gas", "Two charges"].entries()) {
+      const sent = await sendQuestion(t, ada, id, index + 1, {
+        number: String(index + 1),
+        words,
+        marks: index === 2 ? "" : "6",
+      });
+      expect(sent.status).toBe(200);
+      ids.push(((await sent.json()) as { id: string }).id);
+    }
+
+    const kept = await t.post(`/papers/${id}/keep`, { name: " Mock paper ", questions: 3 }, { Cookie: ada });
+    expect(kept.status).toBe(200);
+    expect(await kept.json()).toMatchObject({
+      status: "kept",
+      name: "Mock paper",
+      pages: [],
+      questions: [],
+      kept: [
+        { id: ids[0], position: 1, number: "1", words: "A ball", marks: 6 },
+        { id: ids[1], position: 2, number: "2", words: "A gas", marks: 6 },
+        { id: ids[2], position: 3, number: "3", words: "Two charges", marks: null },
+      ],
+    });
+
+    // Only the three pictures are left in storage: the pages are gone.
+    expect(await stored()).toHaveLength(3);
+    // A question of a paper is a question like any other...
+    const image = await t.get(`/questions/${ids[1]}/image`, ada);
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(jpeg(52));
+    // ...but the desk lists it under its paper, not on its own.
+    expect(await (await t.get("/questions", ada)).json()).toEqual({ questions: [] });
+    expect(await (await t.get("/papers", ada)).json()).toEqual({
+      papers: [
+        { id, name: "Mock paper", kept: true, pageCount: 3, questionCount: 3, createdAt: expect.any(Number) },
+      ],
+    });
+    // Keeping it again changes nothing.
+    expect(
+      (await t.post(`/papers/${id}/keep`, { name: "Other", questions: 3 }, { Cookie: ada })).status,
+    ).toBe(200);
+    expect(await (await t.get(`/papers/${id}`, ada)).json()).toMatchObject({ name: "Mock paper" });
+  });
+
+  it("replaces a place sent twice, and drops places beyond the count", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await cutPaper(t, ada);
+
+    const first = (await (await sendQuestion(t, ada, id, 1, { number: "1", words: "First try" })).json()) as {
+      id: string;
+    };
+    const again = (await (await sendQuestion(t, ada, id, 1, { number: "1", words: "A ball" })).json()) as {
+      id: string;
+    };
+    expect(again.id).toBe(first.id);
+    await sendQuestion(t, ada, id, 2, { number: "2", words: "A gas" });
+    // Sent before the student said two blocks were one question.
+    await sendQuestion(t, ada, id, 3, { number: "3", words: "Left over" });
+
+    const kept = await t.post(`/papers/${id}/keep`, { name: "Paper", questions: 2 }, { Cookie: ada });
+    const { kept: questions } = (await kept.json()) as { kept: { words: string }[] };
+    expect(questions.map((question) => question.words)).toEqual(["A ball", "A gas"]);
+    expect(await stored()).toHaveLength(2);
+  });
+
+  it("does not keep a paper with a question missing, a blank name, or one that was not cut", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await cutPaper(t, ada);
+    await sendQuestion(t, ada, id, 1, { number: "1", words: "A ball" });
+
+    const missing = await t.post(`/papers/${id}/keep`, { name: "Paper", questions: 2 }, { Cookie: ada });
+    expect(missing.status).toBe(409);
+    expect(await missing.json()).toEqual({ error: "questions_missing" });
+    expect((await t.post(`/papers/${id}/keep`, { name: "  ", questions: 1 }, { Cookie: ada })).status).toBe(
+      400,
+    );
+
+    const arriving = await paperOf(t, ada, 2);
+    expect((await sendQuestion(t, ada, arriving, 1, { number: "1", words: "" })).status).toBe(409);
+    expect(
+      (await t.post(`/papers/${arriving}/keep`, { name: "Paper", questions: 1 }, { Cookie: ada })).status,
+    ).toBe(409);
+
+    const bob = await t.signIn("bob@example.com");
+    expect((await sendQuestion(t, bob, id, 1, { number: "1", words: "" })).status).toBe(404);
+    expect(
+      (await t.post(`/papers/${id}/keep`, { name: "Paper", questions: 1 }, { Cookie: bob })).status,
+    ).toBe(404);
+  });
+
+  it("deletes a kept paper with its questions and the working on them", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await cutPaper(t, ada);
+    const { id: question } = (await (
+      await sendQuestion(t, ada, id, 1, { number: "1", words: "A ball" })
+    ).json()) as {
+      id: string;
+    };
+    await t.post(`/papers/${id}/keep`, { name: "Paper", questions: 1 }, { Cookie: ada });
+    const ink = await t.request(`/questions/${question}/page`, {
+      method: "PUT",
+      headers: { Cookie: ada },
+      body: new Uint8Array([1, 2, 3]),
+    });
+    expect(ink.status).toBe(200);
+    expect(await stored()).toHaveLength(2);
+
+    expect((await t.request(`/papers/${id}`, { method: "DELETE", headers: { Cookie: ada } })).status).toBe(
+      200,
+    );
+    expect((await t.get(`/questions/${question}`, ada)).status).toBe(404);
+    expect(await (await t.get("/papers", ada)).json()).toEqual({ papers: [] });
+    expect(await stored()).toEqual([]);
+  });
+});

@@ -7,25 +7,23 @@ import { SiteNote } from "../components/SiteNote";
 import { drafts, fromBoards } from "../copy/desk";
 import { changedFromBoards, fromBoards as practiceCopy } from "../copy/practice";
 import { usePageTitle } from "../page-title";
+import { type CutQuestion, PaperCut } from "./PaperCut";
 import "./PaperPage.css";
 
 const copy = fromBoards.paper;
 
-interface CutQuestion {
-  number: string;
-  words: string;
-  marks: number | null;
-  strips: Strip[];
-  unsure: boolean;
-}
-
 interface Paper {
   id: string;
   pageCount: number;
-  /** See worker/migrations/0004 and 0005 for what each means. */
-  status: "arriving" | "arrived" | "reading" | "cut" | "none" | "unread";
+  createdAt: number;
+  /** See worker/migrations/0004 to 0006 for what each means. */
+  status: "arriving" | "arrived" | "reading" | "cut" | "none" | "unread" | "kept";
+  name: string | null;
   pages: { number: number; width: number; height: number }[];
+  /** What the model found, while the student is checking it. */
   questions: CutQuestion[];
+  /** The paper's questions once it is kept, in its order. */
+  kept: { id: string; position: number; number: string | null; words: string | null; marks: number | null }[];
 }
 
 /** How often the page asks how the reading is going. A paper takes 13 to 26 seconds to read. */
@@ -52,7 +50,11 @@ const opening = new Set<string>();
  * - none found: the card from the board CantRead;
  * - the reading did not finish: the site says so and offers another try.
  *
- * Several questions found is the cut screen, which is not here yet.
+ * - several found: the cut screen (PaperCut), where the student checks the
+ *   cuts and keeps the paper.
+ *
+ * A kept paper is the list of its questions in the paper's order (board:
+ * WholePickThin, its list); each opens the question page.
  */
 export function PaperPage() {
   const { id } = useParams();
@@ -62,7 +64,7 @@ export function PaperPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
-  usePageTitle(drafts.paperPageTitle);
+  usePageTitle(paper?.name ?? drafts.paperPageTitle);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -162,6 +164,7 @@ export function PaperPage() {
   );
   // Some pages are missing and nothing is on its way: say so, as the board does.
   const stalled = paper?.status === "arriving" && !going && missing.length > 0;
+  const cutting = paper?.status === "cut" && paper.questions.length > 1;
 
   return (
     <div className="paper">
@@ -288,7 +291,28 @@ export function PaperPage() {
           </section>
         )}
 
-        {paper && (
+        {paper && cutting && <PaperCut paper={paper} onKept={(kept) => setPaper(kept as Paper)} />}
+
+        {paper?.status === "kept" && (
+          <section className="paper-kept" aria-labelledby="paper-name-title">
+            <h1 className="paper-kept-title" id="paper-name-title">
+              {paper.name}
+            </h1>
+            <div className="paper-kept-list">
+              {paper.kept.map((question) => (
+                <Link className="paper-kept-row" to={`/questions/${question.id}`} key={question.id}>
+                  <span className="paper-kept-number">{question.number}</span>
+                  <span className="paper-kept-words">{question.words}…</span>
+                  {question.marks !== null && (
+                    <span className="paper-kept-marks">{fromBoards.cut.marks(question.marks)}</span>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {paper && !cutting && paper.status !== "kept" && (
           <section className="paper-pages" aria-labelledby="pages-so-far">
             <h2 className="paper-pages-title" id="pages-so-far">
               {copy.pagesSoFar}

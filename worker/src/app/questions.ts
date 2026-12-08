@@ -60,10 +60,12 @@ export function createQuestionRoutes(deps: QuestionDeps) {
     new Hono<SessionEnv>()
       .use(requireSession({ db, now }))
 
-      // The desk: this student's questions, newest first.
+      // The desk: this student's questions, newest first. The questions of a
+      // paper are listed under the paper (app/papers.ts), not here.
       .get("/", async (c) => {
         const { rows } = await db.query<{ id: string; created_at: number }>(
-          `SELECT id, created_at FROM questions WHERE user_id = ? ORDER BY created_at DESC, id`,
+          `SELECT id, created_at FROM questions
+           WHERE user_id = ? AND paper_id IS NULL ORDER BY created_at DESC, id`,
           [c.var.user.userId],
         );
         return c.json({ questions: rows.map((row) => ({ id: row.id, createdAt: row.created_at })) });
