@@ -526,25 +526,27 @@ export function Companion({
             <span className="corner-dot" aria-hidden="true" />
             <p>{said}</p>
           </div>
-          {/* One thing to look at reads as on the boards. Several each get a
-              number, which the note beside that line on the paper carries too. */}
+          {/* One thing to look at reads as on the boards: "One thing to try: …".
+              Several each get a number, which the note beside that line on the
+              paper carries too, then the part and the sentence itself. They do
+              not each start "One thing to try": two of those in a row read as
+              if there were one (PROGRESS.md, interface review, item 4). The
+              short card writes them the same way, on one line each; the whole
+              sentence is still there for a screen reader, and "Read it all"
+              shows it. */}
           {directions.map((direction) =>
-            short ? (
-              // Short: the number, the part and the start of what to look at,
-              // on one line. The whole sentence is still there for a screen
-              // reader, and "Read it all" shows it.
-              <p className="companion-sentence companion-line" key={direction.number}>
+            short || directions.length > 1 ? (
+              <p
+                className={short ? "companion-sentence companion-line" : "companion-sentence"}
+                key={direction.number}
+              >
                 {directions.length > 1 && <IssueNumber number={direction.number} />}
                 {direction.part && <span className="companion-part">{direction.part} </span>}
                 {sentence(direction.text)}
               </p>
             ) : (
               <p className="companion-sentence" key={direction.number}>
-                {directions.length > 1 && <IssueNumber number={direction.number} />}
-                {direction.part && directions.length > 1
-                  ? drafts.oneThingToTryIn(direction.part)
-                  : fromBoards.oneThingToTry}{" "}
-                {direction.text}
+                {fromBoards.oneThingToTry} {direction.text}
               </p>
             ),
           )}
