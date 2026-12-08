@@ -103,9 +103,9 @@ export const drafts = {
   typingLabel: "A line of your working",
   /**
    * What the site says when the companion saw that someone may be in danger
-   * and gave no feedback (companion/instructions.md, "Safety"). A draft: the
-   * project owner writes the final words and checks the address before
-   * launch (PROGRESS.md, question I2).
+   * and gave no feedback (companion/instructions.md, the `safety:` tag). The
+   * project owner settled these words and this address on 2026-12-09
+   * (docs/decisions.md).
    */
   safety:
     "The companion has not given feedback on this page. If you are in danger, or thinking about hurting yourself, please tell an adult you trust or contact a helpline near you now. You can find one for your country at findahelpline.com.",
