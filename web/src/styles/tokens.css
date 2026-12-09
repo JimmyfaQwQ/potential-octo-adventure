@@ -39,6 +39,14 @@
   /* Anything that can be tapped is at least this big. */
   --size-tap: 44px;
 
+  /* The corners of what is one line high: a row in a list, a field to type
+     in, a button with words on it. The boards give these 10 to 12px, like a
+     card. On something 48px tall that is a quarter of its height, and it
+     starts to look like a pill. Cards, notes and anything else of several
+     lines keep their own, larger corners; the companion's pills stay fully
+     round, and the tool buttons keep theirs, which follow the toolbar's. */
+  --radius-line: 6px;
+
   /* Dotted paper: white with light grey dots 24px apart. The dot colour is
      taken from the boards; design.md only says "light grey". */
   --paper-dot: #dad6cb;

@@ -168,7 +168,7 @@
 .pen-spotted-ok {
   min-height: var(--size-tap);
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-line);
   font-size: 14px;
 }
 

@@ -291,7 +291,7 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--size-tap);
-  border-radius: 10px;
+  border-radius: var(--radius-line);
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -367,7 +367,7 @@
   box-sizing: border-box;
   padding: 10px 14px;
   border: 1px solid var(--color-divider);
-  border-radius: 12px;
+  border-radius: var(--radius-line);
   background: var(--color-surface);
 }
 
@@ -442,17 +442,56 @@
   border-top: 1px solid var(--color-divider);
 }
 
-/* Said by the site when keeping has gone on for a while: across the foot, above everything else in it. */
-.cut-foot .site-note {
-  flex-basis: 100%;
-  box-sizing: border-box;
+/*
+ * While the paper is kept the foot holds only what is happening: a line that
+ * counts, a thin bar, and after a while the site's words. Two sizes of type
+ * and no boxes, in the room the name and the button took, so the list above
+ * does not jump when the button is pressed.
+ */
+.cut-foot-keeping {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px;
+  min-height: 108px;
 }
 
-/* While the paper is kept: one line across the foot, above the name and the button. */
 .cut-keeping {
-  flex-basis: 100%;
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.cut-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-divider);
+  overflow: hidden;
+}
+
+.cut-bar span {
+  display: block;
+  height: 100%;
+  background: var(--color-text);
+  transition: width 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cut-bar span {
+    transition: none;
+  }
+}
+
+.cut-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.cut-note-from {
+  display: block;
   font-weight: 500;
 }
 
@@ -471,12 +510,13 @@
 .cut-name input {
   width: 100%;
   box-sizing: border-box;
-  min-height: 52px;
+  /* The button's height and type size, so the two read as one row. */
+  min-height: 48px;
   padding: 0 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-line);
   border: 1.5px solid var(--color-control-border);
   font: inherit;
-  font-size: 17px;
+  font-size: 16px;
   color: var(--color-text);
   background: var(--color-surface);
 }
@@ -597,8 +637,8 @@
     padding-bottom: 14px;
   }
 
-  .cut-name input {
-    min-height: 48px;
+  .cut-foot-keeping {
+    min-height: 0;
   }
 
   .paper-main {

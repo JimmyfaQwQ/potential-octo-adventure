@@ -41,7 +41,7 @@
   width: 100%;
   min-height: 52px;
   padding: 0 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-line);
   border: 1.5px solid var(--color-control-border);
   font-size: 17px;
   color: var(--color-text);
@@ -87,7 +87,7 @@
   max-width: 51px;
   height: 61px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-line);
   border: 1.5px solid var(--color-control-border);
   text-align: center;
   font-size: 24px;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { questionImage, type Strip } from "../bring/crop";
-import { SiteNote } from "../components/SiteNote";
+import { PRODUCT_NAME } from "../config";
 import { drafts, fromBoards, fromOwner } from "../copy/desk";
 import { dateOf } from "./Desk";
 
@@ -268,15 +268,32 @@ export function CutList({ cut }: { cut: Cut }) {
 
 /** The paper's name and "Looks right". */
 export function CutFoot({ cut }: { cut: Cut }) {
+  // Once the button is pressed there is nothing left to name or to press, so
+  // the foot gives its room to what is happening: how far the keeping has
+  // got, and, when it has gone on for a while, the site saying why.
+  if (cut.busy) {
+    const total = cut.questions.length;
+    return (
+      <div className="cut-foot cut-foot-keeping">
+        <p className="cut-keeping" role="status">
+          {drafts.keeping(Math.min(cut.sent + 1, total), total)}
+        </p>
+        <div className="cut-bar" aria-hidden="true">
+          <span style={{ width: `${(cut.sent / total) * 100}%` }} />
+        </div>
+        {/* The site's voice: its name over plain words (docs/design.md, "五种声音"), without a card of its own here. */}
+        {cut.slow && (
+          <p className="cut-note" role="status">
+            <span className="cut-note-from">From {PRODUCT_NAME}</span>
+            {fromOwner.keepingSlow}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="cut-foot">
-      {cut.busy && cut.slow && <SiteNote>{fromOwner.keepingSlow}</SiteNote>}
-      {/* Keeping takes a while on a slow connection: say that it is under way, and how far. */}
-      {cut.busy && (
-        <p className="cut-keeping" role="status">
-          {drafts.keeping(Math.min(cut.sent + 1, cut.questions.length), cut.questions.length)}
-        </p>
-      )}
       <div className="cut-name">
         <label htmlFor="paper-name">{copy.nameLabel}</label>
         <input
@@ -284,8 +301,6 @@ export function CutFoot({ cut }: { cut: Cut }) {
           type="text"
           maxLength={80}
           value={cut.name}
-          // The name is sent with the last step; it stays as it was when the button was pressed.
-          readOnly={cut.busy}
           onChange={(event) => cut.setName(event.target.value)}
         />
       </div>
@@ -293,8 +308,7 @@ export function CutFoot({ cut }: { cut: Cut }) {
       <button
         className="button-primary"
         type="button"
-        disabled={cut.busy || cut.asking > 0}
-        aria-busy={cut.busy}
+        disabled={cut.asking > 0}
         onClick={() => void cut.keep()}
       >
         {copy.looksRight}

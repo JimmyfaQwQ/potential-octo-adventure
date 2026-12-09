@@ -61,7 +61,7 @@
 .desk-choose {
   min-height: 44px;
   padding: 0 18px;
-  border-radius: 10px;
+  border-radius: var(--radius-line);
   font-size: 15px;
 }
 
@@ -82,7 +82,7 @@
 .desk-confirm {
   background: var(--color-surface);
   border: 1px solid var(--color-divider);
-  border-radius: 12px;
+  border-radius: var(--radius-line);
 }
 
 .desk-row {
@@ -99,7 +99,7 @@
   align-items: center;
   gap: 16px;
   padding: 12px 20px;
-  border-radius: 12px;
+  border-radius: var(--radius-line);
   text-decoration: none;
 }
 
