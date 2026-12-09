@@ -91,44 +91,233 @@
   bottom: 28px;
   margin-inline: -12px;
   flex-shrink: 0;
-  box-shadow:
-    0 12px 32px rgba(29, 32, 38, 0.16),
-    0 2px 6px rgba(29, 32, 38, 0.08);
+  box-shadow: var(--shadow-raised);
 }
 
+/*
+ * The control for the current part (./QuestionParts.tsx). It is as wide as
+ * what it says and sits in the middle of the column's foot, the way a page
+ * counter sits over a document. One line high, so it has the corners of a
+ * row (docs/decisions.md, "一行高的东西圆角是 6 像素").
+ */
 .question-parts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-divider);
-  border-radius: 14px;
+  align-self: center;
+  margin-inline: 0;
+  box-shadow: none;
 }
 
-.question-part {
-  min-height: var(--size-tap);
-  min-width: var(--size-tap);
-  padding: 0 12px;
-  border: 1px solid transparent;
+.question-parts-bar {
+  display: flex;
+  background: var(--color-surface);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-line);
+  box-shadow: var(--shadow-raised);
+  overflow: hidden;
+}
+
+.question-parts-step,
+.question-parts-current {
+  min-height: var(--size-tap);
+  border: 0;
   background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  white-space: nowrap;
+  color: var(--color-text);
+  font-size: 15px;
   cursor: pointer;
 }
 
-.question-part:hover {
+.question-parts-step {
+  width: var(--size-tap);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--color-text-secondary);
+}
+
+.question-parts-step:disabled {
+  opacity: 0.3;
+  /* No pointer, so it takes no hover either. */
+  pointer-events: none;
+}
+
+.question-parts-current {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 168px;
+  padding: 0 14px;
+  border-inline: 1px solid var(--color-divider);
+  white-space: nowrap;
+}
+
+.question-parts-name {
+  font-weight: 600;
+}
+
+/* Its marks, said more quietly than its label. */
+.question-part-marks {
+  color: var(--color-text-secondary);
+}
+
+/* A small arrowhead: the part opens a list. */
+.question-parts-caret {
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border-right: 1.5px solid var(--color-text-secondary);
+  border-bottom: 1.5px solid var(--color-text-secondary);
+  transform: rotate(45deg);
+}
+
+.question-parts-current[aria-expanded="true"] .question-parts-caret {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
+/*
+ * The question's parts, over the control: the question's name and what it is
+ * worth, then a row for each main part. The row starts with the main part
+ * and its smaller parts follow, all cells of one size, so the rows and the
+ * columns line up. It is as wide as its longest row, up to the width of the
+ * question's column: past that a row's cells wrap under one another, still
+ * to the right of their main part. It is as tall as its rows, up to the top
+ * of the column: past that it scrolls (./QuestionParts.tsx measures both).
+ */
+.question-parts-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-control-border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-raised);
+  overflow: hidden;
+}
+
+.question-parts-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 12px 9px;
+  border-bottom: 1px solid var(--color-divider);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.question-parts-title .question-part-marks {
+  flex-shrink: 0;
+  font-weight: 400;
+}
+
+.question-parts-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+/* A question whose main parts have no smaller parts: its cells in one row, wrapping when there are many. */
+.question-parts-rows-flat {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+/* The main part is as tall as its row, also when its smaller parts take two lines: nothing is left empty under it. */
+.question-parts-group {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.question-parts-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.question-parts-item {
+  position: relative;
+  box-sizing: border-box;
+  width: 74px;
+  min-height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 9px 0 10px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-line);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+/* A part's marks to the right of its label, as the paper prints them: "[2]". */
+.question-parts-worth {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+/* Something is written under this part: a dot in the colour of the student's ink. */
+.question-parts-item[data-started="true"]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-student-ink);
+}
+
+/* The main part at the start of each row: a button like the cells, on the page's colour and in heavier type. */
+.question-parts-main {
+  background: var(--color-page);
+  font-weight: 600;
+}
+
+/* The main part whose smaller part the student is on. */
+.question-parts-main[data-holds="true"] {
+  border-color: var(--color-text);
+}
+
+/* The part the student is on, filled like the tool in use (components/Toolbar.css). */
+.question-parts-item[aria-current="true"] {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+
+.question-parts-item[aria-current="true"] .question-parts-worth {
+  color: inherit;
+  opacity: 0.72;
+}
+
+.question-parts-item[aria-current="true"]::after {
+  background: var(--color-surface);
+}
+
+.question-parts-step:hover,
+.question-parts-current:hover {
   background: var(--color-page);
 }
 
-/* The part the student is on: the board's dark rule beside it (PracticePartB) becomes a dark edge. */
-.question-part[aria-current="true"] {
-  border-color: var(--color-text);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-weight: 600;
+.question-parts-item:hover {
+  border-color: var(--color-control-border);
 }
 
 /* Board: UploadConfirm, as a card of the companion's. */
@@ -238,7 +427,9 @@
   width: 48px;
 }
 
-.question-part:focus-visible,
+.question-parts-step:focus-visible,
+.question-parts-current:focus-visible,
+.question-parts-item:focus-visible,
 .question-parts-link:focus-visible,
 .question-parts-fields input:focus-visible {
   outline: 2px solid var(--color-companion);

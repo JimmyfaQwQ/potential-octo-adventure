@@ -72,6 +72,10 @@ export const fromBoards = {
     /** "(a) · 3 marks". The board never shows one mark, or a part with none printed. */
     part: (label: string, marks: number | null) =>
       marks === null ? label : `${label} · ${marks} ${marks === 1 ? "mark" : "marks"}`,
+    /** A part's marks the way a paper prints them beside the part. */
+    printed: (marks: number) => `[${marks}]`,
+    /** The marks alone, beside the label of the part the student is on. */
+    marks: (marks: number) => `${marks} ${marks === 1 ? "mark" : "marks"}`,
     change: "Change",
     add: "Add a part",
     /** Not shown: see `changedFromBoards`. */
@@ -133,6 +137,9 @@ export const drafts = {
     "The companion has not given feedback on this page. If you are in danger, or thinking about hurting yourself, please tell an adult you trust or contact a helpline near you now. You can find one for your country at findahelpline.com.",
   /** What a screen reader calls the parts under the question's picture. Never shown. */
   partsLabel: "Parts of this question",
+  /** What a screen reader calls the two steps beside the current part. Never shown. */
+  previousPart: "Previous part",
+  nextPart: "Next part",
   /** UploadConfirm does not draw what "Change" opens: two fields and two ways out. */
   partField: "Part",
   marksField: "Marks",

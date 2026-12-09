@@ -95,6 +95,10 @@ export function QuestionPage() {
   const [read, setRead] = useState<string>();
   /** The part the student is on, as the page of working has it. It is the first until they pick another. */
   const [currentPart, setCurrentPart] = useState<string>();
+  /** The parts with something written under them, as the paper reports them. */
+  const [startedParts, setStartedParts] = useState<readonly string[]>([]);
+  /** The question's short name, once it has been read. */
+  const [title, setTitle] = useState<string | null>(null);
   /** The paper puts its way of going to a part here, for the row under the photo. */
   const goToPart = useRef<((label: string) => void) | null>(null);
 
@@ -116,6 +120,7 @@ export function QuestionPage() {
         setCreatedAt(question.createdAt);
         setParts(question.parts);
         setRead(question.read);
+        setTitle(question.title);
         setState("found");
       })
       .catch(() => current && setState("failed"));
@@ -138,6 +143,7 @@ export function QuestionPage() {
         const question = await response.json();
         setParts(question.parts);
         setRead(question.read);
+        setTitle(question.title);
       } catch {
         // The next ask may get through; the question works without its parts meanwhile.
       }
@@ -198,6 +204,8 @@ export function QuestionPage() {
                 unsure={read === "unsure"}
                 current={currentPart ?? parts[0]?.label}
                 onCurrent={(label) => goToPart.current?.(label)}
+                title={title}
+                started={startedParts}
                 onChecked={(checked) => {
                   setParts(checked);
                   setRead("read");
@@ -213,6 +221,7 @@ export function QuestionPage() {
               ceilingReached={ceilingReached}
               parts={parts ?? NO_PARTS}
               onCurrentPart={setCurrentPart}
+              onStartedParts={setStartedParts}
               goToPart={goToPart}
             />
           )}
@@ -231,6 +240,8 @@ interface PaperProps {
   parts: Part[];
   /** Told which part the student is on, when the page opens and whenever it changes. */
   onCurrentPart: (label: string | undefined) => void;
+  /** Told which parts have something written under them. */
+  onStartedParts: (labels: readonly string[]) => void;
   /** The paper puts its way of going to a part here. */
   goToPart: RefObject<((label: string) => void) | null>;
 }
@@ -327,6 +338,15 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
   const goTo = (label: string) => {
     const first = parts[0]?.label;
     if (!parts.some((part) => part.label === label)) return;
+    // A part that was opened and left with nothing written under it gives its
+    // place back, so stepping through the parts leaves no empty stretches.
+    const lines = linesOf(page, measured(typed.lines));
+    const inOrder = [...onPage.marks].sort((a, b) => a.y - b.y);
+    onPage.marks = inOrder.filter((each, at) => {
+      if (each.label === label) return true;
+      const until = inOrder[at + 1]?.y ?? Number.POSITIVE_INFINITY;
+      return lines.some((line) => line.rect[3] > each.y && line.rect[1] < until);
+    });
     let mark = onPage.marks.find((each) => each.label === label);
     if (!mark && label !== first) {
       mark = { label, y: Math.round(lowest() + MARK_GAP) };
@@ -369,6 +389,30 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
       }),
     ];
   }, [parts, onPage, page, typed, changes, revision, typing]);
+
+  // Which parts have something written under them, for the list of parts. Kept as one string so it only reports a change.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page and the marks change in place; `changes` and `revision` say when
+  const started = useMemo(() => {
+    const first = parts[0];
+    if (!first) return "";
+    const lines = linesOf(page, measured(typed.lines));
+    const sections = [
+      { label: first.label, from: Number.NEGATIVE_INFINITY },
+      ...onPage.marks
+        .filter((mark) => mark.label !== first.label && parts.some((part) => part.label === mark.label))
+        .sort((a, b) => a.y - b.y)
+        .map((mark) => ({ label: mark.label, from: mark.y })),
+    ];
+    return sections
+      .filter((section, at) => {
+        const until = sections[at + 1]?.from ?? Number.POSITIVE_INFINITY;
+        return lines.some((line) => line.rect[3] > section.from && line.rect[1] < until);
+      })
+      .map((section) => section.label)
+      .join("\n");
+  }, [parts, onPage, page, typed, changes, revision]);
+  const { onStartedParts } = props;
+  useEffect(() => onStartedParts(started === "" ? [] : started.split("\n")), [onStartedParts, started]);
 
   /** The first stroke made with a real pen on this device brings up the pen card, once. */
   function onPointerKind(kind: string) {
