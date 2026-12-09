@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { InkPage, initSync } from "../../core/pkg/ink_core.js";
-import { decodeSavedPage, encodeSavedPage } from "../src/canvas/saved-page";
+import { decodeSavedPage, encodeSavedPage, NewerLayout } from "../src/canvas/saved-page";
 import {
   deleteSelection,
   insideLoop,
@@ -194,8 +194,10 @@ describe("a saved page", () => {
     const good = encodeSavedPage(new InkPage().toBytes(), []);
     const newer = good.slice();
     newer[1] = 9;
-    expect(() => decodeSavedPage(newer)).toThrow();
+    // A page from a newer build is whole, so it is told apart from a damaged one and is not saved over.
+    expect(() => decodeSavedPage(newer)).toThrow(NewerLayout);
     expect(() => decodeSavedPage(good.subarray(0, 4))).toThrow();
+    expect(() => decodeSavedPage(good.subarray(0, 4))).not.toThrow(NewerLayout);
 
     const odd = [{ id: 1, x: 0, y: 0, text: "fine" }, { id: 2, x: "left", y: 0, text: "no" }, null];
     const saved = decodeSavedPage(encodeSavedPage(new InkPage().toBytes(), odd as TypedText[]));

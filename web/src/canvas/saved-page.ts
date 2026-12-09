@@ -37,6 +37,17 @@ export interface SavedPage {
 
 const NOTHING_LEFT: Companion = { notes: [], looked: false };
 
+/**
+ * The saved page was written by a newer build than this one: the site was
+ * updated while this tab stayed open. The page is whole, only this tab is
+ * too old to read it, so it must not be saved over (./useInkPage.ts).
+ */
+export class NewerLayout extends Error {
+  constructor(version: number) {
+    super(`The saved page uses layout ${version}, which this build cannot read.`);
+  }
+}
+
 export function encodeSavedPage(
   ink: Uint8Array,
   typed: readonly TypedText[],
@@ -59,9 +70,8 @@ export function decodeSavedPage(bytes: Uint8Array): SavedPage {
   if (bytes[0] !== MARK) return { ink: bytes, typed: [], companion: { notes: [], looked: false } };
   if (bytes.length < HEADER) throw new Error("The saved page is damaged.");
   const version = bytes[1];
-  if (version !== 1 && version !== VERSION) {
-    throw new Error(`The saved page uses layout ${version}, which this build cannot read.`);
-  }
+  if (version !== undefined && version > VERSION) throw new NewerLayout(version);
+  if (version !== 1 && version !== VERSION) throw new Error("The saved page is damaged.");
   const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(2, true);
   if (HEADER + length > bytes.length) throw new Error("The saved page is damaged.");
   const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(HEADER, HEADER + length)));

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { InkPage, InkViewport } from "../../../core/pkg/ink_core.js";
 import { loadInk } from "../ink";
 import type { Companion } from "./notes";
-import { decodeSavedPage, encodeSavedPage } from "./saved-page";
+import { decodeSavedPage, encodeSavedPage, NewerLayout } from "./saved-page";
 import { TypedPage } from "./typed";
 
 /**
@@ -19,6 +19,13 @@ import { TypedPage } from "./typed";
  *   the local copy is marked as sent.
  * - On opening: if the local copy was never sent, it is the newest and wins;
  *   otherwise the backend's copy is used.
+ *
+ * A page written by a newer build than this tab's is never saved over. The
+ * site was updated while the tab stayed open, so the tab loads itself again
+ * once to become that newer build. If it still cannot read the page after
+ * that, it opens a blank sheet and keeps it out of both stores: the stored
+ * page is whole and a later visit will read it, and what this tab would
+ * write in its place is a page without it.
  *
  * Known limit: the same question open on two devices at once. Whichever
  * saves last wins; nothing merges the two (PROGRESS.md, question D8).
@@ -62,6 +69,23 @@ function writeLocal(key: string, copy: LocalCopy) {
   }
 }
 
+/**
+ * Loads the tab again so that it becomes the newer build, once for each
+ * page in this tab's lifetime. Returns false when that was already tried,
+ * or when this browser keeps no note of it.
+ */
+function reloadOnce(key: string): boolean {
+  const note = `reloaded:${key}`;
+  try {
+    if (sessionStorage.getItem(note)) return false;
+    sessionStorage.setItem(note, "1");
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
 export interface OpenInkPage {
   page: InkPage;
   typed: TypedPage;
@@ -78,13 +102,15 @@ export function useInkPage(questionId: string): OpenInkPage | null {
   const timer = useRef(0);
   /** Counts changes, so a save that finishes late does not mark newer ink as sent. */
   const version = useRef(0);
+  /** True when the stored page is from a newer build: nothing this tab holds may replace it. */
+  const frozen = useRef(false);
   const localKey = `page:${questionId}`;
   const url = `/api/questions/${questionId}/page`;
 
   const send = useCallback(
     async (keepalive = false) => {
       const current = pageRef.current;
-      if (!current) return;
+      if (!current || frozen.current) return;
       const sentVersion = version.current;
       const bytes = encodeSavedPage(current.page.toBytes(), current.typed.lines, current.companion);
       try {
@@ -101,7 +127,7 @@ export function useInkPage(questionId: string): OpenInkPage | null {
 
   const changed = useCallback(() => {
     const current = pageRef.current;
-    if (!current) return;
+    if (!current || frozen.current) return;
     version.current += 1;
     const bytes = encodeSavedPage(current.page.toBytes(), current.typed.lines, current.companion);
     writeLocal(localKey, { bytes: toBase64(bytes), unsent: true });
@@ -111,6 +137,7 @@ export function useInkPage(questionId: string): OpenInkPage | null {
 
   useEffect(() => {
     let current = true;
+    frozen.current = false;
     (async () => {
       const ink = await loadInk();
       const local = readLocal(localKey);
@@ -132,7 +159,11 @@ export function useInkPage(questionId: string): OpenInkPage | null {
         page = saved ? ink.InkPage.fromBytes(saved.ink) : new ink.InkPage();
         typed = new TypedPage(saved?.typed);
         if (saved) companion = saved.companion;
-      } catch {
+      } catch (error) {
+        if (error instanceof NewerLayout) {
+          if (reloadOnce(localKey)) return;
+          frozen.current = true;
+        }
         // Bytes this build cannot read must not block the student from working.
         page = new ink.InkPage();
         typed = new TypedPage();
@@ -141,12 +172,12 @@ export function useInkPage(questionId: string): OpenInkPage | null {
       pageRef.current = { page, typed, companion };
       setOpen({ page, typed, companion, view: new ink.InkViewport() });
       // A local copy that was never sent is sent now.
-      if (local?.unsent) void send();
+      if (local?.unsent && !frozen.current) void send();
     })();
 
     // Leaving the page: send what the timer has not sent yet.
     const leave = () => {
-      if (readLocal(localKey)?.unsent) void send(true);
+      if (!frozen.current && readLocal(localKey)?.unsent) void send(true);
     };
     window.addEventListener("pagehide", leave);
     return () => {
