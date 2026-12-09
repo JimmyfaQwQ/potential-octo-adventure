@@ -27,6 +27,8 @@ export class CannotOpen extends Error {}
 /** One chosen file, opened far enough to know how many pages it has. */
 export interface Source {
   pages: number;
+  /** True for a photo, false for a PDF. A photo shows a sheet on a desk and may need pulling flat; a PDF's page is the image. */
+  photo: boolean;
   /** Draws page `index`, counted from 0, no larger than MAX_SIDE. */
   draw(index: number): Promise<HTMLCanvasElement>;
 }
@@ -53,6 +55,7 @@ function blankCanvas(width: number, height: number): [HTMLCanvasElement, CanvasR
 function photo(file: File): Source {
   return {
     pages: 1,
+    photo: true,
     async draw() {
       let bitmap: ImageBitmap;
       try {
@@ -87,6 +90,7 @@ async function pdf(file: File): Promise<Source> {
   }
   return {
     pages: document.numPages,
+    photo: false,
     async draw(index) {
       const page = await document.getPage(index + 1);
       const size = page.getViewport({ scale: 1 });
@@ -134,6 +138,16 @@ export function toJpeg(canvas: HTMLCanvasElement, quality = JPEG_QUALITY): Promi
   });
 }
 
+/** Whether page `number`, counted from 1 across all the sources, is a photo. */
+export function isPhoto(sources: readonly Source[], number: number): boolean {
+  let before = 0;
+  for (const source of sources) {
+    if (number <= before + source.pages) return source.photo;
+    before += source.pages;
+  }
+  return false;
+}
+
 /** Page `number`, counted from 1 across all the sources, drawn as it came. */
 export async function drawPage(sources: readonly Source[], number: number): Promise<HTMLCanvasElement> {
   let before = 0;
@@ -146,10 +160,11 @@ export async function drawPage(sources: readonly Source[], number: number): Prom
 
 /**
  * The longest side of the copy shown to the model to ask which way up a
- * page is. That can be seen at a glance, and a small image costs a fraction
- * of a full page; the question was measured at this size (evals/orient/).
+ * page is and where the sheet's corners are. Both can be seen without
+ * reading the page, and a small image costs a fraction of a full one; the
+ * questions were measured at this size (evals/corners/).
  */
-const SMALL_SIDE = 512;
+const SMALL_SIDE = 640;
 
 /** A small copy of a page, for the turning question. */
 export function smallOf(page: HTMLCanvasElement): Promise<Blob> {

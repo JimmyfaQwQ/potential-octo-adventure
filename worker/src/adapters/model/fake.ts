@@ -101,8 +101,18 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       const turning = first?.type === "text" && first.text === TURN_OPENING;
       const pages = request.content.filter((part) => part.type === "image").length;
       const reply = turning
-        ? // Every page is the right way up, as far as the fake model can tell.
-          JSON.stringify({ tops: Array.from({ length: pages }, () => "up") })
+        ? // Every page is the right way up and fills its image, as far as the fake model can tell.
+          JSON.stringify({
+            pages: Array.from({ length: pages }, () => ({
+              top: "up",
+              corners: [
+                [0, 0],
+                [100, 0],
+                [100, 100],
+                [0, 100],
+              ],
+            })),
+          })
         : !cutting
           ? FAKE_SCRIPTS[script].join("\n")
           : script === "no_questions"

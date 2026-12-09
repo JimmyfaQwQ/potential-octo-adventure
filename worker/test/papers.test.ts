@@ -452,15 +452,23 @@ describe("which way up the pages are", () => {
       ).all<{ purpose: string; model: string; status: string; counts: number }>()
     ).results;
 
-  it("says how far each page sent was turned, with the reading model, without using up a look", async () => {
+  it("says what each page sent needs, with the reading model, without using up a look", async () => {
     const t = setupApp({ MODEL: "fake:complete", MODEL_READING: "fake" });
     const ada = await t.signIn("ada@example.com");
     const id = await paperOf(t, ada, 3);
 
     const asked = await ask(t, ada, id, { 1: jpeg(1), 3: jpeg(3) });
     expect(asked.status).toBe(200);
-    // The fake model calls every page upright.
-    expect(await asked.json()).toEqual({ turns: { 1: 0, 3: 0 } });
+    // The fake model calls every page upright, and the sheet as large as the image.
+    const whole = [
+      [0, 0],
+      [100, 0],
+      [100, 100],
+      [0, 100],
+    ];
+    expect(await asked.json()).toEqual({
+      pages: { 1: { turn: 0, corners: whole }, 3: { turn: 0, corners: whole } },
+    });
     expect(await calls()).toEqual([{ purpose: "turn", model: "fake", status: "finished", counts: 0 }]);
   });
 
@@ -471,9 +479,10 @@ describe("which way up the pages are", () => {
     const smalls = Object.fromEntries(Array.from({ length: 25 }, (_, index) => [index + 1, jpeg(index)]));
 
     const asked = await ask(t, ada, id, smalls);
-    const { turns } = (await asked.json()) as { turns: Record<string, number> };
-    expect(Object.keys(turns)).toHaveLength(25);
-    expect(await calls()).toHaveLength(2);
+    const { pages } = (await asked.json()) as { pages: Record<string, unknown> };
+    expect(Object.keys(pages)).toHaveLength(25);
+    // Ten pages to a call.
+    expect(await calls()).toHaveLength(3);
   });
 
   it("answers 502 when the model fails, so the browser can carry on with the pages as they came", async () => {

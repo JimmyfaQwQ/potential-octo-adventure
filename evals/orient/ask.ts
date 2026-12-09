@@ -89,8 +89,8 @@ async function main() {
     if (!turns) console.log(`  a reply could not be read: ${answer.slice(0, 80)}`);
     let batchRight = 0;
     for (const [index, name] of batch.entries()) {
-      if (turns?.[index] === truth[name]) batchRight += 1;
-      else misses.push(`${name}: is ${truth[name]}, said ${String(turns?.[index])}`);
+      if (turns?.[index]?.turn === truth[name]) batchRight += 1;
+      else misses.push(`${name}: is ${truth[name]}, said ${String(turns?.[index]?.turn)}`);
     }
     right += batchRight;
     console.log(

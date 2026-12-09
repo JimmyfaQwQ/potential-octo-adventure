@@ -7,22 +7,24 @@
  * tab is open.
  *
  * Getting ready comes first. Every page is drawn once and kept as a JPEG,
- * and a small copy of each goes to the backend with one question: which way
- * up is it (worker/src/app/turn.ts). A phone lying flat cannot tell how it
- * is held and a scanner takes a sheet however it is fed, so pages do arrive
- * on their side and upside down; the ruler and the cutting both need them
- * upright, and only the browser can turn an image. If the question cannot
- * be answered the pages go as they came: a paper that arrives is worth more
- * than one held back.
+ * and a small copy of each goes to the backend with two questions: which way
+ * up is it, and where are the corners of the sheet (worker/src/app/turn.ts).
+ * A phone lying flat cannot tell how it is held and a scanner takes a sheet
+ * however it is fed, so pages do arrive on their side and upside down; and a
+ * photo is never square to the sheet. The ruler and the cutting need a page
+ * flat and upright, and only the browser can redraw an image. If the
+ * questions cannot be answered the pages go as they came: a paper that
+ * arrives is worth more than one held back.
  *
- * Then the pages go out, each turned upright if it needs it, with its ruled
- * copy. The kept JPEGs stay in memory until every page has arrived, so that
+ * Then the pages go out, each photo pulled flat and each page turned upright
+ * if it needs it, with its ruled copy. The kept JPEGs stay in memory until every page has arrived, so that
  * a page that failed can be sent again (docs/spec.md, "出错时"). After a
  * reload they are gone; the paper's page then only offers to carry on with
  * what arrived.
  */
 import { useSyncExternalStore } from "react";
-import { drawPage, readyPage, type Source, smallOf, type Turn, toJpeg, upright } from "./pages";
+import { type Corners, fillsImage, flattened } from "./flatten";
+import { drawPage, isPhoto, readyPage, type Source, smallOf, type Turn, toJpeg, upright } from "./pages";
 
 export interface Sending {
   total: number;
@@ -36,10 +38,13 @@ export interface Sending {
   current: number | null;
 }
 
-/** A page as it came, and how far it has to be turned back. */
+/** A page as it came, and what it needs: how far to turn it back, and for a photo the sheet's corners. */
 interface Kept {
   page: Blob;
   turn: Turn;
+  /** Null for a PDF's page, and for a photo whose corners could not be found: it is then not pulled flat. */
+  corners: Corners | null;
+  photo: boolean;
 }
 
 interface Entry {
@@ -63,7 +68,12 @@ async function prepare(id: string, sources: Source[], total: number, kept: Map<n
   for (let number = 1; number <= total; number++) {
     try {
       const canvas = await drawPage(sources, number);
-      kept.set(number, { page: await toJpeg(canvas), turn: 0 });
+      kept.set(number, {
+        page: await toJpeg(canvas),
+        turn: 0,
+        corners: null,
+        photo: isPhoto(sources, number),
+      });
       form.set(`small-${number}`, await smallOf(canvas), "small.jpg");
     } catch {
       // A page that cannot be drawn is not kept; sending it fails, and it is listed as missing.
@@ -74,10 +84,15 @@ async function prepare(id: string, sources: Source[], total: number, kept: Map<n
     // The body is a form with files, so this call does not go through the typed client.
     const response = await fetch(`/api/papers/${id}/turns`, { method: "POST", body: form });
     if (!response.ok) return;
-    const { turns } = (await response.json()) as { turns: Record<string, Turn> };
-    for (const [number, turn] of Object.entries(turns)) {
+    const { pages } = (await response.json()) as {
+      pages: Record<string, { turn: Turn; corners: Corners | null }>;
+    };
+    for (const [number, fix] of Object.entries(pages)) {
       const page = kept.get(Number(number));
-      if (page) page.turn = turn;
+      if (!page) continue;
+      page.turn = fix.turn;
+      // Only a photo is pulled flat, and only when there is something to pull: a PDF's page is already flat.
+      if (page.photo && fix.corners && !fillsImage(fix.corners)) page.corners = fix.corners;
     }
   } catch {
     // No answer: the pages go as they came.
@@ -94,10 +109,12 @@ async function sendOne(id: string, kept: Map<number, Kept>, number: number): Pro
     canvas.height = bitmap.height;
     canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
     bitmap.close();
-    const page = await readyPage(upright(canvas, from.turn));
+    // Flat first, by the corners as they lie in the photo; then upright.
+    const flat = from.corners ? flattened(canvas, from.corners) : canvas;
+    const page = await readyPage(upright(flat, from.turn));
     const form = new FormData();
-    // A page that needed no turning goes as the JPEG already made, not encoded a second time.
-    form.set("page", from.turn === 0 ? from.page : page.page, "page.jpg");
+    // A page that needed nothing goes as the JPEG already made, not encoded a second time.
+    form.set("page", from.turn === 0 && !from.corners ? from.page : page.page, "page.jpg");
     form.set("ruled", page.ruled, "ruled.jpg");
     form.set("width", String(page.width));
     form.set("height", String(page.height));

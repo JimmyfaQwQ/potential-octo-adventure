@@ -18,14 +18,23 @@ outside the picture, as it does when a page fills the frame.
 Real photos can be added with --photos <folder>: they have no known corners
 and are only looked at.
 
+Every photo is then turned one of four ways, in rotation, because pages do
+arrive on their side and upside down and the corners have to be found all
+the same.
+
 The output, under evals/data/, stays on this machine:
 
     <set>/<name>.jpg          the photo, 1600 on its longest side
-    <set>/plain/<name>.jpg    a copy 640 long, as it is
-    <set>/ruled/<name>.jpg    the same copy with a ruler along its top and its left edge
-    <set>/truth.json          name -> the corners in percent of the photo's width and height,
-                              in the order top-left, top-right, bottom-right, bottom-left;
-                              null for a real photo
+    <set>/small/<name>.jpg    a copy 640 long, which is what the model is shown
+    <set>/truth.json          name -> { "turn": how far the photo was turned clockwise,
+                                        "corners": the sheet's corners in percent of the photo's
+                                        width and height, in the order top-left, top-right,
+                                        bottom-right, bottom-left as they lie in the photo;
+                                        null for a real photo }
+
+A first round of this test also gave the model a ruler along the top and the
+left edge of each photo to read positions off. It did no better with it, so
+the photos now go as they are.
 """
 
 import json
@@ -34,14 +43,12 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 MAX_SIDE = 1600
 SMALL_SIDE = 640
-STRIP = 34
+TURNS = (0, 90, 180, 270)
 DESKS = [(92, 74, 58), (60, 62, 66), (222, 219, 210), (232, 230, 224), (150, 140, 128)]
-LINE = (224, 170, 214)
-INK = (150, 30, 120)
 
 
 def coefficients(into, out_of):
@@ -85,26 +92,19 @@ def photograph(page: Image.Image, seed: int):
     return photo, [(x / W * 100, y / H * 100) for x, y in corners]
 
 
-def ruled(small: Image.Image) -> Image.Image:
-    """The small copy with a ruler along the top and the left, 0 to 100 each way, and a faint line at every tenth."""
-    sheet = Image.new("RGB", (small.width + STRIP, small.height + STRIP), "white")
-    sheet.paste(small, (STRIP, STRIP))
-    draw = ImageDraw.Draw(sheet)
-    font = ImageFont.load_default(size=13)
-    for mark in range(0, 101, 5):
-        x = STRIP + min(small.width - 1, round(mark / 100 * small.width))
-        y = STRIP + min(small.height - 1, round(mark / 100 * small.height))
-        if mark % 10 == 0:
-            draw.line([(x, STRIP - 8), (x, sheet.height)], fill=LINE, width=1)
-            draw.line([(STRIP - 8, y), (sheet.width, y)], fill=LINE, width=1)
-            label = str(mark)
-            box = draw.textbbox((0, 0), label, font=font)
-            draw.text((min(max(x - (box[2] - box[0]) // 2, STRIP), sheet.width - (box[2] - box[0]) - 1), 6), label, fill=INK, font=font)
-            draw.text((3, min(max(y - 8, STRIP), sheet.height - 16)), label, fill=INK, font=font)
-        else:
-            draw.line([(x, STRIP - 4), (x, STRIP)], fill=LINE, width=1)
-            draw.line([(STRIP - 4, y), (STRIP, y)], fill=LINE, width=1)
-    return sheet
+def turned(photo: Image.Image, corners, turn: int):
+    """The photo turned clockwise, and its corners where they now lie, named by their place in the turned photo."""
+    if turn == 0:
+        return photo, corners
+    # PIL turns counter-clockwise for a positive angle.
+    photo = photo.rotate(-turn, expand=True)
+    if corners is None:
+        return photo, None
+    move = {90: lambda x, y: (100 - y, x), 180: lambda x, y: (100 - x, 100 - y), 270: lambda x, y: (y, 100 - x)}[turn]
+    moved = [move(x, y) for x, y in corners]
+    # Turned a quarter clockwise, the page's bottom-left is the photo's top-left, and so on round.
+    first = {90: 3, 180: 2, 270: 1}[turn]
+    return photo, moved[first:] + moved[:first]
 
 
 def main() -> None:
@@ -117,17 +117,20 @@ def main() -> None:
     if len(args) < 2:
         sys.exit(__doc__)
     out = Path(args[0])
-    for folder in ("plain", "ruled"):
-        (out / folder).mkdir(parents=True, exist_ok=True)
+    (out / "small").mkdir(parents=True, exist_ok=True)
     truth = {}
 
     def keep(name: str, photo: Image.Image, corners):
+        turn = TURNS[len(truth) % 4]
+        photo, corners = turned(photo, corners, turn)
         photo.save(out / f"{name}.jpg", quality=80)
         small = photo.copy()
         small.thumbnail((SMALL_SIDE, SMALL_SIDE), Image.LANCZOS)
-        small.save(out / "plain" / f"{name}.jpg", quality=82)
-        ruled(small).save(out / "ruled" / f"{name}.jpg", quality=85)
-        truth[f"{name}.jpg"] = corners
+        small.save(out / "small" / f"{name}.jpg", quality=82)
+        truth[f"{name}.jpg"] = {
+            "turn": turn,
+            "corners": None if corners is None else [[round(x, 2), round(y, 2)] for x, y in corners],
+        }
 
     seed = 0
     for path in map(Path, args[1:]):
@@ -135,7 +138,7 @@ def main() -> None:
         for copy in (1, 2):
             seed += 1
             photo, corners = photograph(page, seed)
-            keep(f"made-{path.parent.name}-{path.stem}-{copy}", photo, [[round(x, 2), round(y, 2)] for x, y in corners])
+            keep(f"made-{path.parent.name}-{path.stem}-{copy}", photo, corners)
     if photos:
         for path in sorted(photos.iterdir()):
             if path.suffix.lower() not in {".jpg", ".jpeg", ".png"}:

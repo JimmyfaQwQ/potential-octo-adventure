@@ -1,12 +1,13 @@
-"""Checks a model's answers about page corners (from ask.ts) against the test set.
+"""Checks a model's answers about pages' corners and way up (from ask.ts) against the test set.
 
-For the made photos, whose corners are known: how far each answered corner
-is from the true one, in percent of the photo's size. For every photo: the
-page pulled flat with the answered corners, saved for looking at, and, for
-the made ones, how crooked the page's true edges still are afterwards.
+For every photo: whether the way up was right. For the made photos, whose
+corners are known: how far each answered corner is from the true one, in
+percent of the photo's size, and how crooked the page's true edges still are
+once it is pulled flat by the answered corners. Every page is saved pulled
+flat and turned upright, for looking at.
 
     uv run --no-project --with pillow --with numpy python -I evals/corners/check.py \
-        evals/data/corners evals/data/corners/answers-<model>-ruled.json
+        evals/data/corners evals/data/corners/answers-<model>.json
 
 Flattened pages are written to <set>/flat-<answers name>/.
 """
@@ -57,8 +58,18 @@ def main() -> None:
     slants = []
     unanswered = []
     worst = []
-    for name, true_corners in sorted(truth.items()):
-        said = answers.get(name)
+    turns_right = 0
+    for name, true in sorted(truth.items()):
+        true_corners = true["corners"]
+        answer = answers.get(name)
+        if not answer:
+            unanswered.append(name)
+            continue
+        if answer["turn"] == true["turn"]:
+            turns_right += 1
+        else:
+            print(f"  way up wrong: {name} is {true['turn']}, said {answer['turn']}")
+        said = answer["corners"]
         if not said:
             unanswered.append(name)
             continue
@@ -68,6 +79,8 @@ def main() -> None:
         except np.linalg.LinAlgError:
             unanswered.append(name)
             continue
+        # Turned back by what the model said, as the product would.
+        page = page.rotate(answer["turn"], expand=True)
         page.thumbnail((900, 900))
         page.save(out / name, quality=80)
         if true_corners is None:
@@ -84,8 +97,8 @@ def main() -> None:
         slants.append(slant)
         worst.append((max(distances), slant, name))
 
-    made = sum(1 for corners in truth.values() if corners is not None)
-    print(f"{answers_file.name}: {len(truth) - len(unanswered)} of {len(truth)} answered")
+    made = sum(1 for true in truth.values() if true["corners"] is not None)
+    print(f"{answers_file.name}: way up right on {turns_right} of {len(truth)}; corners usable on {len(truth) - len(unanswered)}")
     if errors:
         errors.sort()
         print(
@@ -100,7 +113,7 @@ def main() -> None:
         for distance, slant, name in sorted(worst, reverse=True)[:4]:
             print(f"    {name}: worst corner off {distance:.1f}%, edges off level {slant:.1f} degrees")
     for name in unanswered:
-        print(f"  no usable answer: {name}")
+        print(f"  no usable corners: {name}")
     print(f"  flattened pages in {out}")
 
 

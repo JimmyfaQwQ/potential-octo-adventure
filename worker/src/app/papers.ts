@@ -7,7 +7,7 @@ import { requireSession, type SessionEnv } from "./auth";
 import type { Cut } from "./cut";
 import { localDay, type ModelEntry } from "./model-entry";
 import { sniff } from "./questions";
-import { parseTurns, TURN_BATCH, type Turn, turnRequest } from "./turn";
+import { type PageFix, parseTurns, TURN_BATCH, turnRequest } from "./turn";
 
 /**
  * Several pages brought in one go: photos of a paper, or the pages of a PDF
@@ -19,10 +19,11 @@ import { parseTurns, TURN_BATCH, type Turn, turnRequest } from "./turn";
  * Each page comes as two images: the page itself, and the same page with the
  * ruler the model reads positions from (worker/src/app/cut.ts).
  *
- * Before the pages are sent, the browser asks here which way up each one is,
- * showing small copies, and turns the ones that came on their side or upside
- * down (app/turn.ts). The backend cannot turn an image, and the ruler has to
- * go on an upright page.
+ * Before the pages are sent, the browser asks here, showing small copies,
+ * which way up each one is and where the corners of a photographed sheet
+ * are; it then pulls photos flat and turns pages upright (app/turn.ts). The
+ * backend cannot redraw an image, and the ruler has to go on a flat, upright
+ * page.
  *
  * Once the set of pages is settled, a background job reads them
  * (app/read-paper.ts) and the paper's page asks here how that went.
@@ -309,9 +310,10 @@ export function createPaperRoutes(deps: PaperDeps) {
         return c.json(await describe(after ?? paper));
       })
 
-      // Which way up the pages are, asked before any page is sent: a form with
-      // one small copy per page, `small-1`, `small-2` and so on. The reply
-      // gives, for each page sent, how far it has been turned clockwise.
+      // What each page needs to be put right, asked before any page is sent:
+      // a form with one small copy per page, `small-1`, `small-2` and so on.
+      // The reply gives, for each page sent, how far it has been turned
+      // clockwise and, when they could be found, the corners of the sheet.
       .post("/:id/turns", async (c) => {
         const paper = await find(c.var.user.userId, c.req.param("id"));
         if (!paper) return c.json({ error: "not_found" as const }, 404);
@@ -354,21 +356,21 @@ export function createPaperRoutes(deps: PaperDeps) {
               for await (const event of events) {
                 if (event.type === "text") answer += event.text;
               }
-              const turns = parseTurns(answer, batch.length);
-              if (!turns) throw new Error("The reply about which way up the pages are could not be read.");
-              return turns;
+              const fixes = parseTurns(answer, batch.length);
+              if (!fixes) throw new Error("The reply about the pages' way up and corners could not be read.");
+              return fixes;
             }),
           );
-          const turns: Record<number, Turn> = {};
-          answers.flat().forEach((turn, index) => {
-            turns[(copies[index] as (typeof copies)[number]).number] = turn;
+          const pages: Record<number, PageFix> = {};
+          answers.flat().forEach((fix, index) => {
+            pages[(copies[index] as (typeof copies)[number]).number] = fix;
           });
-          return c.json({ turns });
+          return c.json({ pages });
         } catch (error) {
           // The entry point has recorded a failed call. The browser carries
           // on with the pages as they came: a paper that arrives is worth
           // more than a paper held back until every page is surely upright.
-          console.error("could not find which way up a paper's pages are", paper.id, error);
+          console.error("could not find a paper's pages' way up and corners", paper.id, error);
           return c.json({ error: "read_failed" as const }, 502);
         }
       })

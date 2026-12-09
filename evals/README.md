@@ -128,6 +128,24 @@ npm run eval:orient -- --model "openai:<model id>"
 
 第一条把每张正的页转成四个方向，答案记在 `truth.json` 里。第二条是只看像素的办法（浏览器自己能跑的那种）：先看文字的行是横着还是竖着，再看一行字的上半边墨多还是下半边墨多。第三条把缩小到 512 像素的页图发给模型，让它说每页被转了多少度。
 
+## 找角实验
+
+照片从来不会正对着纸拍：纸拍出来是个歪的四边形，字行是斜的，四周还带着桌面。把它拉平要知道纸的四个角。`corners/` 里的实验量的是模型给的四个角有多准。
+
+```bash
+uv run --no-project --with pillow --with numpy python -I evals/corners/make_set.py evals/data/corners <干净的页图> [更多页图] --photos <真照片的文件夹>
+```
+
+```bash
+npm run eval:corners -- --model "openai:<model id>"
+```
+
+```bash
+uv run --no-project --with pillow --with numpy python -I evals/corners/check.py evals/data/corners evals/data/corners/answers-<模型>.json
+```
+
+第一条用干净的页做出“角的位置已知”的照片（四个角随机推歪，放在深色或浅色的桌面上），每张再转成四个方向之一；真照片没有已知的角，只能看。第二条照产品的样子问模型（`worker/src/app/turn.ts`、`companion/turning.md`），朝向和四个角一起问。第三条算每个角离真实位置差多少、拉平后页自己的边离水平差几度，并把每页拉平转正存下来看。
+
 ## 对照页
 
 每一页显示题目、作答、模型的回答、程序的格式检查结果，下面由你判断两件事：
