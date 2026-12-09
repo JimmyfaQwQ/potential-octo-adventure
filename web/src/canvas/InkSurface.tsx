@@ -11,7 +11,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import type { InkPage, InkViewport } from "../../../core/pkg/ink_core.js";
-import { drawStroke, drawTyped, INK_COLOR, NUMBER_COLOR } from "./draw";
+import { drawStroke, drawTyped, INK_COLOR, NUMBER_COLOR, RULE_COLOR } from "./draw";
 import { linesOf } from "./page-image";
 import {
   isEmptySelection,
@@ -70,6 +70,27 @@ import {
 
 export type Tool = "pen" | "eraser" | "select";
 
+/**
+ * Where one part of the question starts on the paper (board: PracticePartB):
+ * a small grey label, and for every part after the first a dashed rule
+ * across the paper. They are drawn with the ink, so they move and grow with
+ * the page, but they are not ink: no tool touches them.
+ */
+export interface SurfaceMark {
+  label: string;
+  /** In page units. */
+  y: number;
+  /** A dashed rule to the right of the label. */
+  rule: boolean;
+  /** Words shown under the label while nothing is written for this part yet. */
+  hint?: string;
+}
+
+/** Where a mark's label starts, in page units: in line with the words on an empty paper. */
+export const MARK_X = 96;
+/** A mark's hint sits this far under its label, in page units. */
+const MARK_HINT_DROP = 36;
+
 export interface InkSurfaceProps {
   page: InkPage;
   /** The typed lines of the same page. */
@@ -93,6 +114,8 @@ export interface InkSurfaceProps {
   selectionActions?: ReactNode;
   /** Called on every redraw with the current view, for things that follow the page (the paper's dots). */
   onView?: (view: InkViewport) => void;
+  /** Where the question's parts start on this page. Change `revision` after changing them. */
+  marks?: readonly SurfaceMark[];
   /** For developers: outline each line and show its number. */
   showLines?: boolean;
   /** Change this to make the surface redraw after the parent changed the page (undo, load). */
@@ -181,7 +204,7 @@ export function InkSurface(props: InkSurfaceProps) {
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
-    const { page, typed, view, selection, showLines, tool, onView } = latest.current;
+    const { page, typed, view, selection, showLines, tool, onView, marks } = latest.current;
     const typedLines = measured(typed.lines);
     const ratio = window.devicePixelRatio || 1;
     onView?.(view);
@@ -194,6 +217,35 @@ export function InkSurface(props: InkSurfaceProps) {
     const current = action.current;
     const moving = current?.kind === "move" ? current : null;
     const selected = moving ? moving.selection : selection;
+
+    // The parts' labels go under everything the student wrote.
+    if (marks && marks.length > 0) {
+      const [right] = view.toPage(canvas.width / ratio, 0) as unknown as [number, number];
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      for (const mark of marks) {
+        context.font = '600 12px "Inter Variable", system-ui, sans-serif';
+        context.fillStyle = NUMBER_COLOR;
+        context.fillText(mark.label, MARK_X, mark.y);
+        if (mark.rule) {
+          const from = MARK_X + context.measureText(mark.label).width + 10;
+          context.save();
+          context.strokeStyle = RULE_COLOR;
+          context.lineWidth = 1 / view.scale;
+          context.setLineDash([4 / view.scale, 4 / view.scale]);
+          context.beginPath();
+          context.moveTo(from, mark.y);
+          context.lineTo(Math.max(from, right - 56 / view.scale), mark.y);
+          context.stroke();
+          context.restore();
+        }
+        if (mark.hint) {
+          context.font = '20px "Inter Variable", system-ui, sans-serif';
+          context.fillStyle = NUMBER_COLOR;
+          context.fillText(mark.hint, MARK_X, mark.y + MARK_HINT_DROP);
+        }
+      }
+    }
 
     // The highlight goes under the ink.
     const box = boundsOf(page, typedLines, selected);

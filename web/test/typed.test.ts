@@ -190,6 +190,29 @@ describe("a saved page", () => {
     expect(InkPage.fromBytes(saved.ink).strokeIds().length).toBe(1);
   });
 
+  it("keeps which part the student is on and where each part starts, and opens a page saved before parts", () => {
+    const parts = { current: "(b)", marks: [{ label: "(b)", y: 260 }] };
+    const saved = decodeSavedPage(encodeSavedPage(new InkPage().toBytes(), [], undefined, parts));
+    expect(saved.parts).toEqual(parts);
+
+    // Layout 2 is the same bytes without the parts.
+    const older = encodeSavedPage(new InkPage().toBytes(), [{ id: 1, x: 0, y: 0, text: "F = ma" }]);
+    older[1] = 2;
+    expect(decodeSavedPage(older)).toMatchObject({
+      typed: [{ text: "F = ma" }],
+      parts: { current: null, marks: [] },
+    });
+
+    // Marks that are not marks are dropped.
+    const odd = { current: 3, marks: [{ label: "(a)", y: 20 }, { label: "(b)" }, null] };
+    expect(
+      decodeSavedPage(encodeSavedPage(new InkPage().toBytes(), [], undefined, odd as never)).parts,
+    ).toEqual({
+      current: null,
+      marks: [{ label: "(a)", y: 20 }],
+    });
+  });
+
   it("refuses bytes it cannot read, and drops lines that are not lines", () => {
     const good = encodeSavedPage(new InkPage().toBytes(), []);
     const newer = good.slice();

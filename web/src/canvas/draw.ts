@@ -14,6 +14,9 @@ export const INK_COLOR = "#1f3a6e";
 /** Line numbers are index-like, so they use the calculator and index grey. */
 export const NUMBER_COLOR = "#636878";
 
+/** The dashed rule that starts a later part of a question on the paper: the boards' divider grey. */
+export const RULE_COLOR = "#c9c4b6";
+
 /** The width of a stroke at middling pressure, in page units. */
 export const PEN_WIDTH = 2.2;
 

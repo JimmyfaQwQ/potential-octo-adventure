@@ -43,6 +43,10 @@ export const fromBoards = {
   backToIt: "Back to it",
   /** Board: PracticeComplete. */
   thatsItForNow: "That's it for now",
+  /** Boards: PracticeComplete and FeedbackNext, "On to (b)". */
+  onTo: (label: string) => `On to ${label}`,
+  /** Board: PracticePartB. On the paper under a part's label, until something is written for it. */
+  writePartHere: (label: string) => `Write your answer to ${label} here`,
   /** Board: NoScheme. */
   noMarkScheme:
     "There is no mark scheme with this one, so this is my own reading of what the question wants.",

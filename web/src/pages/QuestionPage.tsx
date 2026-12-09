@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import type { InkViewport } from "../../../core/pkg/ink_core.js";
 import { api } from "../api";
-import { InkSurface, type Tool } from "../canvas/InkSurface";
+import { InkSurface, type SurfaceMark, type Tool } from "../canvas/InkSurface";
+import { linesOf } from "../canvas/page-image";
 import {
   deleteSelection as deleteSelected,
   isEmptySelection,
+  measured,
   NOTHING_SELECTED,
   type Selection,
   undo as undoStep,
@@ -31,6 +33,18 @@ const TYPE_ONLY = "type-only";
 /** While a question's parts are being read, the page asks again this often, and this many times. */
 const ASK_PARTS_EVERY_MS = 1500;
 const ASK_PARTS_TIMES = 20;
+
+/**
+ * Where the parts' labels go on the paper, in page units. The first part's
+ * label sits above where writing starts; a part started later goes this far
+ * under the lowest thing on the page, and at least this far under the mark
+ * before it.
+ */
+const FIRST_MARK_Y = 22;
+const MARK_GAP = 56;
+const MARK_APART = 120;
+/** A mark brought into view is put this far from the top of the paper, in screen pixels. */
+const MARK_FROM_TOP = 96;
 
 /** Whether this browser remembers a choice. Without storage, nothing is remembered. */
 function remembered(key: string): boolean {
@@ -79,8 +93,10 @@ export function QuestionPage() {
   const [parts, setParts] = useState<Part[] | null>(null);
   /** How the reading of the parts stands (worker/migrations/0007_question_parts.sql). */
   const [read, setRead] = useState<string>();
-  /** The part the student is on. It is the first until they pick another. */
+  /** The part the student is on, as the page of working has it. It is the first until they pick another. */
   const [currentPart, setCurrentPart] = useState<string>();
+  /** The paper puts its way of going to a part here, for the row under the photo. */
+  const goToPart = useRef<((label: string) => void) | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is how "Try again" asks for the question once more
   useEffect(() => {
@@ -181,7 +197,7 @@ export function QuestionPage() {
                 parts={parts}
                 unsure={read === "unsure"}
                 current={currentPart ?? parts[0]?.label}
-                onCurrent={setCurrentPart}
+                onCurrent={(label) => goToPart.current?.(label)}
                 onChecked={(checked) => {
                   setParts(checked);
                   setRead("read");
@@ -190,24 +206,46 @@ export function QuestionPage() {
             )}
           </aside>
           {/* Keyed by question, so each one opens with its own ink and tools. */}
-          {state === "found" && <Paper key={id} questionId={id} ceilingReached={ceilingReached} />}
+          {state === "found" && (
+            <Paper
+              key={id}
+              questionId={id}
+              ceilingReached={ceilingReached}
+              parts={parts ?? NO_PARTS}
+              onCurrentPart={setCurrentPart}
+              goToPart={goToPart}
+            />
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function Paper({ questionId, ceilingReached }: { questionId: string; ceilingReached: boolean }) {
-  const ink = useInkPage(questionId);
+const NO_PARTS: Part[] = [];
+
+interface PaperProps {
+  questionId: string;
+  ceilingReached: boolean;
+  /** The question's parts; empty while none have been read, and for a question without parts. */
+  parts: Part[];
+  /** Told which part the student is on, when the page opens and whenever it changes. */
+  onCurrentPart: (label: string | undefined) => void;
+  /** The paper puts its way of going to a part here. */
+  goToPart: RefObject<((label: string) => void) | null>;
+}
+
+function Paper(props: PaperProps) {
+  const ink = useInkPage(props.questionId);
   return (
     <section className="paper question-paper" aria-label={fromBoards.paperLabel}>
-      {ink && <Working ink={ink} questionId={questionId} ceilingReached={ceilingReached} />}
+      {ink && <Working ink={ink} {...props} />}
     </section>
   );
 }
 
-function Working(props: { ink: OpenInkPage; questionId: string; ceilingReached: boolean }) {
-  const { ink } = props;
+function Working(props: PaperProps & { ink: OpenInkPage }) {
+  const { ink, parts } = props;
   const { page, typed, view, changed } = ink;
   /** Goes up with every change to the ink or the typing, for what has to look at the page again. */
   const [changes, setChanges] = useState(0);
@@ -266,6 +304,71 @@ function Working(props: { ink: OpenInkPage; questionId: string; ceilingReached: 
       remember(TYPE_ONLY, false);
     }
   }, []);
+
+  // The question's parts on this page (board: PracticePartB). Every part is
+  // worked on the same page; a part starts at its mark, a small grey label.
+  // The first part's label is drawn above where writing starts without being
+  // kept: only a part the student started later has a place of its own.
+  const onPage = ink.parts;
+  const known = parts.some((part) => part.label === onPage.current);
+  const current = known ? (onPage.current as string) : parts[0]?.label;
+  const { onCurrentPart } = props;
+  useEffect(() => onCurrentPart(current), [onCurrentPart, current]);
+
+  /** The lowest thing on the page, in page units: ink, typing or a mark. */
+  const lowest = () =>
+    Math.max(
+      0,
+      ...linesOf(page, measured(typed.lines)).map((line) => line.rect[3]),
+      ...onPage.marks.map((mark) => mark.y + MARK_APART - MARK_GAP),
+    );
+
+  /** Makes `label` the current part. A part met for the first time gets its mark under everything written so far. */
+  const goTo = (label: string) => {
+    const first = parts[0]?.label;
+    if (!parts.some((part) => part.label === label)) return;
+    let mark = onPage.marks.find((each) => each.label === label);
+    if (!mark && label !== first) {
+      mark = { label, y: Math.round(lowest() + MARK_GAP) };
+      onPage.marks.push(mark);
+    }
+    onPage.current = label;
+    changed();
+    // Bring the part's label into view when it is off the paper or low on it.
+    const y = mark?.y ?? FIRST_MARK_Y;
+    const [, top] = view.toScreen(0, y) as unknown as [number, number];
+    const height = paper.current?.clientHeight ?? 0;
+    if (top < MARK_FROM_TOP / 2 || top > height * 0.6) view.pan(0, MARK_FROM_TOP - top);
+    setRevision((value) => value + 1);
+  };
+  props.goToPart.current = goTo;
+
+  const index = parts.findIndex((part) => part.label === current);
+  const nextPart = index >= 0 ? parts[index + 1]?.label : undefined;
+
+  // What the surface draws. `changes` and `revision` are read so the hint goes once something is written.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page and the marks change in place; `changes` and `revision` say when
+  const marks = useMemo((): SurfaceMark[] => {
+    if (parts.length === 0) return [];
+    const first = parts[0] as Part;
+    const placed = onPage.marks
+      .filter((mark) => mark.label !== first.label && parts.some((part) => part.label === mark.label))
+      .sort((a, b) => a.y - b.y);
+    const lines = linesOf(page, measured(typed.lines));
+    return [
+      { label: first.label, y: FIRST_MARK_Y, rule: false },
+      ...placed.map((mark, at) => {
+        const until = placed[at + 1]?.y ?? Number.POSITIVE_INFINITY;
+        const written = lines.some((line) => line.rect[3] > mark.y && line.rect[1] < until);
+        return {
+          label: mark.label,
+          y: mark.y,
+          rule: true,
+          hint: written || typing ? undefined : fromBoards.writePartHere(mark.label),
+        };
+      }),
+    ];
+  }, [parts, onPage, page, typed, changes, revision, typing]);
 
   /** The first stroke made with a real pen on this device brings up the pen card, once. */
   function onPointerKind(kind: string) {
@@ -362,6 +465,7 @@ function Working(props: { ink: OpenInkPage; questionId: string; ceilingReached: 
         onTyping={setTyping}
         typingLabel={drafts.typingLabel}
         onView={onView}
+        marks={marks}
         revision={revision}
         selectionActions={
           <button className="button-quiet" type="button" onClick={deleteSelection}>
@@ -377,6 +481,8 @@ function Working(props: { ink: OpenInkPage; questionId: string; ceilingReached: 
         follow={followPaper}
         cornerTaken={penCard}
         redraw={redrawPaper}
+        nextPart={nextPart}
+        onNextPart={nextPart ? () => goTo(nextPart) : undefined}
       />
       <Toolbar tool={tool} onTool={pickTool} onUndo={undo} canUndo={canUndo} penOff={typeOnly} />
       {/* One card at a time: the pen card waits for the tools' card to be closed. */}

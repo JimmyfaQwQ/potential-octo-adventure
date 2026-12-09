@@ -87,12 +87,13 @@
 .question-parts,
 .question-parts-check {
   position: sticky;
-  bottom: 12px;
+  /* Clear of the column's foot and narrower than the question's card, with the picture showing round it: it floats over the question. */
+  bottom: 28px;
+  margin-inline: 14px;
   flex-shrink: 0;
-  /* The second shadow is a band of the page's colour under the card, so the picture does not show below it as it scrolls. */
   box-shadow:
-    var(--shadow-raised),
-    0 12px 0 var(--color-page);
+    0 12px 32px rgba(29, 32, 38, 0.16),
+    0 2px 6px rgba(29, 32, 38, 0.08);
 }
 
 .question-parts {
@@ -261,7 +262,7 @@
 
 .question-aside > .question-parts,
 .question-aside > .question-parts-check {
-  margin-bottom: 12px;
+  margin-bottom: 28px;
 }
 
 .question-paper {

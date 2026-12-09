@@ -7,13 +7,16 @@
  * Layout:
  *
  *   byte 0      255, which marks this layout
- *   byte 1      the version of this layout, 2
+ *   byte 1      the version of this layout, 3
  *   bytes 2-5   the length of the JSON part, least significant byte first
  *   then        the JSON part in UTF-8
  *   then        the ink core's bytes, to the end
  *
- * The JSON part is `{ typed, notes, looked, last }`; `last` is left out until the companion has looked. In version 1 it was the
- * array of typed lines alone; those pages still open.
+ * The JSON part is `{ typed, notes, looked, last, parts }`; `last` is left
+ * out until the companion has looked. `parts` came with version 3: which
+ * part of the question the student is on, and where each part's working
+ * starts on the page. Version 2 had no `parts`, and in version 1 the JSON
+ * part was the array of typed lines alone; those pages still open.
  *
  * Pages saved before typing existed are the ink core's bytes alone. Their
  * first byte is the core's own format version, a small number, so the two
@@ -25,14 +28,34 @@ import type { Companion, LastLook, Note, SentLine } from "./notes";
 import type { TypedText } from "./typed";
 
 const MARK = 255;
-const VERSION = 2;
+const VERSION = 3;
 const HEADER = 6;
+
+/** Where the working for one part of the question starts on the page. */
+export interface PartMark {
+  /** The part, as the question's parts spell it: "(b)(ii)". */
+  label: string;
+  /** How far down the page, in page units. The grey label is drawn here. */
+  y: number;
+}
+
+/**
+ * A question's parts as they stand on the page of working (board:
+ * PracticePartB): all parts share the one page, each starting at its mark.
+ */
+export interface PartsOnPage {
+  /** The part the student is on, or null when none was ever picked: then it is the first. */
+  current: string | null;
+  /** In the order they were started. The first part has no mark until another one is started. */
+  marks: PartMark[];
+}
 
 export interface SavedPage {
   /** The ink core's bytes, for `InkPage.fromBytes`. */
   ink: Uint8Array;
   typed: TypedText[];
   companion: Companion;
+  parts: PartsOnPage;
 }
 
 const NOTHING_LEFT: Companion = { notes: [], looked: false };
@@ -52,9 +75,16 @@ export function encodeSavedPage(
   ink: Uint8Array,
   typed: readonly TypedText[],
   companion: Companion = NOTHING_LEFT,
+  parts: PartsOnPage = { current: null, marks: [] },
 ): Uint8Array<ArrayBuffer> {
   const json = new TextEncoder().encode(
-    JSON.stringify({ typed, notes: companion.notes, looked: companion.looked, last: companion.last }),
+    JSON.stringify({
+      typed,
+      notes: companion.notes,
+      looked: companion.looked,
+      last: companion.last,
+      parts,
+    }),
   );
   const bytes = new Uint8Array(HEADER + json.length + ink.length);
   bytes[0] = MARK;
@@ -67,11 +97,14 @@ export function encodeSavedPage(
 
 /** Throws when the bytes were written by a newer build or are damaged. */
 export function decodeSavedPage(bytes: Uint8Array): SavedPage {
-  if (bytes[0] !== MARK) return { ink: bytes, typed: [], companion: { notes: [], looked: false } };
+  const noParts = (): PartsOnPage => ({ current: null, marks: [] });
+  if (bytes[0] !== MARK) {
+    return { ink: bytes, typed: [], companion: { notes: [], looked: false }, parts: noParts() };
+  }
   if (bytes.length < HEADER) throw new Error("The saved page is damaged.");
   const version = bytes[1];
   if (version !== undefined && version > VERSION) throw new NewerLayout(version);
-  if (version !== 1 && version !== VERSION) throw new Error("The saved page is damaged.");
+  if (version !== 1 && version !== 2 && version !== VERSION) throw new Error("The saved page is damaged.");
   const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(2, true);
   if (HEADER + length > bytes.length) throw new Error("The saved page is damaged.");
   const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(HEADER, HEADER + length)));
@@ -79,16 +112,43 @@ export function decodeSavedPage(bytes: Uint8Array): SavedPage {
 
   if (version === 1) {
     if (!Array.isArray(parsed)) throw new Error("The saved page is damaged.");
-    return { ink, typed: parsed.filter(isTypedText), companion: { notes: [], looked: false } };
+    return {
+      ink,
+      typed: parsed.filter(isTypedText),
+      companion: { notes: [], looked: false },
+      parts: noParts(),
+    };
   }
   if (typeof parsed !== "object" || parsed === null) throw new Error("The saved page is damaged.");
-  const { typed, notes, looked, last } = parsed as Record<string, unknown>;
+  const { typed, notes, looked, last, parts } = parsed as Record<string, unknown>;
   const companion: Companion = {
     notes: Array.isArray(notes) ? notes.filter(isNote) : [],
     looked: looked === true,
   };
   if (isLastLook(last)) companion.last = last;
-  return { ink, typed: Array.isArray(typed) ? typed.filter(isTypedText) : [], companion };
+  return {
+    ink,
+    typed: Array.isArray(typed) ? typed.filter(isTypedText) : [],
+    companion,
+    parts: readParts(parts),
+  };
+}
+
+function readParts(value: unknown): PartsOnPage {
+  if (typeof value !== "object" || value === null) return { current: null, marks: [] };
+  const { current, marks } = value as Record<string, unknown>;
+  return {
+    current: typeof current === "string" ? current : null,
+    marks: Array.isArray(marks)
+      ? marks.filter(
+          (mark): mark is PartMark =>
+            typeof mark === "object" &&
+            mark !== null &&
+            typeof (mark as PartMark).label === "string" &&
+            Number.isFinite((mark as PartMark).y),
+        )
+      : [],
+  };
 }
 
 function isTypedText(value: unknown): value is TypedText {

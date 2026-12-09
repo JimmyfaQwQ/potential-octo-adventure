@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { InkPage, InkViewport } from "../../../core/pkg/ink_core.js";
 import { loadInk } from "../ink";
 import type { Companion } from "./notes";
-import { decodeSavedPage, encodeSavedPage, NewerLayout } from "./saved-page";
+import { decodeSavedPage, encodeSavedPage, NewerLayout, type PartsOnPage } from "./saved-page";
 import { TypedPage } from "./typed";
 
 /**
@@ -91,6 +91,8 @@ export interface OpenInkPage {
   typed: TypedPage;
   /** The companion's notes and whether it has looked before. Change it in place, then call `changed`. */
   companion: Companion;
+  /** Which part the student is on and where each part starts on the page. Change it in place, then call `changed`. */
+  parts: PartsOnPage;
   view: InkViewport;
   /** Call after the ink, the typing or the companion's notes changed. */
   changed: () => void;
@@ -98,7 +100,12 @@ export interface OpenInkPage {
 
 export function useInkPage(questionId: string): OpenInkPage | null {
   const [open, setOpen] = useState<Omit<OpenInkPage, "changed"> | null>(null);
-  const pageRef = useRef<{ page: InkPage; typed: TypedPage; companion: Companion } | null>(null);
+  const pageRef = useRef<{
+    page: InkPage;
+    typed: TypedPage;
+    companion: Companion;
+    parts: PartsOnPage;
+  } | null>(null);
   const timer = useRef(0);
   /** Counts changes, so a save that finishes late does not mark newer ink as sent. */
   const version = useRef(0);
@@ -112,7 +119,12 @@ export function useInkPage(questionId: string): OpenInkPage | null {
       const current = pageRef.current;
       if (!current || frozen.current) return;
       const sentVersion = version.current;
-      const bytes = encodeSavedPage(current.page.toBytes(), current.typed.lines, current.companion);
+      const bytes = encodeSavedPage(
+        current.page.toBytes(),
+        current.typed.lines,
+        current.companion,
+        current.parts,
+      );
       try {
         const response = await fetch(url, { method: "PUT", body: bytes, keepalive });
         if (response.ok && version.current === sentVersion) {
@@ -129,7 +141,12 @@ export function useInkPage(questionId: string): OpenInkPage | null {
     const current = pageRef.current;
     if (!current || frozen.current) return;
     version.current += 1;
-    const bytes = encodeSavedPage(current.page.toBytes(), current.typed.lines, current.companion);
+    const bytes = encodeSavedPage(
+      current.page.toBytes(),
+      current.typed.lines,
+      current.companion,
+      current.parts,
+    );
     writeLocal(localKey, { bytes: toBase64(bytes), unsent: true });
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void send(), SAVE_AFTER_MS);
@@ -154,11 +171,13 @@ export function useInkPage(questionId: string): OpenInkPage | null {
       let page: InkPage;
       let typed: TypedPage;
       let companion: Companion = { notes: [], looked: false };
+      let parts: PartsOnPage = { current: null, marks: [] };
       try {
         const saved = bytes ? decodeSavedPage(bytes) : null;
         page = saved ? ink.InkPage.fromBytes(saved.ink) : new ink.InkPage();
         typed = new TypedPage(saved?.typed);
         if (saved) companion = saved.companion;
+        if (saved) parts = saved.parts;
       } catch (error) {
         if (error instanceof NewerLayout) {
           if (reloadOnce(localKey)) return;
@@ -169,8 +188,8 @@ export function useInkPage(questionId: string): OpenInkPage | null {
         typed = new TypedPage();
       }
       if (!current) return;
-      pageRef.current = { page, typed, companion };
-      setOpen({ page, typed, companion, view: new ink.InkViewport() });
+      pageRef.current = { page, typed, companion, parts };
+      setOpen({ page, typed, companion, parts, view: new ink.InkViewport() });
       // A local copy that was never sent is sent now.
       if (local?.unsent && !frozen.current) void send();
     })();

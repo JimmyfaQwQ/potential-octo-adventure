@@ -93,6 +93,10 @@ export interface CompanionProps {
   cornerTaken: boolean;
   /** Redraws the paper after the companion moved the page. */
   redraw: () => void;
+  /** The part after the one the student is on, when the question has one. */
+  nextPart?: string;
+  /** Starts that part on the page. */
+  onNextPart?: () => void;
 }
 
 export function Companion({
@@ -103,6 +107,8 @@ export function Companion({
   follow,
   cornerTaken,
   redraw,
+  nextPart,
+  onNextPart,
 }: CompanionProps) {
   const { page, typed, view, companion, changed } = ink;
   const [corner, setCorner] = useState<Corner>({ at: "idle" });
@@ -560,6 +566,19 @@ export function Companion({
             {short && (
               <button className="companion-secondary" type="button" onClick={() => setCardSize("full")}>
                 {drafts.readItAll}
+              </button>
+            )}
+            {/* Board: PracticeComplete. With nothing to change in this part, the next step is the next part. */}
+            {shape === "complete" && nextPart && onNextPart && (
+              <button
+                className="companion-secondary"
+                type="button"
+                onClick={() => {
+                  backToIt();
+                  onNextPart();
+                }}
+              >
+                {fromBoards.onTo(nextPart)}
               </button>
             )}
             {shape === "complete" && (
