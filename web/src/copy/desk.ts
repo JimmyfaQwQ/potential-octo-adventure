@@ -85,6 +85,20 @@ export const stepTwo = {
   },
 } as const;
 
+/**
+ * Sentences the project owner wrote. They are changed only by the owner.
+ *
+ * `keepingSlow` (2026-12-09) is said by the site when keeping a paper has
+ * taken more than 15 seconds. Three small things were put right in the
+ * owner's draft and told to them: "as much students" became "as many
+ * students as possible", "your devices" became "your device", and a comma
+ * went in before "which".
+ */
+export const fromOwner = {
+  keepingSlow:
+    "Sorry for the inconvenience. As we're trying to provide services to as many students as possible with limited computational resources, some of the computations are done on your device, which may take a while. We're working to address this in the near future.",
+} as const;
+
 export const drafts = {
   /** The accessible name of a desk row, which shows only a photo and a date. */
   rowLabel: (date: string) => `Question from ${date}`,

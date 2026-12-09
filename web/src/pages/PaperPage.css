@@ -442,6 +442,12 @@
   border-top: 1px solid var(--color-divider);
 }
 
+/* Said by the site when keeping has gone on for a while: across the foot, above everything else in it. */
+.cut-foot .site-note {
+  flex-basis: 100%;
+  box-sizing: border-box;
+}
+
 /* While the paper is kept: one line across the foot, above the name and the button. */
 .cut-keeping {
   flex-basis: 100%;

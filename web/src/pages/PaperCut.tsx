@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { questionImage, type Strip } from "../bring/crop";
-import { drafts, fromBoards } from "../copy/desk";
+import { SiteNote } from "../components/SiteNote";
+import { drafts, fromBoards, fromOwner } from "../copy/desk";
 import { dateOf } from "./Desk";
 
 const copy = fromBoards.cut;
@@ -55,6 +56,8 @@ export interface Cut {
   busy: boolean;
   /** While the paper is being kept: how many of its questions have been sent so far. */
   sent: number;
+  /** The keeping has gone on long enough that the site says why (docs/decisions.md, "第二步的界面"). */
+  slow: boolean;
   failed: boolean;
 }
 
@@ -70,6 +73,9 @@ interface CutPaper {
  * most of it waiting for one answer before starting the next.
  */
 const SENT_AT_ONCE = 4;
+
+/** How long keeping a paper may take before the site says why it is slow. */
+const SLOW_AFTER_MS = 15_000;
 
 /** How many rows of the list are shown before "and N more, no problems". */
 const ROWS_SHOWN = 5;
@@ -94,6 +100,15 @@ export function useCut(paper: CutPaper | undefined, onKept: (kept: unknown) => v
   const [typedName, setName] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(0);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [busy]);
   const [failed, setFailed] = useState(false);
 
   const found = paper?.questions;
@@ -178,6 +193,7 @@ export function useCut(paper: CutPaper | undefined, onKept: (kept: unknown) => v
     keep,
     busy,
     sent,
+    slow,
     failed,
   };
 }
@@ -254,6 +270,7 @@ export function CutList({ cut }: { cut: Cut }) {
 export function CutFoot({ cut }: { cut: Cut }) {
   return (
     <div className="cut-foot">
+      {cut.busy && cut.slow && <SiteNote>{fromOwner.keepingSlow}</SiteNote>}
       {/* Keeping takes a while on a slow connection: say that it is under way, and how far. */}
       {cut.busy && (
         <p className="cut-keeping" role="status">
