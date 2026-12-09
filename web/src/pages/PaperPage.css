@@ -11,7 +11,13 @@
  * paper has 13 to 25.
  */
 
-.paper {
+/*
+ * Named apart from `.paper`, which is the dotted scratch paper everywhere
+ * (styles/base.css): one stylesheet holds every page's rules, so a second
+ * `.paper` here took the dots and the white off the page a question is
+ * worked on.
+ */
+.paper-page {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;

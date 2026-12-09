@@ -179,7 +179,7 @@ export function PaperPage() {
 
   if (paper?.status === "kept") {
     return (
-      <div className="paper">
+      <div className="paper-page">
         {back}
         <main className="paper-main">
           <section className="paper-kept" aria-labelledby="paper-name-title">
@@ -216,7 +216,7 @@ export function PaperPage() {
   const cutting = paper?.status === "cut" && paper.questions.length > 1;
 
   return (
-    <div className="paper paper-fixed">
+    <div className="paper-page paper-fixed">
       {back}
       <div className="paper-body">
         <section className="paper-pages" aria-labelledby="pages-title">
