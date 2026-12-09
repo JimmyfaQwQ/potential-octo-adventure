@@ -103,6 +103,8 @@
 
 - 第三步做“当前小问”（2026-12-09 定，看过画板 `PracticePartB`）。一道大题整道展示，所有小问在同一页纸上做；当前小问是这一页上的三个记号：题目旁标出现在做到哪一问、纸上的灰色小标签把草稿按小问隔开、伴侣说没有要改的之后的 "On to (b)"。
 
+- 伴侣拿不准读到的小问和分值时，在做题页里请学生确认：题目图下面那一排小问的位置换成伴侣的一张小卡片，列出读到的小问，每个可以改，可以加，按钮是 "That's right"。题目照 spec 立即打开，小问晚几秒才读出来，所以确认放在做题页里，学生不理它也能照常做题。画板 `UploadConfirm` 上的 "That's right, start" 去掉 "start"，因为这时题目已经开始了；它题目图下面的三个按钮（Adjust the crop、Rotate、Use a different photo）排在第三步之后。（2026-12-10 定，看过画板）
+
 下面七条是 2026-12-09 第三步开工前随 agent 的建议整体通过的，项目所有者没有逐条看过：
 
 - 卡住菜单在第三步做三项：Skip for now、Show one line of the mark scheme、See the full mark scheme，菜单里只摆做出来的。Which formulas?、Read about this、Another way to see it 各等它靠的东西有了再加：自编的公式和常数表、知识点到外部资源的对应表、profile。
