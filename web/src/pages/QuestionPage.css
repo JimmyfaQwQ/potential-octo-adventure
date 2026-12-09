@@ -87,9 +87,9 @@
 .question-parts,
 .question-parts-check {
   position: sticky;
-  /* Clear of the column's foot and narrower than the question's card, with the picture showing round it: it floats over the question. */
+  /* Clear of the column's foot and wider than the question's card on both sides: it floats over the question. */
   bottom: 28px;
-  margin-inline: 14px;
+  margin-inline: -12px;
   flex-shrink: 0;
   box-shadow:
     0 12px 32px rgba(29, 32, 38, 0.16),
