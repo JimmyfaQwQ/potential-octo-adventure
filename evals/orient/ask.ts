@@ -25,13 +25,22 @@ import { loadConfig } from "worker/src/config";
 const here = dirname(fileURLToPath(import.meta.url));
 const dataDir = join(here, "../data/orient");
 
+/**
+ * The model is asked where the top of the page is, not how many degrees it
+ * was turned. Asked for degrees clockwise, the smallest model tried saw that
+ * a page was on its side but mixed up which way (12 of its 13 misses were
+ * 270 called 90). "Where is the top" needs no convention to be kept in mind.
+ */
 const SYSTEM = [
   "You are shown pages a student photographed or scanned, one image per page. Some arrive on their side or upside down.",
   'Before each image there is a line of text, "Page 1:", "Page 2:" and so on.',
-  "For each page, say how far it has been turned clockwise from upright: 0, 90, 180 or 270.",
-  "0 means the page reads normally. 90 means its top edge now points to the right. 180 means it is upside down. 270 means its top edge now points to the left.",
-  'Reply with one JSON object and nothing else: {"turns":[0,90,...]}, one number per page, in order.',
+  "For each page, say where the top of the page is in the image as you are shown it: the edge a reader would call the top of the sheet, where a heading or a page number at the head of the page sits.",
+  '"up" means the page reads normally. "right" means the top of the page is at the right edge of the image. "down" means the page is upside down. "left" means the top of the page is at the left edge of the image.',
+  'Reply with one JSON object and nothing else: {"tops":["up","right",...]}, one word per page, in order.',
 ].join("\n");
+
+/** How far a page has been turned clockwise when its top is at that edge. */
+const TURN_OF: Record<string, number> = { up: 0, right: 90, down: 180, left: 270 };
 
 async function main() {
   const { values } = parseArgs({
@@ -90,11 +99,12 @@ async function main() {
     }
     const took = (performance.now() - started) / 1000;
     seconds += took;
-    let turns: unknown[] = [];
+    let turns: (number | undefined)[] = [];
     try {
-      turns = (
-        JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as { turns: unknown[] }
-      ).turns;
+      const reply = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as {
+        tops: unknown[];
+      };
+      turns = reply.tops.map((top) => TURN_OF[String(top)]);
     } catch {
       console.log(`  a reply could not be read: ${answer.slice(0, 80)}`);
     }
