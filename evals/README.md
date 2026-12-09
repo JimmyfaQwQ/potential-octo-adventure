@@ -1,6 +1,6 @@
 # 模型测试
 
-第零步：模型行不行。这里有四样东西。
+第零步：模型行不行。这里有四样东西，后面几节是各个实验。
 
 | 文件 | 是什么 |
 |---|---|
@@ -109,6 +109,34 @@ npm run eval:cut -- --set data/cut/<短名字> --model "openai:<model id>"
 对照页上每份卷子有两部分：页面上画着每道题的那几段；每道题按学生会看到的样子叠起来，旁边点 "Cut right" 或 "Cut wrong"。一道题切对了，是指它的几段装下了整道题、没带进别的题、切线没有穿过字或图。
 
 另有两个小脚本：`cut/audit.py` 拿一次运行对着页面的像素查切线有没有穿过字、有没有字落在所有段之外（只对 PDF 出的页有意义）；`cut/photo_like.py` 把干净的页做成像手机拍的样子，在有真照片之前顶一下。
+
+## 读小问和读评分标准的实验
+
+第三步要把每道题的小问和分值存成数据，还要读学生带来的评分标准。`read/` 里的实验量的是这两样读得对不对。
+
+```bash
+uv run --no-project --with pillow python -I evals/read/questions.py evals/data/runs/<一次切题的运行>/results.json <短名字> evals/data/read/<短名字>
+```
+
+```bash
+uv run --no-project --with pypdfium2 python -I evals/read/truth.py <卷子.pdf> evals/data/read/<短名字>/truth.json
+```
+
+```bash
+npm run eval:parts -- --set data/read/<短名字> --model "openai:<model id>"
+```
+
+第一条照产品留下卷子时的做法，把切出来的每道题叠成一张图。第二条不用模型，从卷子 PDF 自带的文字里列出每个小问和它的分值，当作对照的答案；它只认 “1.”“(a)”“(i)”“[2]” 这种排法，写出来的文件可以手改。第三条把每张题目图发给模型（`worker/src/app/parts.ts`、`companion/parts.md`），读出题号、一个短标题、小问和分值，和答案逐项比。
+
+```bash
+uv run --no-project --with pypdfium2 --with pillow python -I evals/cut/pages.py <评分标准.pdf> evals/data/scheme/<短名字>
+```
+
+```bash
+npm run eval:scheme -- --set data/scheme/<短名字> --truth data/read/<短名字>/truth.json
+```
+
+评分标准分两次读，和产品一样。第一次把加了标尺的页都发过去，问每道题的评分在哪几页的哪一段（`companion/scheme-cutting.md`，回复的格式和切卷子的一样）。第二次一道题一道题来：把这道题的评分所在的那几页发过去，让模型按小问把给分点一条条抄出来（`worker/src/app/scheme.ts`、`companion/scheme-points.md`）。`--truth` 给的是同一份卷子的答案文件，用来核对每个小问有没有对上、分值对不对。给分点抄得对不对由人在对照页上看：左边是这道题的那段评分标准，右边是抄出来的给分点。
 
 ## 转正实验
 

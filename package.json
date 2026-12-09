@@ -27,7 +27,9 @@
     "eval:lines": "npm run eval:lines --workspace evals --",
     "eval:cut": "npm run eval:cut --workspace evals --",
     "eval:orient": "npm run eval:orient --workspace evals --",
-    "eval:corners": "npm run eval:corners --workspace evals --"
+    "eval:corners": "npm run eval:corners --workspace evals --",
+    "eval:parts": "npm run eval:parts --workspace evals --",
+    "eval:scheme": "npm run eval:scheme --workspace evals --"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

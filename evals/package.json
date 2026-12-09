@@ -9,7 +9,9 @@
     "eval:lines": "tsx line-numbers/probe.ts",
     "eval:cut": "tsx cut/cut.ts",
     "eval:orient": "tsx orient/ask.ts",
-    "eval:corners": "tsx corners/ask.ts"
+    "eval:corners": "tsx corners/ask.ts",
+    "eval:parts": "tsx read/parts.ts",
+    "eval:scheme": "tsx read/scheme.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
