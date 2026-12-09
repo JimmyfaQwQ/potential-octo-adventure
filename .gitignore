@@ -7,6 +7,7 @@ pkg/
 .env
 .env.*
 *.log
+__pycache__/
 .DS_Store
 # 测试集里是真实学生的作答和题目照片，永远不进仓库
 evals/data/
