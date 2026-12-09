@@ -8,7 +8,8 @@
     "test": "vitest run --passWithNoTests",
     "eval:lines": "tsx line-numbers/probe.ts",
     "eval:cut": "tsx cut/cut.ts",
-    "eval:orient": "tsx orient/ask.ts"
+    "eval:orient": "tsx orient/ask.ts",
+    "eval:corners": "tsx corners/ask.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

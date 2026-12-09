@@ -26,7 +26,8 @@
     "lint:core": "cargo fmt --manifest-path core/Cargo.toml -- --check && cargo clippy --manifest-path core/Cargo.toml --all-targets -- -D warnings",
     "eval:lines": "npm run eval:lines --workspace evals --",
     "eval:cut": "npm run eval:cut --workspace evals --",
-    "eval:orient": "npm run eval:orient --workspace evals --"
+    "eval:orient": "npm run eval:orient --workspace evals --",
+    "eval:corners": "npm run eval:corners --workspace evals --"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
