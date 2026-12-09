@@ -120,6 +120,8 @@ export const drafts = {
   openFailed: "That could not be opened, and your pages are still here. Try again.",
   /** WholeSplit when the model is unsure about more than one cut: the board only draws one. */
   unsureSeveral: (count: number) => `I'm unsure about ${count}.`,
+  /** After "Looks right", while the questions are sent one after another. Like "Sending page 3 of 17". */
+  keeping: (question: number, total: number) => `Keeping question ${question} of ${total}`,
   /** "Looks right" did not go through. */
   keepFailed: "The paper could not be kept, and your pages are still here. Try again.",
   /** Over the pages once they are all in, where "Pages so far" was while they arrived. */

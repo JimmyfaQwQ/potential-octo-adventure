@@ -53,6 +53,8 @@ export interface Cut {
   setName: (name: string) => void;
   keep: () => Promise<void>;
   busy: boolean;
+  /** While the paper is being kept: how many of its questions have been sent so far. */
+  sent: number;
   failed: boolean;
 }
 
@@ -61,6 +63,13 @@ interface CutPaper {
   createdAt: number;
   questions: CutQuestion[];
 }
+
+/**
+ * How many questions are sent at once when a paper is kept. One at a time, a
+ * paper of 14 took 20 s on a slow connection (300 ms away, 1 Mbit/s up),
+ * most of it waiting for one answer before starting the next.
+ */
+const SENT_AT_ONCE = 4;
 
 /** How many rows of the list are shown before "and N more, no problems". */
 const ROWS_SHOWN = 5;
@@ -84,6 +93,7 @@ export function useCut(paper: CutPaper | undefined, onKept: (kept: unknown) => v
   /** Undefined until the student types one: the default is made from the paper's date. */
   const [typedName, setName] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(0);
   const [failed, setFailed] = useState(false);
 
   const found = paper?.questions;
@@ -111,24 +121,41 @@ export function useCut(paper: CutPaper | undefined, onKept: (kept: unknown) => v
 
   const defaultName = paper ? copy.defaultName(dateOf(paper.createdAt)) : "";
 
+  /** Cuts one question's picture out of the pages and sends it to its place in the paper. */
+  async function send(paperId: string, question: Standing, place: number) {
+    const form = new FormData();
+    form.set("image", await questionImage(paperId, question.strips), "question.jpg");
+    form.set("number", question.number);
+    form.set("words", question.words);
+    if (question.marks !== null) form.set("marks", String(question.marks));
+    // The body is a form with a file, so this call does not go through the typed client.
+    const response = await fetch(`/api/papers/${paperId}/questions/${place}`, { method: "PUT", body: form });
+    if (!response.ok) throw new Error(`question ${place}: ${response.status}`);
+    setSent((count) => count + 1);
+  }
+
   async function keep() {
     if (!paper) return;
     setBusy(true);
+    setSent(0);
     setFailed(false);
     try {
-      for (const [index, question] of questions.entries()) {
-        const form = new FormData();
-        form.set("image", await questionImage(paper.id, question.strips), "question.jpg");
-        form.set("number", question.number);
-        form.set("words", question.words);
-        if (question.marks !== null) form.set("marks", String(question.marks));
-        // The body is a form with a file, so this call does not go through the typed client.
-        const sent = await fetch(`/api/papers/${paper.id}/questions/${index + 1}`, {
-          method: "PUT",
-          body: form,
-        });
-        if (!sent.ok) throw new Error(`question ${index + 1}: ${sent.status}`);
-      }
+      // A few at a time: each worker takes the next question until none is left.
+      let next = 0;
+      const worker = async () => {
+        while (next < questions.length) {
+          const index = next++;
+          try {
+            await send(paper.id, questions[index] as Standing, index + 1);
+          } catch (error) {
+            // One failed: the others stop taking new questions.
+            next = questions.length;
+            throw error;
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(SENT_AT_ONCE, questions.length) }, worker));
+
       const kept = await api.papers[":id"].keep.$post({
         param: { id: paper.id },
         // A name wiped out goes back to the default: a paper always has one.
@@ -150,6 +177,7 @@ export function useCut(paper: CutPaper | undefined, onKept: (kept: unknown) => v
     setName,
     keep,
     busy,
+    sent,
     failed,
   };
 }
@@ -226,6 +254,12 @@ export function CutList({ cut }: { cut: Cut }) {
 export function CutFoot({ cut }: { cut: Cut }) {
   return (
     <div className="cut-foot">
+      {/* Keeping takes a while on a slow connection: say that it is under way, and how far. */}
+      {cut.busy && (
+        <p className="cut-keeping" role="status">
+          {drafts.keeping(Math.min(cut.sent + 1, cut.questions.length), cut.questions.length)}
+        </p>
+      )}
       <div className="cut-name">
         <label htmlFor="paper-name">{copy.nameLabel}</label>
         <input
@@ -233,6 +267,8 @@ export function CutFoot({ cut }: { cut: Cut }) {
           type="text"
           maxLength={80}
           value={cut.name}
+          // The name is sent with the last step; it stays as it was when the button was pressed.
+          readOnly={cut.busy}
           onChange={(event) => cut.setName(event.target.value)}
         />
       </div>

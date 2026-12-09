@@ -442,6 +442,14 @@
   border-top: 1px solid var(--color-divider);
 }
 
+/* While the paper is kept: one line across the foot, above the name and the button. */
+.cut-keeping {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
 .cut-name {
   flex: 1 1 320px;
   min-width: 0;
