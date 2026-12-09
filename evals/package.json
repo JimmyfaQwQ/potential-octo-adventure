@@ -7,7 +7,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "eval:lines": "tsx line-numbers/probe.ts",
-    "eval:cut": "tsx cut/cut.ts"
+    "eval:cut": "tsx cut/cut.ts",
+    "eval:orient": "tsx orient/ask.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

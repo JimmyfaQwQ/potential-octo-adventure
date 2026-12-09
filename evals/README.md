@@ -110,6 +110,24 @@ npm run eval:cut -- --set data/cut/<短名字> --model "openai:<model id>"
 
 另有两个小脚本：`cut/audit.py` 拿一次运行对着页面的像素查切线有没有穿过字、有没有字落在所有段之外（只对 PDF 出的页有意义）；`cut/photo_like.py` 把干净的页做成像手机拍的样子，在有真照片之前顶一下。
 
+## 转正实验
+
+学生带来的页可能是躺着或倒着的：手机平放着拍时判断不了哪边朝上，扫描仪怎么进纸就怎么扫。切题之前每一页得先转正。`orient/` 里的实验量的是两种办法各有多准。
+
+```bash
+uv run --no-project --with pillow python -I evals/orient/make_set.py evals/data/orient <一个放着正的页图的文件夹> [更多文件夹]
+```
+
+```bash
+uv run --no-project --with pillow --with numpy python -I evals/orient/find_turn.py evals/data/orient
+```
+
+```bash
+npm run eval:orient -- --model "openai:<model id>"
+```
+
+第一条把每张正的页转成四个方向，答案记在 `truth.json` 里。第二条是只看像素的办法（浏览器自己能跑的那种）：先看文字的行是横着还是竖着，再看一行字的上半边墨多还是下半边墨多。第三条把缩小到 512 像素的页图发给模型，让它说每页被转了多少度。
+
 ## 对照页
 
 每一页显示题目、作答、模型的回答、程序的格式检查结果，下面由你判断两件事：
