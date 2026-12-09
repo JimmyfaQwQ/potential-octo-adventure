@@ -196,8 +196,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       // accepted too. The companion's answer streams back as one LookEvent
       // per line.
       .post("/:id/look", async (c) => {
-        const { rows } = await db.query<{ image_key: string }>(
-          `SELECT image_key FROM questions WHERE id = ? AND user_id = ?`,
+        const { rows } = await db.query<{ image_key: string; parts: string | null }>(
+          `SELECT image_key, parts FROM questions WHERE id = ? AND user_id = ?`,
           [c.req.param("id"), c.var.user.userId],
         );
         const photo = rows[0] ? await files.get(rows[0].image_key) : null;
@@ -205,11 +205,16 @@ export function createQuestionRoutes(deps: QuestionDeps) {
 
         let page: Uint8Array;
         let before: LookBefore | null = null;
+        // The question's parts as they are kept, and the one the page says the student is on.
+        const parts = storedParts(rows[0]?.parts ?? null) ?? [];
+        let current: string | null = null;
         if ((c.req.header("Content-Type") ?? "").startsWith("multipart/form-data")) {
           const form = await c.req.formData();
           const file = form.get("page");
           if (typeof file === "string" || file === null) return c.json({ error: "not_a_page" as const }, 400);
           page = new Uint8Array(await file.arrayBuffer());
+          const part = readLabel(form.get("part"));
+          if (part && parts.some((each) => each.label === part)) current = part;
           const sent = form.get("before");
           if (typeof sent === "string") {
             try {
@@ -235,6 +240,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
             },
             { mediaType: "image/png", data: page },
             before,
+            { parts, current },
           ),
           // The student pressing Cancel closes the request, which stops the model.
           signal: c.req.raw.signal,

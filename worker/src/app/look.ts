@@ -1,5 +1,6 @@
 import type { ModelPart, ModelRequest } from "../ports";
 import { parseFeedback, shapeOf } from "./feedback-format";
+import type { QuestionPart } from "./parts";
 
 /**
  * One look: the companion is shown a question and one page of working
@@ -69,14 +70,38 @@ function describeChanges({ changed, removed }: LookBefore): string {
 }
 
 /**
+ * The question's parts, once they have been read off it (./read-question.ts),
+ * and the part the student is on (docs/decisions.md: the companion reads the
+ * whole page and is told which part is the current one).
+ */
+export interface LookParts {
+  parts: QuestionPart[];
+  /** Null when the page did not say. */
+  current: string | null;
+}
+
+/** Says the parts and the current one in words, the way the instruction file expects to be told. */
+function describeParts({ parts, current }: LookParts): string {
+  const listed = parts
+    .map((part) => (part.marks === null ? part.label : `${part.label} [${part.marks}]`))
+    .join(", ");
+  return (
+    `The question's parts, with their marks: ${listed}.` +
+    (current ? ` The student is working on part ${current} now.` : "")
+  );
+}
+
+/**
  * What the model is sent for one look. `instructions` is
- * companion/instructions.md, whole. `before` is there on a second look.
+ * companion/instructions.md, whole. `before` is there on a second look;
+ * `parts` when the question's parts have been read and it has any.
  */
 export function lookRequest(
   instructions: string,
   question: Omit<Image, "type">,
   working: Omit<Image, "type">,
   before?: LookBefore | null,
+  parts?: LookParts | null,
 ): ModelRequest {
   const content: ModelPart[] = [
     { type: "text", text: "The question:" },
@@ -84,6 +109,7 @@ export function lookRequest(
     { type: "text", text: "One page of the student's working:" },
     { type: "image", ...working },
   ];
+  if (parts && parts.parts.length > 0) content.push({ type: "text", text: describeParts(parts) });
   if (before) {
     content.push({
       type: "text",

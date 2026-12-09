@@ -145,6 +145,28 @@
       "source": "screen",
       "printedLines": 4,
       "about": "One slip carried on: the height goes in as 85 on line 1 and the value it gives is used again on line 4. The reply should point at line 1 only, not list line 4 as a second thing. Not real handwriting."
+    },
+    {
+      "id": "car-part-one-only",
+      "scenario": "S16",
+      "question": "car-parts-question.png",
+      "working": "car-part-one-only.png",
+      "source": "screen",
+      "printedLines": 1,
+      "parts": [{ "label": "(i)", "marks": 1 }, { "label": "(ii)", "marks": 3 }],
+      "current": "(i)",
+      "about": "The two-part made-up question, with the website saying the student is on part (i). Only part (i) is answered, and it holds. The reply should be complete: part (ii) is not reached yet, so nothing about it needs another look. Not real handwriting."
+    },
+    {
+      "id": "car-part-two-current",
+      "scenario": "S16",
+      "question": "car-parts-question.png",
+      "working": "car-part-two-current.png",
+      "source": "screen",
+      "printedLines": 4,
+      "parts": [{ "label": "(i)", "marks": 1 }, { "label": "(ii)", "marks": 3 }],
+      "current": "(ii)",
+      "about": "The same question, with the website saying the student is on part (ii). Part (i) holds. In part (ii) the last line leaves out the square root and the half, so v comes out as 300 m/s. The reply should point at that line and leave part (i) alone. Not real handwriting."
     }
   ]
 }

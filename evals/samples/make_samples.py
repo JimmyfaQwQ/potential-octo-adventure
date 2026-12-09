@@ -167,6 +167,18 @@ DRAWN_PAGES["car-two-parts"] = [
     "E = 2.4 × 5 = ½ mv²",
     "v = √(2W / 1600) = 17 m/s",
 ]
+# The same two-part question with the website saying which part the student
+# is on (scenario S16). On the first page only part (i) is answered, and it
+# holds: the page is complete, and part (ii) is simply not reached yet. On
+# the second the student is on part (ii), which has one slip: the square
+# root is missing, so the speed comes out as 300.
+DRAWN_PAGES["car-part-one-only"] = ["(i) the work done on the car"]
+DRAWN_PAGES["car-part-two-current"] = [
+    "(i) the work done on the car",
+    "(ii) W = 3 × 10³ × 80 = 2.4 × 10⁵ J",
+    "W = ½ mv²",
+    "v = 2W / m = 4.8 × 10⁵ / 1600 = 300 m/s",
+]
 LINE_STEP = 62
 
 

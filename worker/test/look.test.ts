@@ -211,3 +211,34 @@ describe("a second look", () => {
 async function emptyModelCalls() {
   await testEnv.DB.prepare(`DELETE FROM model_calls`).run();
 }
+
+describe("telling the companion the question's parts", () => {
+  const image = { mediaType: "image/png" as const, data: new Uint8Array([1]) };
+
+  it("lists the parts with their marks and names the current one, after the images", () => {
+    const request = lookRequest("the instructions", image, image, null, {
+      parts: [
+        { label: "(a)", marks: 3 },
+        { label: "(b)(i)", marks: null },
+      ],
+      current: "(b)(i)",
+    });
+    expect(request.content.at(-1)).toEqual({
+      type: "text",
+      text: "The question's parts, with their marks: (a) [3], (b)(i). The student is working on part (b)(i) now.",
+    });
+  });
+
+  it("lists the parts alone when the page did not say which one, and says nothing for a question without parts", () => {
+    const listed = lookRequest("the instructions", image, image, null, {
+      parts: [{ label: "(a)", marks: 3 }],
+      current: null,
+    });
+    expect(listed.content.at(-1)).toEqual({
+      type: "text",
+      text: "The question's parts, with their marks: (a) [3].",
+    });
+    const none = lookRequest("the instructions", image, image, null, { parts: [], current: null });
+    expect(none.content.filter((part) => part.type === "text")).toHaveLength(2);
+  });
+});

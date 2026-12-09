@@ -93,6 +93,8 @@ export interface CompanionProps {
   cornerTaken: boolean;
   /** Redraws the paper after the companion moved the page. */
   redraw: () => void;
+  /** The part of the question the student is on, when it has parts: the companion is told. */
+  currentPart?: string;
   /** The part after the one the student is on, when the question has one. */
   nextPart?: string;
   /** Starts that part on the page. */
@@ -107,6 +109,7 @@ export function Companion({
   follow,
   cornerTaken,
   redraw,
+  currentPart,
   nextPart,
   onNextPart,
 }: CompanionProps) {
@@ -316,7 +319,7 @@ export function Companion({
 
     let latest = "";
     let shown = "";
-    const result = await look(questionId, image.blob, sinceLast, controller.signal, (answer) => {
+    const result = await look(questionId, image.blob, sinceLast, currentPart, controller.signal, (answer) => {
       latest = answer;
       setCorner({ at: "reading", answer });
       const arrived = notesIn(answer, false);

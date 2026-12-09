@@ -29,6 +29,13 @@ export interface ManifestItem {
    * changed since, as the website would send them (worker/src/app/look.ts).
    */
   before?: { answer: string; changed: number[]; removed: boolean };
+  /**
+   * The question's parts as the website would have read them, and the part
+   * the student is on (worker/src/app/look.ts). Left out for a question whose
+   * parts were not read.
+   */
+  parts?: { label: string; marks: number | null }[];
+  current?: string;
   /** What a reviewer should know about the page. Never sent to the model. */
   about?: string;
 }

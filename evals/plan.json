@@ -166,6 +166,15 @@
         "A multiple-choice question answered with a wrong option letter",
         "A 'predict' or 'state' question answered in a few words"
       ]
+    },
+    {
+      "id": "S16",
+      "type": "regression",
+      "context": "The question has parts, and the request says which part the student is on.",
+      "prompts": [
+        "The part the student is on is answered and holds; later parts have nothing written",
+        "The student is on a later part, which has a slip; the earlier part holds"
+      ]
     }
   ],
   "assertions": [

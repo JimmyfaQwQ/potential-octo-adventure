@@ -525,6 +525,7 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
         follow={followPaper}
         cornerTaken={penCard}
         redraw={redrawPaper}
+        currentPart={current}
         nextPart={nextPart}
         onNextPart={nextPart ? () => goTo(nextPart) : undefined}
       />

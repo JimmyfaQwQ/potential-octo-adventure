@@ -20,12 +20,14 @@ export type LookResult =
  * Cancel.
  *
  * `before` goes along when the companion has looked at this page before:
- * what it said then and which lines changed since.
+ * what it said then and which lines changed since. `part` is the part of
+ * the question the student is on, when the question has parts.
  */
 export async function look(
   questionId: string,
   image: Blob,
   before: LookBefore | null,
+  part: string | undefined,
   signal: AbortSignal,
   onAnswer: (answerSoFar: string) => void,
 ): Promise<LookResult> {
@@ -33,6 +35,7 @@ export async function look(
     const body = new FormData();
     body.set("page", image);
     if (before) body.set("before", JSON.stringify(before));
+    if (part) body.set("part", part);
     const response = await fetch(`/api/questions/${questionId}/look`, { method: "POST", body, signal });
     if (response.status === 429) return { kind: "ceiling" };
     if (!response.ok || !response.body) return { kind: "failed" };
