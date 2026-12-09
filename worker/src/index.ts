@@ -3,6 +3,8 @@
 // So is the file that tells the model how to cut a paper into questions.
 import cutting from "../../companion/cutting.md?raw";
 import instructions from "../../companion/instructions.md?raw";
+// And the file that tells it how to read a question's parts and marks.
+import parts from "../../companion/parts.md?raw";
 // And the file that tells it how to say which way up a page is.
 import turning from "../../companion/turning.md?raw";
 import { d1Database } from "./adapters/cloudflare/d1";
@@ -79,6 +81,7 @@ function build(env: WorkerEnv) {
       now: () => new Date(),
     }),
     cutting,
+    parts,
     now: () => new Date(),
   };
   return { ports, jobDeps, app: createApp({ ports, config, instructions, turning, clientAddress }) };

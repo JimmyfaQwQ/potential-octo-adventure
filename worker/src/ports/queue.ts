@@ -19,7 +19,10 @@
  * says about where the questions are. It is a job so that the reading
  * finishes even if the student closes the page while it runs.
  */
-export type Job = { kind: "delete_files"; keys: string[] } | { kind: "read_paper"; paperId: string };
+export type Job =
+  | { kind: "delete_files"; keys: string[] }
+  | { kind: "read_paper"; paperId: string }
+  | { kind: "read_question"; questionId: string };
 
 export interface JobQueue {
   send(job: Job, options?: { delaySeconds?: number }): Promise<void>;

@@ -34,8 +34,13 @@ async function eventsOf(response: Response): Promise<LookEvent[]> {
     .map((line) => JSON.parse(line) as LookEvent);
 }
 
+/** The looks in the accounts. Bringing the question also had its parts read, which is a call of its own. */
 const calls = async () =>
-  (await testEnv.DB.prepare(`SELECT status, counts_toward_ceiling, purpose FROM model_calls`).all()).results;
+  (
+    await testEnv.DB.prepare(
+      `SELECT status, counts_toward_ceiling, purpose FROM model_calls WHERE purpose = 'look'`,
+    ).all()
+  ).results;
 
 /** Uses up `count` of the student's looks for today, directly in the accounts. */
 async function useUp(email: string, count: number) {

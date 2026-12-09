@@ -31,6 +31,13 @@ export const FAKE_SCRIPTS = {
   ],
   /** ReadFail: the first sentence arrives, then the provider fails. */
   fail: ["good: You wrote the energy balance before touching the numbers."],
+  /** For reading a question's parts: the model was unsure. A look answers as "direction". */
+  unsure_parts: [
+    "good: You wrote the energy balance before touching the numbers.",
+    "note 3: balance first, numbers after",
+    "try: check the unit on that 85.",
+    "note 1: what unit is this?",
+  ],
   /** For cutting a paper: no question is found. A look answers as "direction". */
   no_questions: [
     "good: You wrote the energy balance before touching the numbers.",
@@ -100,6 +107,8 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       const cutting = first?.type === "text" && first.text === "Page 1:";
       const turning = first?.type === "text" && first.text === TURN_OPENING;
       const pages = request.content.filter((part) => part.type === "image").length;
+      // One picture and nothing else is a question whose parts are to be read (worker/src/app/parts.ts).
+      const parts = request.content.length === 1 && first?.type === "image";
       const reply = turning
         ? // Every page is the right way up and fills its image, as far as the fake model can tell.
           JSON.stringify({
@@ -113,11 +122,22 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
               ],
             })),
           })
-        : !cutting
-          ? FAKE_SCRIPTS[script].join("\n")
-          : script === "no_questions"
-            ? '{"questions":[]}'
-            : fakeCut(pages);
+        : parts
+          ? // The question on the boards: two parts of three marks. "unsure_parts" has the student asked to check.
+            JSON.stringify({
+              number: "4",
+              title: "Block on a rough incline",
+              parts: [
+                { label: "(a)", marks: 3 },
+                { label: "(b)", marks: 3 },
+              ],
+              ...(script === "unsure_parts" ? { unsure: true } : {}),
+            })
+          : !cutting
+            ? FAKE_SCRIPTS[script].join("\n")
+            : script === "no_questions"
+              ? '{"questions":[]}'
+              : fakeCut(pages);
       const words = reply.split(/(?<=\s)/);
       for (const word of words) {
         signal?.throwIfAborted();

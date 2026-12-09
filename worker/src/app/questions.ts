@@ -1,17 +1,21 @@
+import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { z } from "zod";
 import type { Config } from "../config";
 import type { Database, FileStore, JobQueue, ModelEvent } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
 import { parseFeedback, shapeOf } from "./feedback-format";
 import { type LookBefore, type LookEvent, lookRequest, readLookBefore } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
+import { type QuestionPart, readLabel } from "./parts";
 
 /**
  * The questions a student brought (docs/spec.md, "带题来" and "我的题").
  *
- * In the first milestone a question is one photo, shown as the student took
- * it. Nothing reads the photo when it is uploaded; the model sees it only
- * when the student taps "Show my working".
+ * A question is one picture, shown as the student brought it. It opens at
+ * once; a background job then reads a short name, the parts and their
+ * marks off the picture (./read-question.ts), and the student can put
+ * right what was read.
  *
  * A question belongs to one student. Every route here looks rows up by id
  * and owner together, so another student's id answers "not found" exactly
@@ -29,6 +33,27 @@ export interface QuestionDeps {
   config: Config;
   now: () => Date;
 }
+
+/** How the reading of a question's parts stands (migrations/0007_question_parts.sql). */
+export type ReadStatus = "waiting" | "reading" | "read" | "unsure" | "failed";
+
+/** The parts kept for a question, or null when none have been read. */
+export function storedParts(json: string | null): QuestionPart[] | null {
+  if (json === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return Array.isArray(parsed) ? (parsed as QuestionPart[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The parts a student sends when they put right what was read: at most 40, each a label and its marks. */
+const partsRequest = z.object({
+  parts: z
+    .array(z.object({ label: z.string().max(24), marks: z.number().int().min(1).max(99).nullable() }))
+    .max(40),
+});
 
 export type ImageType = "image/jpeg" | "image/png" | "image/webp";
 
@@ -63,12 +88,14 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       // The desk: this student's questions, newest first. The questions of a
       // paper are listed under the paper (app/papers.ts), not here.
       .get("/", async (c) => {
-        const { rows } = await db.query<{ id: string; created_at: number }>(
-          `SELECT id, created_at FROM questions
+        const { rows } = await db.query<{ id: string; created_at: number; title: string | null }>(
+          `SELECT id, created_at, title FROM questions
            WHERE user_id = ? AND paper_id IS NULL ORDER BY created_at DESC, id`,
           [c.var.user.userId],
         );
-        return c.json({ questions: rows.map((row) => ({ id: row.id, createdAt: row.created_at })) });
+        return c.json({
+          questions: rows.map((row) => ({ id: row.id, createdAt: row.created_at, title: row.title })),
+        });
       })
 
       // Bring a question: the request body is the photo itself.
@@ -100,12 +127,25 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           await files.delete([key]).catch(() => undefined);
           throw error;
         }
+        // Its name, parts and marks are read in the background. A question whose
+        // reading could not be queued still opens and works, without parts.
+        await jobs.send({ kind: "read_question", questionId: id }).catch((error) => {
+          console.error("could not queue the reading of a question", id, error);
+        });
         return c.json({ id, createdAt: time }, 201);
       })
 
       .get("/:id", async (c) => {
-        const { rows } = await db.query<{ id: string; created_at: number }>(
-          `SELECT id, created_at FROM questions WHERE id = ? AND user_id = ?`,
+        const { rows } = await db.query<{
+          id: string;
+          created_at: number;
+          number: string | null;
+          title: string | null;
+          parts: string | null;
+          read_status: ReadStatus;
+        }>(
+          `SELECT id, created_at, number, title, parts, read_status
+           FROM questions WHERE id = ? AND user_id = ?`,
           [c.req.param("id"), c.var.user.userId],
         );
         const row = rows[0];
@@ -113,8 +153,41 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         // The page shows the companion's dot hollow once the day's looks are
         // used up. It is told only that, never a count (docs/decisions.md).
         const { reached } = await entry.allowance(c.var.user);
-        return c.json({ id: row.id, createdAt: row.created_at, ceilingReached: reached });
+        return c.json({
+          id: row.id,
+          createdAt: row.created_at,
+          ceilingReached: reached,
+          number: row.number,
+          title: row.title,
+          /** Null until the question has been read; empty for a question without parts. */
+          parts: storedParts(row.parts),
+          read: row.read_status,
+        });
       })
+
+      // The student has checked the parts that were read, and corrected them
+      // where needed (UploadConfirm). What they send is the question's parts
+      // from now on, also when a reading is still on its way.
+      .put(
+        "/:id/parts",
+        zValidator("json", partsRequest, (result, c) => {
+          if (!result.success) return c.json({ error: "bad_request" as const }, 400);
+        }),
+        async (c) => {
+          const parts: QuestionPart[] = [];
+          for (const part of c.req.valid("json").parts) {
+            const label = readLabel(part.label);
+            if (!label) return c.json({ error: "bad_request" as const }, 400);
+            parts.push({ label, marks: part.marks });
+          }
+          const saved = await db.query(
+            `UPDATE questions SET parts = ?, read_status = 'read' WHERE id = ? AND user_id = ? RETURNING id`,
+            [JSON.stringify(parts), c.req.param("id"), c.var.user.userId],
+          );
+          if (saved.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
+          return c.json({ parts, read: "read" as const });
+        },
+      )
 
       // "Show my working". The request is a form with the page of working as
       // a PNG, which the browser rendered (docs/decisions.md, "给伴侣看一页"),

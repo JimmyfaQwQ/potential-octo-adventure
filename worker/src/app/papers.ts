@@ -509,6 +509,13 @@ export function createPaperRoutes(deps: PaperDeps) {
             ...pageKeys(userId, paper),
             ...extra.flatMap((question) => [question.image_key, inkKey(userId, question.id)]),
           ]);
+          // Each kept question's name, parts and marks are read in the background
+          // (./read-question.ts). One that could not be queued still works, without parts.
+          for (const question of made.filter((each) => each.position <= questions)) {
+            await jobs.send({ kind: "read_question", questionId: question.id }).catch((error) => {
+              console.error("could not queue the reading of a question", question.id, error);
+            });
+          }
           return c.json(await describe({ ...paper, status: "kept", name, cut: null }));
         },
       )

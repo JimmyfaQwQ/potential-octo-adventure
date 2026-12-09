@@ -31,6 +31,7 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
       now,
     }),
     cutting: "The cutting instructions, as the tests know them.",
+    parts: "The instructions for reading parts, as the tests know them.",
     now,
   };
 

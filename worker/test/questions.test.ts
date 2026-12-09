@@ -26,7 +26,9 @@ describe("bringing a question", () => {
     const { id } = (await response.json()) as { id: string };
 
     const desk = await t.get("/questions", ada);
-    expect(await desk.json()).toEqual({ questions: [{ id, createdAt: expect.any(Number) }] });
+    expect(await desk.json()).toEqual({
+      questions: [{ id, createdAt: expect.any(Number), title: "Block on a rough incline" }],
+    });
 
     const image = await t.get(`/questions/${id}/image`, ada);
     expect(image.status).toBe(200);
@@ -168,6 +170,7 @@ describe("deleting a question", () => {
     expect(await (await t.get("/questions", ada)).json()).toEqual({ questions: [] });
     expect((await t.get(`/questions/${id}/image`, ada)).status).toBe(404);
     expect(t.jobs).toEqual([
+      { kind: "read_question", questionId: id },
       { kind: "delete_files", keys: [expect.stringContaining(id), expect.stringContaining(id)] },
     ]);
     expect(await stored()).toEqual([]);
@@ -178,5 +181,108 @@ describe("deleting a question", () => {
     const ada = await t.signIn("ada@example.com");
     const gone = await t.request("/questions/no-such-id", { method: "DELETE", headers: { Cookie: ada } });
     expect(gone.status).toBe(404);
+  });
+});
+
+describe("reading a question's parts", () => {
+  const partsOf = async (t: App, cookie: string, id: string) =>
+    (await (await t.get(`/questions/${id}`, cookie)).json()) as Record<string, unknown>;
+
+  const setParts = (t: App, cookie: string, id: string, parts: unknown) =>
+    t.request(`/questions/${id}/parts`, {
+      method: "PUT",
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ parts }),
+    });
+
+  it("reads the name, the number, the parts and their marks in the background", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    t.holdJobs();
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+
+    // The question is open before anything has been read.
+    expect(await partsOf(t, ada, id)).toMatchObject({ title: null, parts: null, read: "waiting" });
+
+    await t.runJob({ kind: "read_question", questionId: id });
+    expect(await partsOf(t, ada, id)).toMatchObject({
+      number: "4",
+      title: "Block on a rough incline",
+      parts: [
+        { label: "(a)", marks: 3 },
+        { label: "(b)", marks: 3 },
+      ],
+      read: "read",
+    });
+
+    // It is a call of its own in the accounts, made by the reading model, and uses up no look.
+    const { results } = await testEnv.DB.prepare(
+      `SELECT purpose, status, counts_toward_ceiling AS counts FROM model_calls`,
+    ).all();
+    expect(results).toEqual([{ purpose: "parts", status: "finished", counts: 0 }]);
+
+    // Delivered a second time, the job finds the question read and pays for nothing.
+    await t.runJob({ kind: "read_question", questionId: id });
+    expect((await testEnv.DB.prepare(`SELECT id FROM model_calls`).all()).results).toHaveLength(1);
+  });
+
+  it("marks the question for checking when the model was unsure", async () => {
+    const t = setupApp({ MODEL_READING: "fake:unsure_parts" });
+    const ada = await t.signIn("ada@example.com");
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+    expect(await partsOf(t, ada, id)).toMatchObject({
+      read: "unsure",
+      parts: [{ label: "(a)", marks: 3 }, {}],
+    });
+  });
+
+  it("leaves the question as it was when the model fails", async () => {
+    const t = setupApp({ MODEL_READING: "fake:fail" });
+    const ada = await t.signIn("ada@example.com");
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+    expect(await partsOf(t, ada, id)).toMatchObject({ title: null, parts: null, read: "failed" });
+    expect((await t.get(`/questions/${id}/image`, ada)).status).toBe(200);
+  });
+
+  it("keeps the parts the student sends, in one spelling, over what was read", async () => {
+    const t = setupApp({ MODEL_READING: "fake:unsure_parts" });
+    const ada = await t.signIn("ada@example.com");
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+
+    const response = await setParts(t, ada, id, [
+      { label: "a", marks: 2 },
+      { label: "(b) (i)", marks: null },
+    ]);
+    expect(response.status).toBe(200);
+    expect(await partsOf(t, ada, id)).toMatchObject({
+      parts: [
+        { label: "(a)", marks: 2 },
+        { label: "(b)(i)", marks: null },
+      ],
+      read: "read",
+    });
+  });
+
+  it("does not let a reading that finishes late replace what the student sent", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    t.holdJobs();
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+    await setParts(t, ada, id, [{ label: "(a)", marks: 6 }]);
+
+    await t.runJob({ kind: "read_question", questionId: id });
+    expect(await partsOf(t, ada, id)).toMatchObject({ parts: [{ label: "(a)", marks: 6 }], read: "read" });
+  });
+
+  it("refuses parts that are not parts, and another student's question", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const eve = await t.signIn("eve@example.com");
+    const { id } = (await (await upload(t, ada, jpeg)).json()) as { id: string };
+
+    expect((await setParts(t, ada, id, [{ label: "", marks: 2 }])).status).toBe(400);
+    expect((await setParts(t, ada, id, [{ label: "(a)", marks: 0 }])).status).toBe(400);
+    expect((await setParts(t, ada, id, "two parts")).status).toBe(400);
+    expect((await setParts(t, eve, id, [{ label: "(a)", marks: 2 }])).status).toBe(404);
   });
 });

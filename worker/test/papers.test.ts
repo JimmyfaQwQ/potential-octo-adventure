@@ -344,6 +344,14 @@ describe("keeping a paper", () => {
 
     // Only the three pictures are left in storage: the pages are gone.
     expect(await stored()).toHaveLength(3);
+    // Each kept question has its name and parts read, and keeps the number the cutting gave it.
+    expect(t.jobs.filter((job) => job.kind === "read_question")).toHaveLength(3);
+    expect(await (await t.get(`/questions/${ids[1]}`, ada)).json()).toMatchObject({
+      number: "2",
+      title: "Block on a rough incline",
+      parts: [{ label: "(a)" }, { label: "(b)" }],
+      read: "read",
+    });
     // A question of a paper is a question like any other...
     const image = await t.get(`/questions/${ids[1]}/image`, ada);
     expect(new Uint8Array(await image.arrayBuffer())).toEqual(jpeg(52));
@@ -381,6 +389,8 @@ describe("keeping a paper", () => {
     const { kept: questions } = (await kept.json()) as { kept: { words: string }[] };
     expect(questions.map((question) => question.words)).toEqual(["A ball", "A gas"]);
     expect(await stored()).toHaveLength(2);
+    // The one left over is gone, so nothing reads it.
+    expect(t.jobs.filter((job) => job.kind === "read_question")).toHaveLength(2);
   });
 
   it("does not keep a paper with a question missing, a blank name, or one that was not cut", async () => {
