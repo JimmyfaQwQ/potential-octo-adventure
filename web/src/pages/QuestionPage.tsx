@@ -18,6 +18,7 @@ import { drafts, firstMilestone, fromBoards } from "../copy/practice";
 import { usePageTitle } from "../page-title";
 import { Companion } from "./Companion";
 import { momentOf } from "./Desk";
+import { type Part, QuestionParts } from "./QuestionParts";
 import "./QuestionPage.css";
 
 /** The dots on the paper are this far apart at zoom 1 (docs/design.md). */
@@ -26,6 +27,10 @@ const HINT_SEEN = "tools-hint-seen";
 /** Kept in this browser: the pen card has been answered, and "Type only" is on. */
 const PEN_SEEN = "pen-spotted-seen";
 const TYPE_ONLY = "type-only";
+
+/** While a question's parts are being read, the page asks again this often, and this many times. */
+const ASK_PARTS_EVERY_MS = 1500;
+const ASK_PARTS_TIMES = 20;
 
 /** Whether this browser remembers a choice. Without storage, nothing is remembered. */
 function remembered(key: string): boolean {
@@ -51,6 +56,11 @@ function remember(key: string, on: boolean) {
  * scratch paper with its tools on the right. The companion's corner of the
  * paper is in Companion.tsx.
  *
+ * Under the photo are the question's parts, once they have been read
+ * (./QuestionParts.tsx). They stay at the foot of the question's column
+ * while the photo scrolls, since a question cut from a paper is often
+ * taller than the screen.
+ *
  * Left out because their features are not built yet: the On paper / On
  * screen switch, the formula sheet, "About this kind of question", the strip
  * that lists what was brought, the "=" tool and "Stuck?".
@@ -65,6 +75,12 @@ export function QuestionPage() {
   /** When the question was brought: the page is named by it, as its row on the desk is. */
   const [createdAt, setCreatedAt] = useState<number>();
   usePageTitle(createdAt === undefined ? undefined : deskDrafts.rowLabel(momentOf(createdAt)));
+  /** The question's parts, or null while none have been read. */
+  const [parts, setParts] = useState<Part[] | null>(null);
+  /** How the reading of the parts stands (worker/migrations/0007_question_parts.sql). */
+  const [read, setRead] = useState<string>();
+  /** The part the student is on. It is the first until they pick another. */
+  const [currentPart, setCurrentPart] = useState<string>();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is how "Try again" asks for the question once more
   useEffect(() => {
@@ -82,6 +98,8 @@ export function QuestionPage() {
         if (!current) return;
         setCeilingReached(question.ceilingReached);
         setCreatedAt(question.createdAt);
+        setParts(question.parts);
+        setRead(question.read);
         setState("found");
       })
       .catch(() => current && setState("failed"));
@@ -89,6 +107,27 @@ export function QuestionPage() {
       current = false;
     };
   }, [id, attempt]);
+
+  // A question that was just brought is read in the background: ask again until its parts are in.
+  const reading = state === "found" && (read === "waiting" || read === "reading");
+  useEffect(() => {
+    if (!reading) return;
+    let asked = 0;
+    const timer = window.setInterval(async () => {
+      asked += 1;
+      if (asked >= ASK_PARTS_TIMES) window.clearInterval(timer);
+      try {
+        const response = await api.questions[":id"].$get({ param: { id } });
+        if (!response.ok) return;
+        const question = await response.json();
+        setParts(question.parts);
+        setRead(question.read);
+      } catch {
+        // The next ask may get through; the question works without its parts meanwhile.
+      }
+    }, ASK_PARTS_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [reading, id]);
 
   // Deleted, someone else's, or never existed: back to the desk.
   if (state === "missing") return <Navigate to="/desk" replace />;
@@ -134,6 +173,21 @@ export function QuestionPage() {
                 />
               )}
             </div>
+            {state === "found" && parts && (
+              <QuestionParts
+                // Keyed by how the reading stands, so the card starts from the parts as they were read.
+                key={`${id}:${read}`}
+                questionId={id}
+                parts={parts}
+                unsure={read === "unsure"}
+                current={currentPart ?? parts[0]?.label}
+                onCurrent={setCurrentPart}
+                onChecked={(checked) => {
+                  setParts(checked);
+                  setRead("read");
+                }}
+              />
+            )}
           </aside>
           {/* Keyed by question, so each one opens with its own ink and tools. */}
           {state === "found" && <Paper key={id} questionId={id} ceilingReached={ceilingReached} />}

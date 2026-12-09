@@ -62,6 +62,17 @@ export const fromBoards = {
     body: "Back tomorrow morning. There is a daily limit so the donations last for everyone.",
     unchanged: "Your working is unchanged.",
   },
+  /** Board: UploadConfirm. Said by the companion when it was unsure of the parts it read. */
+  parts: {
+    unsure: "I wasn't sure I read this right.",
+    /** "(a) · 3 marks". The board never shows one mark, or a part with none printed. */
+    part: (label: string, marks: number | null) =>
+      marks === null ? label : `${label} · ${marks} ${marks === 1 ? "mark" : "marks"}`,
+    change: "Change",
+    add: "Add a part",
+    /** Not shown: see `changedFromBoards`. */
+    thatsRightStart: "That's right, start",
+  },
   /** Board: ReadFail. Its first sentence is replaced: see `changedFromBoards`. */
   readFail: {
     original: "I couldn't finish reading that.",
@@ -81,6 +92,13 @@ export const fromBoards = {
  */
 export const changedFromBoards = {
   readFail: "The companion couldn't finish reading that.",
+  /**
+   * UploadConfirm: the board's button is "That's right, start", on a page
+   * that comes before the question opens. The question is open by the time
+   * its parts have been read, so the check sits on the question page and
+   * there is nothing left to start (docs/decisions.md, 2026-12-10).
+   */
+  thatsRight: "That's right",
 } as const;
 
 /**
@@ -109,6 +127,17 @@ export const drafts = {
    */
   safety:
     "The companion has not given feedback on this page. If you are in danger, or thinking about hurting yourself, please tell an adult you trust or contact a helpline near you now. You can find one for your country at findahelpline.com.",
+  /** What a screen reader calls the parts under the question's picture. Never shown. */
+  partsLabel: "Parts of this question",
+  /** UploadConfirm does not draw what "Change" opens: two fields and two ways out. */
+  partField: "Part",
+  marksField: "Marks",
+  partDone: "Done",
+  partRemove: "Remove",
+  /** A part just added, before it has a label. */
+  partUnnamed: "New part",
+  /** "That's right" did not go through. Said by the site. */
+  partsFailed: "The parts could not be saved. Try again.",
   /**
    * On the short card, which shows each thing to look at on one line so the
    * notes on the paper are not covered: opens the card to its full length.
