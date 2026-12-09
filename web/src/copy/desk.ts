@@ -124,6 +124,8 @@ export const drafts = {
   dayFull: "No more pages can be brought today. More tomorrow.",
   /** A paper could not be started for another reason. */
   pagesFailed: "The pages didn't arrive, and nothing was saved. Try again.",
+  /** Before the pages go out, while they are drawn and turned the right way up. */
+  preparingPages: "Getting your pages ready",
   /** What a screen reader hears while pages go out, and the line under the heading. */
   sending: (page: number, total: number) => `Sending page ${page} of ${total}`,
   /** While the pages are read. Said by the companion, like "Reading your working" on the question page. */

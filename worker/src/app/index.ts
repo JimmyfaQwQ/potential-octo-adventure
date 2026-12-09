@@ -25,6 +25,8 @@ export interface AppDeps {
    * own way.
    */
   instructions: string;
+  /** companion/turning.md, whole: how the model says which way up a page is. */
+  turning: string;
   /** The clock. Tests replace it to move between days. */
   now?: () => Date;
   /**
@@ -38,10 +40,17 @@ export function createApp({
   ports,
   config,
   instructions,
+  turning,
   now = () => new Date(),
   clientAddress = () => null,
 }: AppDeps) {
-  const entry = createModelEntry({ db: ports.db, model: ports.model, config, now });
+  const entry = createModelEntry({
+    db: ports.db,
+    model: ports.model,
+    readingModel: ports.readingModel,
+    config,
+    now,
+  });
 
   return new Hono()
     .basePath("/api")
@@ -59,7 +68,10 @@ export function createApp({
         now,
       }),
     )
-    .route("/papers", createPaperRoutes({ db: ports.db, files: ports.files, jobs: ports.jobs, config, now }))
+    .route(
+      "/papers",
+      createPaperRoutes({ db: ports.db, files: ports.files, jobs: ports.jobs, entry, turning, config, now }),
+    )
     .notFound((c) => c.json({ error: "not_found" as const }, 404));
 }
 

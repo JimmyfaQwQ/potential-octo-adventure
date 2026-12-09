@@ -47,8 +47,20 @@ export interface Config {
    * Which model answers: "fake", "fake:<script>", or "<provider>:<model id>"
    * such as "workers-ai:@cf/deepseek-ai/deepseek-v4.1-flash-1017". The names
    * are listed in src/adapters/model/index.ts.
+   *
+   * This is the model that speaks to the student: the companion looking at
+   * their working (docs/decisions.md, "模型").
    */
   model: string;
+
+  /**
+   * The model for the plain reading that goes on before the companion
+   * speaks: cutting a paper into questions, finding which way up a page is.
+   * A middle-tier model did both as well as the top one when they were
+   * measured, at half the price (evals/cut/, evals/orient/). When it is not
+   * set, `model` does this work too.
+   */
+  readingModel: string;
 
   /** Prices by model name as written in `model`. Unlisted models cost 0. */
   prices: Record<string, ModelPrice>;
@@ -112,6 +124,8 @@ export interface Config {
 /** The settings that come from the environment (wrangler vars and secrets). */
 export interface ConfigVars {
   MODEL?: string;
+  /** See `readingModel`. */
+  MODEL_READING?: string;
   MAIL_FROM?: string;
   /** Addresses separated by commas or spaces. See `signIn.allowedEmails`. */
   SIGN_IN_ALLOWED_EMAILS?: string;
@@ -128,6 +142,7 @@ export function loadConfig(vars: ConfigVars): Config {
     fakeWordDelayMs: Number(vars.FAKE_WORD_DELAY_MS) || 0,
     eagerness: "on_tap",
     model: vars.MODEL || "fake",
+    readingModel: vars.MODEL_READING || vars.MODEL || "fake",
     prices: {
       // Workers AI pricing page, 2026-12-07. Input that hits the cache is far
       // cheaper (0.006), so this never understates the cost.

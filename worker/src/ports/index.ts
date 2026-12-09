@@ -22,6 +22,9 @@ export interface Ports {
   files: FileStore;
   jobs: JobQueue;
   mail: Mailer;
+  /** The model that speaks to the student. */
   model: Model;
+  /** The model for plain reading, such as cutting a paper. See `readingModel` in src/config.ts. */
+  readingModel: Model;
   // `rooms: Rooms` joins when phone pairing is built. See ./rooms.ts.
 }

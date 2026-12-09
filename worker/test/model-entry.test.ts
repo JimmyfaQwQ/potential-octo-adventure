@@ -28,6 +28,7 @@ function entryWith(options: { model?: Model; config?: Partial<Config>; now?: () 
   return createModelEntry({
     db,
     model: options.model ?? fakeModel(),
+    readingModel: options.model ?? fakeModel(),
     config: { ...loadConfig({}), ...options.config },
     now: options.now ?? (() => new Date("2026-12-07T12:00:00Z")),
   });

@@ -123,30 +123,66 @@ export function isOnePhoto(files: readonly File[]): boolean {
   return files.length === 1 && only !== undefined && !isPdf(only);
 }
 
-function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+/** A canvas as a JPEG. */
+export function toJpeg(canvas: HTMLCanvasElement, quality = JPEG_QUALITY): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("The page could not be encoded."))),
       "image/jpeg",
-      JPEG_QUALITY,
+      quality,
     );
   });
 }
 
-/** Page `number`, counted from 1 across all the sources, ready to send. */
-export async function bringPage(sources: readonly Source[], number: number): Promise<BroughtPage> {
+/** Page `number`, counted from 1 across all the sources, drawn as it came. */
+export async function drawPage(sources: readonly Source[], number: number): Promise<HTMLCanvasElement> {
   let before = 0;
   for (const source of sources) {
-    if (number <= before + source.pages) {
-      const canvas = await source.draw(number - before - 1);
-      return {
-        page: await toJpeg(canvas),
-        ruled: await toJpeg(ruled(canvas)),
-        width: canvas.width,
-        height: canvas.height,
-      };
-    }
+    if (number <= before + source.pages) return source.draw(number - before - 1);
     before += source.pages;
   }
   throw new Error(`There is no page ${number}.`);
+}
+
+/**
+ * The longest side of the copy shown to the model to ask which way up a
+ * page is. That can be seen at a glance, and a small image costs a fraction
+ * of a full page; the question was measured at this size (evals/orient/).
+ */
+const SMALL_SIDE = 512;
+
+/** A small copy of a page, for the turning question. */
+export function smallOf(page: HTMLCanvasElement): Promise<Blob> {
+  const scale = Math.min(1, SMALL_SIDE / Math.max(page.width, page.height));
+  const [canvas, context] = blankCanvas(page.width * scale, page.height * scale);
+  context.drawImage(page, 0, 0, canvas.width, canvas.height);
+  return toJpeg(canvas, 0.8);
+}
+
+/** How far a page has been turned clockwise from upright (worker/src/app/turn.ts). */
+export type Turn = 0 | 90 | 180 | 270;
+
+/** The page turned back upright, given how far it had been turned clockwise. */
+export function upright(page: HTMLCanvasElement, turn: Turn): HTMLCanvasElement {
+  if (turn === 0) return page;
+  const sideways = turn === 90 || turn === 270;
+  const [canvas, context] = blankCanvas(
+    sideways ? page.height : page.width,
+    sideways ? page.width : page.height,
+  );
+  context.translate(canvas.width / 2, canvas.height / 2);
+  // Undo a clockwise turn by turning the other way.
+  context.rotate((-turn * Math.PI) / 180);
+  context.drawImage(page, -page.width / 2, -page.height / 2);
+  return canvas;
+}
+
+/** An upright page, ready to send: itself and its ruled copy. */
+export async function readyPage(page: HTMLCanvasElement): Promise<BroughtPage> {
+  return {
+    page: await toJpeg(page),
+    ruled: await toJpeg(ruled(page)),
+    width: page.width,
+    height: page.height,
+  };
 }

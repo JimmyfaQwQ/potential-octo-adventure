@@ -23,7 +23,13 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
   const jobDeps = {
     db: ports.db,
     files: ports.files,
-    entry: createModelEntry({ db: ports.db, model: ports.model, config, now }),
+    entry: createModelEntry({
+      db: ports.db,
+      model: ports.model,
+      readingModel: ports.readingModel,
+      config,
+      now,
+    }),
     cutting: "The cutting instructions, as the tests know them.",
     now,
   };
@@ -31,6 +37,7 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
   const app = createApp({
     config,
     instructions: "The instruction file, as the tests know it.",
+    turning: "The turning instructions, as the tests know them.",
     now,
     clientAddress: (request) => request.headers.get("x-test-address"),
     ports: {

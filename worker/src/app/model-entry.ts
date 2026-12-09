@@ -24,9 +24,10 @@ export interface Caller {
 export interface EntryCall {
   /**
    * What the call is for. 'look' is a tap on "Show my working"; 'cut' is
-   * reading the pages of a paper to find its questions.
+   * reading the pages of a paper to find its questions; 'turn' is finding
+   * which way up its pages are.
    */
-  purpose: "look" | "cut";
+  purpose: "look" | "cut" | "turn";
   /** True when the call is made ahead of a tap, to have feedback ready. */
   prepared: boolean;
   request: ModelRequest;
@@ -85,7 +86,10 @@ export interface ModelEntry {
 
 export interface ModelEntryDeps {
   db: Database;
+  /** The model that speaks to the student: a look. */
   model: Model;
+  /** The model for plain reading: cutting a paper, finding which way up a page is. */
+  readingModel: Model;
   config: Config;
   now: () => Date;
 }
@@ -109,7 +113,7 @@ export function localDay(instant: Date, timezone: string): string {
   }
 }
 
-export function createModelEntry({ db, model, config, now }: ModelEntryDeps): ModelEntry {
+export function createModelEntry({ db, model, readingModel, config, now }: ModelEntryDeps): ModelEntry {
   async function used(caller: Caller, day: string): Promise<number> {
     const { rows } = await db.query<{ used: number }>(
       `SELECT COUNT(*) AS used FROM model_calls
@@ -119,14 +123,15 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
     return rows[0]?.used ?? 0;
   }
 
-  function cost(inputTokens: number, outputTokens: number): number {
-    const price = config.prices[model.id];
+  function cost(used: Model, inputTokens: number, outputTokens: number): number {
+    const price = config.prices[used.id];
     if (!price) return 0;
     // Dollars per million tokens is the same number as micro-dollars per token.
     return Math.round(inputTokens * price.inputUsdPerMTok + outputTokens * price.outputUsdPerMTok);
   }
 
   async function close(
+    used: Model,
     id: string,
     status: "finished" | "failed" | "cancelled",
     counts: boolean,
@@ -142,7 +147,7 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
         counts ? 1 : 0,
         usage?.inputTokens ?? null,
         usage?.outputTokens ?? null,
-        usage ? cost(usage.inputTokens, usage.outputTokens) : null,
+        usage ? cost(used, usage.inputTokens, usage.outputTokens) : null,
         now().getTime(),
         id,
       ],
@@ -169,6 +174,8 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
 
       // Only a look uses up one of the day's looks.
       const isLook = call.purpose === "look";
+      // The student is spoken to by one model; plain reading is done by another.
+      const used = isLook ? model : readingModel;
 
       // The check and the reservation are one statement, so two requests
       // arriving together cannot both take the last look of the day. A call
@@ -183,7 +190,7 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
           id,
           caller.userId,
           call.purpose,
-          model.id,
+          used.id,
           call.prepared ? 1 : 0,
           isLook ? 1 : 0,
           day,
@@ -200,7 +207,7 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
       let usage: { inputTokens: number; outputTokens: number } | undefined;
       let answer = "";
       try {
-        for await (const event of model.stream(call.request, call.signal)) {
+        for await (const event of used.stream(call.request, call.signal)) {
           if (event.type === "text") answer += event.text;
           if (event.type === "finish") {
             usage = event.usage;
@@ -220,7 +227,7 @@ export function createModelEntry({ db, model, config, now }: ModelEntryDeps): Mo
         // the stream early (which is also a cancel).
         const counts =
           isLook && (outcome === "finished" || (outcome === "cancelled" && config.cancelledLooksCount));
-        await close(id, outcome, counts, usage);
+        await close(used, id, outcome, counts, usage);
       }
     },
   };

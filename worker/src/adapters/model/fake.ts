@@ -1,3 +1,4 @@
+import { TURN_OPENING } from "../../app/turn";
 import type { Model, ModelEvent } from "../../ports";
 
 /**
@@ -93,15 +94,20 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
     id: script === "direction" ? "fake" : `fake:${script}`,
 
     async *stream(request, signal): AsyncGenerator<ModelEvent> {
-      // A request that opens with "Page 1:" is the pages of a paper to cut.
+      // A request that opens with "Page 1:" is the pages of a paper to cut;
+      // one that opens with the turning question asks which way up they are.
       const first = request.content[0];
       const cutting = first?.type === "text" && first.text === "Page 1:";
+      const turning = first?.type === "text" && first.text === TURN_OPENING;
       const pages = request.content.filter((part) => part.type === "image").length;
-      const reply = !cutting
-        ? FAKE_SCRIPTS[script].join("\n")
-        : script === "no_questions"
-          ? '{"questions":[]}'
-          : fakeCut(pages);
+      const reply = turning
+        ? // Every page is the right way up, as far as the fake model can tell.
+          JSON.stringify({ tops: Array.from({ length: pages }, () => "up") })
+        : !cutting
+          ? FAKE_SCRIPTS[script].join("\n")
+          : script === "no_questions"
+            ? '{"questions":[]}'
+            : fakeCut(pages);
       const words = reply.split(/(?<=\s)/);
       for (const word of words) {
         signal?.throwIfAborted();

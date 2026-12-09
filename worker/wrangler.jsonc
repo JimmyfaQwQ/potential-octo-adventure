@@ -83,6 +83,10 @@
       // companion is reading" state can be seen.
       "vars": {
         "MODEL": "openai:gpt-6.2-sol",
+        // The model for plain reading: cutting a paper into questions and
+        // finding which way up a page is. Measured on 2026-12-09 to do both
+        // as well as the model above at half its price (docs/decisions.md).
+        "MODEL_READING": "openai:gpt-6.1-terra",
         "FAKE_WORD_DELAY_MS": "70"
       }
     }

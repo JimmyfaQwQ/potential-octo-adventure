@@ -83,7 +83,8 @@ export function PaperPage() {
 
   // Once on arrival, and again each time a page lands or the sending stops.
   const landed = sending?.arrived.length ?? 0;
-  const going = sending ? sending.current !== null : false;
+  // Under way: pages are being got ready, or one is going out.
+  const going = sending ? sending.preparing || sending.current !== null : false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `landed` and `going` are what say the paper has changed
   useEffect(() => {
     void load();
@@ -256,11 +257,14 @@ export function PaperPage() {
         <main className="paper-side">
           {/*
             What does not scroll away. One place says what is happening to the
-            pages, in turn: they are being sent, they are being read, what was found.
+            pages, in turn: they are being got ready (drawn, and turned the
+            right way up), sent, read, and what was found.
           */}
-          {going && sending && sending.current !== null && (
+          {going && sending && (
             <p className="paper-sending" role="status">
-              {drafts.sending(sending.current, sending.total)}
+              {sending.current === null
+                ? drafts.preparingPages
+                : drafts.sending(sending.current, sending.total)}
             </p>
           )}
           {cutting && paper && <CutHead cut={cut} pages={paper.pages.length} />}

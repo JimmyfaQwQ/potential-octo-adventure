@@ -5,8 +5,9 @@ import type { Config } from "../config";
 import type { Database, FileStore, JobQueue } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
 import type { Cut } from "./cut";
-import { localDay } from "./model-entry";
+import { localDay, type ModelEntry } from "./model-entry";
 import { sniff } from "./questions";
+import { parseTurns, TURN_BATCH, type Turn, turnRequest } from "./turn";
 
 /**
  * Several pages brought in one go: photos of a paper, or the pages of a PDF
@@ -17,6 +18,11 @@ import { sniff } from "./questions";
  * without the rest (docs/spec.md, "出错时": "部分页面没传到：列出缺的页，可以重传").
  * Each page comes as two images: the page itself, and the same page with the
  * ruler the model reads positions from (worker/src/app/cut.ts).
+ *
+ * Before the pages are sent, the browser asks here which way up each one is,
+ * showing small copies, and turns the ones that came on their side or upside
+ * down (app/turn.ts). The backend cannot turn an image, and the ruler has to
+ * go on an upright page.
  *
  * Once the set of pages is settled, a background job reads them
  * (app/read-paper.ts) and the paper's page asks here how that went.
@@ -35,6 +41,10 @@ export interface PaperDeps {
   db: Database;
   files: FileStore;
   jobs: JobQueue;
+  /** The only way to the model. */
+  entry: ModelEntry;
+  /** companion/turning.md, whole. */
+  turning: string;
   config: Config;
   now: () => Date;
 }
@@ -48,6 +58,9 @@ const keepRequest = z.object({
   /** How many questions the paper has, now that the student has checked the cuts. */
   questions: z.number().int().min(1).max(MAX_QUESTIONS),
 });
+
+/** The largest small copy taken for the turning question. The browser sends about 40 KB; this is a guard. */
+const MAX_SMALL_BYTES = 400 * 1024;
 
 /** A side of a page in pixels. The browser sends pages no larger than 1600; this is a guard. */
 const MAX_SIDE = 10000;
@@ -73,7 +86,7 @@ interface PaperRow {
 }
 
 export function createPaperRoutes(deps: PaperDeps) {
-  const { db, files, jobs, config, now } = deps;
+  const { db, files, jobs, entry, turning, config, now } = deps;
   const limits = config.upload;
 
   const pageKey = (userId: string, id: string, number: number) =>
@@ -294,6 +307,70 @@ export function createPaperRoutes(deps: PaperDeps) {
         if (settled.rows.length > 0) await queueRead(paper.id);
         const after = await find(userId, paper.id);
         return c.json(await describe(after ?? paper));
+      })
+
+      // Which way up the pages are, asked before any page is sent: a form with
+      // one small copy per page, `small-1`, `small-2` and so on. The reply
+      // gives, for each page sent, how far it has been turned clockwise.
+      .post("/:id/turns", async (c) => {
+        const paper = await find(c.var.user.userId, c.req.param("id"));
+        if (!paper) return c.json({ error: "not_found" as const }, 404);
+        if (paper.status !== "arriving") return c.json({ error: "settled" as const }, 409);
+
+        const form = await c.req.formData().catch(() => null);
+        if (!form) return c.json({ error: "not_a_page" as const }, 400);
+        const copies: {
+          number: number;
+          mediaType: NonNullable<ReturnType<typeof sniff>>;
+          data: Uint8Array;
+        }[] = [];
+        for (let number = 1; number <= paper.page_count; number++) {
+          const small = form.get(`small-${number}`);
+          if (!small || typeof small === "string") continue;
+          if (small.size > MAX_SMALL_BYTES) {
+            return c.json({ error: "too_large" as const, maxBytes: MAX_SMALL_BYTES }, 413);
+          }
+          const data = new Uint8Array(await small.arrayBuffer());
+          const mediaType = sniff(data);
+          if (!mediaType) return c.json({ error: "not_a_page" as const }, 400);
+          copies.push({ number, mediaType, data });
+        }
+        if (copies.length === 0) return c.json({ error: "not_a_page" as const }, 400);
+
+        // A few calls side by side, each with as many pages as were measured to a call.
+        const batches: (typeof copies)[] = [];
+        for (let start = 0; start < copies.length; start += TURN_BATCH) {
+          batches.push(copies.slice(start, start + TURN_BATCH));
+        }
+        try {
+          const answers = await Promise.all(
+            batches.map(async (batch) => {
+              let answer = "";
+              const events = entry.stream(c.var.user, {
+                purpose: "turn",
+                prepared: false,
+                request: turnRequest(turning, batch),
+              });
+              for await (const event of events) {
+                if (event.type === "text") answer += event.text;
+              }
+              const turns = parseTurns(answer, batch.length);
+              if (!turns) throw new Error("The reply about which way up the pages are could not be read.");
+              return turns;
+            }),
+          );
+          const turns: Record<number, Turn> = {};
+          answers.flat().forEach((turn, index) => {
+            turns[(copies[index] as (typeof copies)[number]).number] = turn;
+          });
+          return c.json({ turns });
+        } catch (error) {
+          // The entry point has recorded a failed call. The browser carries
+          // on with the pages as they came: a paper that arrives is worth
+          // more than a paper held back until every page is surely upright.
+          console.error("could not find which way up a paper's pages are", paper.id, error);
+          return c.json({ error: "read_failed" as const }, 502);
+        }
       })
 
       // "Carry on without them": the pages that came are the paper.

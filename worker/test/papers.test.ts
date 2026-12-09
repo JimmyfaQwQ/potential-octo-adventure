@@ -435,3 +435,86 @@ describe("keeping a paper", () => {
     expect(await stored()).toEqual([]);
   });
 });
+
+describe("which way up the pages are", () => {
+  function ask(t: App, cookie: string, id: string, smalls: Record<number, Uint8Array<ArrayBuffer>>) {
+    const form = new FormData();
+    for (const [number, bytes] of Object.entries(smalls)) {
+      form.set(`small-${number}`, new Blob([bytes], { type: "image/jpeg" }), "small.jpg");
+    }
+    return t.request(`/papers/${id}/turns`, { method: "POST", headers: { Cookie: cookie }, body: form });
+  }
+
+  const calls = async () =>
+    (
+      await testEnv.DB.prepare(
+        `SELECT purpose, model, status, counts_toward_ceiling AS counts FROM model_calls ORDER BY started_at`,
+      ).all<{ purpose: string; model: string; status: string; counts: number }>()
+    ).results;
+
+  it("says how far each page sent was turned, with the reading model, without using up a look", async () => {
+    const t = setupApp({ MODEL: "fake:complete", MODEL_READING: "fake" });
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 3);
+
+    const asked = await ask(t, ada, id, { 1: jpeg(1), 3: jpeg(3) });
+    expect(asked.status).toBe(200);
+    // The fake model calls every page upright.
+    expect(await asked.json()).toEqual({ turns: { 1: 0, 3: 0 } });
+    expect(await calls()).toEqual([{ purpose: "turn", model: "fake", status: "finished", counts: 0 }]);
+  });
+
+  it("asks in several calls when there are more pages than go in one", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 25);
+    const smalls = Object.fromEntries(Array.from({ length: 25 }, (_, index) => [index + 1, jpeg(index)]));
+
+    const asked = await ask(t, ada, id, smalls);
+    const { turns } = (await asked.json()) as { turns: Record<string, number> };
+    expect(Object.keys(turns)).toHaveLength(25);
+    expect(await calls()).toHaveLength(2);
+  });
+
+  it("answers 502 when the model fails, so the browser can carry on with the pages as they came", async () => {
+    const t = setupApp({ MODEL_READING: "fake:fail" });
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 1);
+
+    const asked = await ask(t, ada, id, { 1: jpeg(1) });
+    expect(asked.status).toBe(502);
+    expect(await asked.json()).toEqual({ error: "read_failed" });
+    // The paper is untouched: its pages can still be sent.
+    expect((await sendPage(t, ada, id, 1)).status).toBe(200);
+  });
+
+  it("refuses what is not a small copy of a page of this paper", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const bob = await t.signIn("bob@example.com");
+    const id = await paperOf(t, ada, 1);
+
+    const text = new Uint8Array(new TextEncoder().encode("%PDF-1.7 not an image"));
+    expect((await ask(t, ada, id, { 1: text })).status).toBe(400);
+    expect((await ask(t, ada, id, {})).status).toBe(400);
+    // A copy for a page the paper does not have is not looked at.
+    expect((await ask(t, ada, id, { 2: jpeg(2) })).status).toBe(400);
+    expect((await ask(t, bob, id, { 1: jpeg(1) })).status).toBe(404);
+
+    await sendPage(t, ada, id, 1);
+    expect((await ask(t, ada, id, { 1: jpeg(1) })).status).toBe(409);
+  });
+});
+
+describe("which model reads a paper", () => {
+  it("cuts with the reading model, not the one that speaks to the student", async () => {
+    const t = setupApp({ MODEL: "fake", MODEL_READING: "fake:no_questions" });
+    const ada = await t.signIn("ada@example.com");
+    const id = await paperOf(t, ada, 1);
+    const read = await sendPage(t, ada, id, 1);
+    // Only the reading model was told to find nothing.
+    expect(await read.json()).toMatchObject({ status: "none" });
+    const { results } = await testEnv.DB.prepare(`SELECT purpose, model FROM model_calls`).all();
+    expect(results).toEqual([{ purpose: "cut", model: "fake:no_questions" }]);
+  });
+});
