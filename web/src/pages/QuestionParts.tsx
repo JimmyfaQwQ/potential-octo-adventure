@@ -82,7 +82,10 @@ interface Props {
  * here instead, because the question is already open when its parts have
  * been read). The card lists the parts, each with "Change", and "Add a
  * part". Under them, as on the board, it asks for the mark scheme while the
- * question has none. "That's right" keeps the parts and the row comes back.
+ * question has none; "Not now" puts that away, since the card lies over the
+ * question and the strip under the question offers the mark scheme as well
+ * (the owner asked for it on 2026-12-11; the words are the ReadFail board's).
+ * "That's right" keeps the parts and the row comes back.
  * The student can leave the card alone and work: the paper beside it is not
  * waiting for it.
  */
@@ -140,6 +143,8 @@ export function QuestionParts({
     };
   }, [listOpen]);
   const [failed, setFailed] = useState(false);
+  /** "Not now" on "Got the mark scheme?": put away for as long as this card is up. */
+  const [schemeLater, setSchemeLater] = useState(false);
   const field = useRef<HTMLInputElement>(null);
 
   // The fields open on the part's label, ready to type over.
@@ -375,15 +380,20 @@ export function QuestionParts({
       >
         {fromBoards.parts.add}
       </button>
-      {onAddScheme && (
+      {onAddScheme && !schemeLater && (
         <div className="question-parts-scheme">
-          <div>
+          <div className="question-parts-scheme-words">
             <div className="question-parts-scheme-title">{fromBoards.gotMarkScheme.title}</div>
             <p>{fromBoards.gotMarkScheme.text}</p>
           </div>
-          <button className="button-quiet" type="button" onClick={onAddScheme}>
-            {fromBoards.gotMarkScheme.add}
-          </button>
+          <div className="question-parts-scheme-actions">
+            <button className="button-quiet" type="button" onClick={onAddScheme}>
+              {fromBoards.gotMarkScheme.add}
+            </button>
+            <button className="question-parts-link" type="button" onClick={() => setSchemeLater(true)}>
+              {fromBoards.readFail.notNow}
+            </button>
+          </div>
         </div>
       )}
       {failed && <p className="question-parts-failed">{drafts.partsFailed}</p>}

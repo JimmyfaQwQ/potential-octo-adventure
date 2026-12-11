@@ -486,28 +486,33 @@
 /*
  * Board: UploadConfirm, "Got the mark scheme?". The board stacks its three
  * lines on a page of their own; here the card lies over the question, so the
- * button goes beside the words and the card stays shorter.
+ * two ways out go beside the words and the card stays shorter. In a narrow
+ * column they go under the words.
  */
 .question-parts-scheme {
   flex-shrink: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 12px 12px 12px 14px;
+  gap: 4px 12px;
+  padding: 12px 6px 12px 14px;
   border: 1.5px dashed var(--color-control-border);
   border-radius: 12px;
 }
 
-.question-parts-scheme > div {
-  flex: 1;
+.question-parts-scheme-words {
+  flex: 1 1 260px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.question-parts-scheme .button-quiet {
+.question-parts-scheme-actions {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
   white-space: nowrap;
 }
 
