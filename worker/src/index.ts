@@ -5,6 +5,10 @@ import cutting from "../../companion/cutting.md?raw";
 import instructions from "../../companion/instructions.md?raw";
 // And the file that tells it how to read a question's parts and marks.
 import parts from "../../companion/parts.md?raw";
+// And the two that tell it how to read a mark scheme: where each question's
+// marking is, and what its marking points are.
+import schemeCutting from "../../companion/scheme-cutting.md?raw";
+import schemePoints from "../../companion/scheme-points.md?raw";
 // And the file that tells it how to say which way up a page is.
 import turning from "../../companion/turning.md?raw";
 import { d1Database } from "./adapters/cloudflare/d1";
@@ -73,6 +77,8 @@ function build(env: WorkerEnv) {
   const jobDeps = {
     db: ports.db,
     files: ports.files,
+    // A job that reads a mark scheme queues the reading of each question's marking points.
+    jobs: ports.jobs,
     entry: createModelEntry({
       db: ports.db,
       model: ports.model,
@@ -82,6 +88,8 @@ function build(env: WorkerEnv) {
     }),
     cutting,
     parts,
+    schemeCutting,
+    schemePoints,
     now: () => new Date(),
   };
   return { ports, jobDeps, app: createApp({ ports, config, instructions, turning, clientAddress }) };

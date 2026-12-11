@@ -61,6 +61,8 @@ interface Props {
   started: readonly string[];
   /** The student has checked the parts; these are the question's parts from now on. */
   onChecked: (parts: Part[]) => void;
+  /** Opens the chooser for the question's mark scheme. Left out once the question has one, or one is on its way. */
+  onAddScheme?: () => void;
 }
 
 /**
@@ -79,8 +81,10 @@ interface Props {
  * as a page of its own before the question opens; docs/decisions.md has it
  * here instead, because the question is already open when its parts have
  * been read). The card lists the parts, each with "Change", and "Add a
- * part". "That's right" keeps them and the row comes back. The student can
- * leave the card alone and work: the paper beside it is not waiting for it.
+ * part". Under them, as on the board, it asks for the mark scheme while the
+ * question has none. "That's right" keeps the parts and the row comes back.
+ * The student can leave the card alone and work: the paper beside it is not
+ * waiting for it.
  */
 export function QuestionParts({
   questionId,
@@ -89,6 +93,7 @@ export function QuestionParts({
   current,
   onCurrent,
   onChecked,
+  onAddScheme,
   title,
   started,
 }: Props) {
@@ -370,6 +375,17 @@ export function QuestionParts({
       >
         {fromBoards.parts.add}
       </button>
+      {onAddScheme && (
+        <div className="question-parts-scheme">
+          <div>
+            <div className="question-parts-scheme-title">{fromBoards.gotMarkScheme.title}</div>
+            <p>{fromBoards.gotMarkScheme.text}</p>
+          </div>
+          <button className="button-quiet" type="button" onClick={onAddScheme}>
+            {fromBoards.gotMarkScheme.add}
+          </button>
+        </div>
+      )}
       {failed && <p className="question-parts-failed">{drafts.partsFailed}</p>}
       <button
         className="companion-primary question-parts-right"

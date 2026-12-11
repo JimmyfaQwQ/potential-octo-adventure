@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import cutting from "../../companion/scheme-cutting.md?raw";
 import instructions from "../../companion/scheme-points.md?raw";
 import { parseCut } from "../src/app/cut";
-import { parsePoints, pointsRequest } from "../src/app/scheme";
+import { matchScheme, parsePoints, pointsRequest } from "../src/app/scheme";
 
 /** The example reply printed in an instruction file. */
 function exampleReply(file: string, start: string): string {
@@ -81,5 +81,59 @@ describe("reading the model's marking points", () => {
   it("returns null for anything that is not the JSON object asked for", () => {
     expect(parsePoints("Two parts, five points.")).toBeNull();
     expect(parsePoints('{"parts":"five"}')).toBeNull();
+  });
+});
+
+describe("giving each question its piece of a mark scheme", () => {
+  const strip = (page: number) => [{ page, from: 10, to: 90 }];
+  const found = [
+    { number: "1", strips: strip(1) },
+    { number: "2", strips: strip(2) },
+    { number: "3", strips: strip(3) },
+  ];
+
+  it("matches by the number printed on both, however each writes it", () => {
+    const matched = matchScheme(
+      found,
+      [
+        { id: "x", number: "Q2." },
+        { id: "y", number: " 3 " },
+        { id: "z", number: "7" },
+      ],
+      false,
+    );
+    expect([...matched]).toEqual([
+      ["x", { number: "2", strips: strip(2) }],
+      ["y", { number: "3", strips: strip(3) }],
+    ]);
+  });
+
+  it("gives two questions with one number the entries in order, and joins two entries for one question", () => {
+    const twice = [
+      { number: "1", strips: strip(1) },
+      { number: "1", strips: strip(2) },
+      { number: "1", strips: strip(3) },
+    ];
+    const matched = matchScheme(
+      twice,
+      [
+        { id: "a", number: "1" },
+        { id: "b", number: "1" },
+      ],
+      false,
+    );
+    expect(matched.get("a")?.strips).toEqual(strip(1));
+    expect(matched.get("b")?.strips).toEqual([...strip(2), ...strip(3)]);
+  });
+
+  it("takes the one marking on the pages for a question brought alone, whatever its number", () => {
+    const one = [{ number: "5", strips: strip(1) }];
+    expect([...matchScheme(one, [{ id: "q", number: null }], true)]).toEqual([
+      ["q", { number: "5", strips: strip(1) }],
+    ]);
+    // Several markings and no number to go by: none is taken.
+    expect(matchScheme(found, [{ id: "q", number: null }], true).size).toBe(0);
+    // For a paper, a single entry with another number is not its question's.
+    expect(matchScheme(one, [{ id: "q", number: "2" }], false).size).toBe(0);
   });
 });

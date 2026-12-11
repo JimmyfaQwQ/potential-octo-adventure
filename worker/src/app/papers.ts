@@ -5,9 +5,10 @@ import type { Config } from "../config";
 import type { Database, FileStore, JobQueue } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
 import type { Cut } from "./cut";
-import { localDay, type ModelEntry } from "./model-entry";
+import type { ModelEntry } from "./model-entry";
+import { askTurns, MAX_SMALL_BYTES, readPageUpload, takePages } from "./pages-in";
 import { sniff } from "./questions";
-import { type PageFix, parseTurns, TURN_BATCH, turnRequest } from "./turn";
+import { schemeKeysOf, schemeOfPaper } from "./scheme-store";
 
 /**
  * Several pages brought in one go: photos of a paper, or the pages of a PDF
@@ -59,12 +60,6 @@ const keepRequest = z.object({
   /** How many questions the paper has, now that the student has checked the cuts. */
   questions: z.number().int().min(1).max(MAX_QUESTIONS),
 });
-
-/** The largest small copy taken for the turning question. The browser sends about 40 KB; this is a guard. */
-const MAX_SMALL_BYTES = 400 * 1024;
-
-/** A side of a page in pixels. The browser sends pages no larger than 1600; this is a guard. */
-const MAX_SIDE = 10000;
 
 /**
  * A read that has run this long is taken to have died with its job, and the
@@ -175,6 +170,8 @@ export function createPaperRoutes(deps: PaperDeps) {
       questions: paper.status === "cut" && paper.cut ? (JSON.parse(paper.cut) as Cut).questions : [],
       /** The paper's questions once it is kept, in its order. */
       kept,
+      /** How the mark scheme brought for a kept paper stands, or null when none was (./scheme-store.ts). */
+      scheme: paper.status === "kept" ? await schemeOfPaper(db, paper.id, now()) : null,
     };
   }
 
@@ -217,21 +214,12 @@ export function createPaperRoutes(deps: PaperDeps) {
         }),
         async (c) => {
           const { pages } = c.req.valid("json");
-          if (pages > limits.maxPagesPerUpload) {
+          const user = c.var.user;
+          const taken = await takePages(db, user, pages, limits, now);
+          if (taken === "too_many_pages") {
             return c.json({ error: "too_many_pages" as const, max: limits.maxPagesPerUpload }, 413);
           }
-
-          // The check and the count are one statement, so two uploads starting
-          // together cannot both take the last pages of the day.
-          const user = c.var.user;
-          const counted = await db.query(
-            `INSERT INTO page_days (user_id, day, pages) VALUES (?, ?, ?)
-           ON CONFLICT (user_id, day) DO UPDATE SET pages = pages + excluded.pages
-             WHERE pages + excluded.pages <= ?
-           RETURNING pages`,
-            [user.userId, localDay(now(), user.timezone), pages, limits.maxPagesPerDay],
-          );
-          if (counted.rows.length === 0) {
+          if (taken === "day_full") {
             return c.json({ error: "day_full" as const, max: limits.maxPagesPerDay }, 429);
           }
 
@@ -251,9 +239,7 @@ export function createPaperRoutes(deps: PaperDeps) {
         return c.json(await describe(paper));
       })
 
-      // One page: a form with `page` (the page as brought), `ruled` (the same
-      // page with the ruler) and the page's `width` and `height` in pixels.
-      // Sending a page again replaces it, so a retry is safe.
+      // One page (./pages-in.ts). Sending a page again replaces it, so a retry is safe.
       .put("/:id/pages/:number", async (c) => {
         const userId = c.var.user.userId;
         const paper = await find(userId, c.req.param("id"));
@@ -265,36 +251,22 @@ export function createPaperRoutes(deps: PaperDeps) {
           return c.json({ error: "no_such_page" as const }, 400);
         }
 
-        const form = await c.req.formData().catch(() => null);
-        const page = form?.get("page");
-        const ruled = form?.get("ruled");
-        if (!form || !page || !ruled || typeof page === "string" || typeof ruled === "string") {
-          return c.json({ error: "not_a_page" as const }, 400);
-        }
-        const width = Number(form.get("width"));
-        const height = Number(form.get("height"));
-        const whole = (value: number) => Number.isInteger(value) && value >= 1 && value <= MAX_SIDE;
-        if (!whole(width) || !whole(height)) return c.json({ error: "not_a_page" as const }, 400);
-        if (page.size > limits.maxImageBytes || ruled.size > limits.maxImageBytes) {
+        const upload = await readPageUpload(await c.req.formData().catch(() => null), limits.maxImageBytes);
+        if (upload === "not_a_page") return c.json({ error: "not_a_page" as const }, 400);
+        if (upload === "too_large") {
           return c.json({ error: "too_large" as const, maxBytes: limits.maxImageBytes }, 413);
         }
 
-        const pageBytes = new Uint8Array(await page.arrayBuffer());
-        const ruledBytes = new Uint8Array(await ruled.arrayBuffer());
-        const pageType = sniff(pageBytes);
-        const ruledType = sniff(ruledBytes);
-        if (!pageType || !ruledType) return c.json({ error: "not_a_page" as const }, 400);
-
         // Files first: a row must never point at an image that is not there.
         const keys = [pageKey(userId, paper.id, number), ruledKey(userId, paper.id, number)] as const;
-        await files.put(keys[0], pageBytes, { contentType: pageType, size: pageBytes.length });
-        await files.put(keys[1], ruledBytes, { contentType: ruledType, size: ruledBytes.length });
+        await files.put(keys[0], upload.page, { contentType: upload.pageType, size: upload.page.length });
+        await files.put(keys[1], upload.ruled, { contentType: upload.ruledType, size: upload.ruled.length });
         await db.query(
           `INSERT INTO paper_pages (paper_id, number, image_key, ruled_key, width, height, arrived_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (paper_id, number) DO UPDATE SET
              width = excluded.width, height = excluded.height, arrived_at = excluded.arrived_at`,
-          [paper.id, number, keys[0], keys[1], width, height, now().getTime()],
+          [paper.id, number, keys[0], keys[1], upload.width, upload.height, now().getTime()],
         );
 
         // The last page to come settles the set, and the reading starts.
@@ -310,69 +282,20 @@ export function createPaperRoutes(deps: PaperDeps) {
         return c.json(await describe(after ?? paper));
       })
 
-      // What each page needs to be put right, asked before any page is sent:
-      // a form with one small copy per page, `small-1`, `small-2` and so on.
-      // The reply gives, for each page sent, how far it has been turned
-      // clockwise and, when they could be found, the corners of the sheet.
+      // What each page needs to be put right, asked before any page is sent (./pages-in.ts).
       .post("/:id/turns", async (c) => {
         const paper = await find(c.var.user.userId, c.req.param("id"));
         if (!paper) return c.json({ error: "not_found" as const }, 404);
         if (paper.status !== "arriving") return c.json({ error: "settled" as const }, 409);
 
         const form = await c.req.formData().catch(() => null);
-        if (!form) return c.json({ error: "not_a_page" as const }, 400);
-        const copies: {
-          number: number;
-          mediaType: NonNullable<ReturnType<typeof sniff>>;
-          data: Uint8Array;
-        }[] = [];
-        for (let number = 1; number <= paper.page_count; number++) {
-          const small = form.get(`small-${number}`);
-          if (!small || typeof small === "string") continue;
-          if (small.size > MAX_SMALL_BYTES) {
-            return c.json({ error: "too_large" as const, maxBytes: MAX_SMALL_BYTES }, 413);
-          }
-          const data = new Uint8Array(await small.arrayBuffer());
-          const mediaType = sniff(data);
-          if (!mediaType) return c.json({ error: "not_a_page" as const }, 400);
-          copies.push({ number, mediaType, data });
+        const turns = await askTurns({ entry, turning }, c.var.user, form, paper.page_count);
+        if (turns === "not_a_page") return c.json({ error: "not_a_page" as const }, 400);
+        if (turns === "too_large") {
+          return c.json({ error: "too_large" as const, maxBytes: MAX_SMALL_BYTES }, 413);
         }
-        if (copies.length === 0) return c.json({ error: "not_a_page" as const }, 400);
-
-        // A few calls side by side, each with as many pages as were measured to a call.
-        const batches: (typeof copies)[] = [];
-        for (let start = 0; start < copies.length; start += TURN_BATCH) {
-          batches.push(copies.slice(start, start + TURN_BATCH));
-        }
-        try {
-          const answers = await Promise.all(
-            batches.map(async (batch) => {
-              let answer = "";
-              const events = entry.stream(c.var.user, {
-                purpose: "turn",
-                prepared: false,
-                request: turnRequest(turning, batch),
-              });
-              for await (const event of events) {
-                if (event.type === "text") answer += event.text;
-              }
-              const fixes = parseTurns(answer, batch.length);
-              if (!fixes) throw new Error("The reply about the pages' way up and corners could not be read.");
-              return fixes;
-            }),
-          );
-          const pages: Record<number, PageFix> = {};
-          answers.flat().forEach((fix, index) => {
-            pages[(copies[index] as (typeof copies)[number]).number] = fix;
-          });
-          return c.json({ pages });
-        } catch (error) {
-          // The entry point has recorded a failed call. The browser carries
-          // on with the pages as they came: a paper that arrives is worth
-          // more than a paper held back until every page is surely upright.
-          console.error("could not find a paper's pages' way up and corners", paper.id, error);
-          return c.json({ error: "read_failed" as const }, 502);
-        }
+        if (turns === "read_failed") return c.json({ error: "read_failed" as const }, 502);
+        return c.json(turns);
       })
 
       // "Carry on without them": the pages that came are the paper.
@@ -555,6 +478,8 @@ export function createPaperRoutes(deps: PaperDeps) {
         const keys = [
           ...pageKeys(userId, paper),
           ...questions.flatMap((question) => [question.image_key, inkKey(userId, question.id)]),
+          // And the pages of every mark scheme brought for it or for one of its questions.
+          ...(await schemeKeysOf(db, userId, { paperId: paper.id })),
         ];
         await db.query(`DELETE FROM papers WHERE id = ? AND user_id = ?`, [paper.id, userId]);
         await removeFiles(keys);

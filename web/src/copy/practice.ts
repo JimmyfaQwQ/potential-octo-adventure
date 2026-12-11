@@ -81,6 +81,20 @@ export const fromBoards = {
     /** Not shown: see `changedFromBoards`. */
     thatsRightStart: "That's right, start",
   },
+  /** Board: Practice. The strip under the question that lists what is attached to it. */
+  brought: {
+    title: "What you brought",
+    question: "the question",
+    markScheme: (pages: number) => `mark scheme, ${pages} ${pages === 1 ? "page" : "pages"}`,
+  },
+  /** Board: NoScheme. The button that brings a mark scheme. */
+  addMarkScheme: "Add the mark scheme",
+  /** Board: UploadConfirm. Said by the companion, under the parts it was unsure of. */
+  gotMarkScheme: {
+    title: "Got the mark scheme?",
+    text: "With it I can point at exact lines of the mark scheme. Without it I go by the physics.",
+    add: "Add it",
+  },
   /** Board: ReadFail. Its first sentence is replaced: see `changedFromBoards`. */
   readFail: {
     original: "I couldn't finish reading that.",
@@ -149,6 +163,12 @@ export const drafts = {
   partUnnamed: "New part",
   /** "That's right" did not go through. Said by the site. */
   partsFailed: "The parts could not be saved. Try again.",
+  /** While a mark scheme is read. Said by the companion, like "Reading your pages" on a paper's page. */
+  readingScheme: "Reading your mark scheme",
+  /** The question's marking was not on the pages brought as its mark scheme. Said by the companion, after CantRead. */
+  schemeNotFound: "I can't find this question in those pages.",
+  /** The same on a paper's page, when none of its questions was found. */
+  schemeNotFoundPaper: "I can't find this paper's questions in those pages.",
   /**
    * On the short card, which shows each thing to look at on one line so the
    * notes on the paper are not covered: opens the card to its full length.

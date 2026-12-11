@@ -84,6 +84,35 @@ function fakeCut(pages: number): string {
   return JSON.stringify({ questions });
 }
 
+/**
+ * What the fake model says when it is asked for one question's marking
+ * points (worker/src/app/scheme.ts): the lines on the MarkSchemeView board
+ * for part (a), and three more for (b), to go with the two parts it reads
+ * off every question.
+ */
+const FAKE_POINTS = JSON.stringify({
+  parts: [
+    {
+      label: "(a)",
+      marks: 3,
+      points: [
+        "change in Ep = 0.40 × 9.81 × 0.85",
+        "Ek at bottom = ½ × 0.40 × 3.2²",
+        "work done against friction = difference",
+      ],
+    },
+    {
+      label: "(b)",
+      marks: 3,
+      points: [
+        "no work is done against friction on a smooth incline",
+        "so all of the Ep lost becomes Ek",
+        "greater Ek at the bottom means greater speed",
+      ],
+    },
+  ],
+});
+
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
 export function isFakeScript(name: string): name is FakeScript {
@@ -101,11 +130,14 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
     id: script === "direction" ? "fake" : `fake:${script}`,
 
     async *stream(request, signal): AsyncGenerator<ModelEvent> {
-      // A request that opens with "Page 1:" is the pages of a paper to cut;
-      // one that opens with the turning question asks which way up they are.
+      // A request that opens with "Page 1:" is the pages of a paper to cut,
+      // or of a mark scheme, whose reply has the same shape; one that opens
+      // with the turning question asks which way up they are; one that opens
+      // by naming a question asks for its marking points.
       const first = request.content[0];
       const cutting = first?.type === "text" && first.text === "Page 1:";
       const turning = first?.type === "text" && first.text === TURN_OPENING;
+      const points = first?.type === "text" && first.text.startsWith("Question ");
       const pages = request.content.filter((part) => part.type === "image").length;
       // One picture and nothing else is a question whose parts are to be read (worker/src/app/parts.ts).
       const parts = request.content.length === 1 && first?.type === "image";
@@ -133,11 +165,13 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
               ],
               ...(script === "unsure_parts" ? { unsure: true } : {}),
             })
-          : !cutting
-            ? FAKE_SCRIPTS[script].join("\n")
-            : script === "no_questions"
-              ? '{"questions":[]}'
-              : fakeCut(pages);
+          : points
+            ? FAKE_POINTS
+            : !cutting
+              ? FAKE_SCRIPTS[script].join("\n")
+              : script === "no_questions"
+                ? '{"questions":[]}'
+                : fakeCut(pages);
       const words = reply.split(/(?<=\s)/);
       for (const word of words) {
         signal?.throwIfAborted();

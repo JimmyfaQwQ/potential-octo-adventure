@@ -15,6 +15,8 @@
   /* The question card on the left of the question page (board: Practice). */
   --color-surface-sunken: #fbfaf6;
   --color-control-border: #b9b3a3;
+  /* The small rounded labels under the question that say what was brought (board: Practice). */
+  --color-chip: #ece9e1;
 
   /* The five voices (docs/design.md, "五种声音") */
   --color-student-ink: #1f3a6e;

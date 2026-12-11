@@ -8,6 +8,7 @@ import { parseFeedback, shapeOf } from "./feedback-format";
 import { type LookBefore, type LookEvent, lookRequest, readLookBefore } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
 import { type QuestionPart, readLabel } from "./parts";
+import { schemeKeysOf, schemeOfQuestion } from "./scheme-store";
 
 /**
  * The questions a student brought (docs/spec.md, "带题来" and "我的题").
@@ -153,6 +154,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         // The page shows the companion's dot hollow once the day's looks are
         // used up. It is told only that, never a count (docs/decisions.md).
         const { reached } = await entry.allowance(c.var.user);
+        const scheme = await schemeOfQuestion(db, c.var.user.userId, row.id, now());
         return c.json({
           id: row.id,
           createdAt: row.created_at,
@@ -162,6 +164,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           /** Null until the question has been read; empty for a question without parts. */
           parts: storedParts(row.parts),
           read: row.read_status,
+          /** How the question's mark scheme stands, or null when it has none (./scheme-store.ts). */
+          scheme,
         });
       })
 
@@ -354,6 +358,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
 
       // "学生随时可以删除一道题": the row goes now, the photo and the ink right after.
       .delete("/:id", async (c) => {
+        // Asked first: the rows of the question's mark schemes go with the question.
+        const schemes = await schemeKeysOf(db, c.var.user.userId, { questionId: c.req.param("id") });
         const deleted = await db.query<{ image_key: string }>(
           `DELETE FROM questions WHERE id = ? AND user_id = ? RETURNING image_key`,
           [c.req.param("id"), c.var.user.userId],
@@ -363,7 +369,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
 
         // The queue retries a failed delete, so the photo is not left behind
         // by one bad call. If even queueing fails, try once directly.
-        const keys = [row.image_key, pageKey(c.var.user.userId, c.req.param("id"))];
+        const keys = [row.image_key, pageKey(c.var.user.userId, c.req.param("id")), ...schemes];
         try {
           await jobs.send({ kind: "delete_files", keys });
         } catch (error) {

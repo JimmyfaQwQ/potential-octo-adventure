@@ -1,4 +1,5 @@
 import type { ModelPart, ModelRequest } from "../ports";
+import type { CutQuestion, Strip } from "./cut";
 import { jsonObjectIn, readLabel, readMarks } from "./parts";
 
 /**
@@ -16,7 +17,8 @@ import { jsonObjectIn, readLabel, readMarks } from "./parts";
  * leaves a reply that failed to cost one question, not the mark scheme.
  *
  * This file holds the second go: what the model is sent and how its reply
- * is read. The test in evals/read/ uses both.
+ * is read. The test in evals/read/ uses both. It also holds how the entries
+ * found in the first go are matched to the student's questions.
  */
 
 type Image = Extract<ModelPart, { type: "image" }>;
@@ -59,6 +61,62 @@ function readPart(value: unknown): SchemePart | null {
     .filter((point) => point !== "");
   if (lines.length === 0) return null;
   return { label: read, marks: readMarks(marks), points: lines };
+}
+
+/** The piece of a mark scheme that marks one question. */
+export interface SchemePiece {
+  /** The question's number as the mark scheme prints it. */
+  number: string;
+  /** In reading order, with the mark scheme's page numbers. */
+  strips: Strip[];
+}
+
+/** A question's number in one spelling, so "Q3.", "3" and "Question 3" meet. */
+function sameNumber(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/^\s*(question|q)\s*/, "")
+    .replace(/[\s.]+$/, "")
+    .trim();
+}
+
+/**
+ * Gives each question the strips of the mark scheme that mark it. The
+ * questions and the mark scheme's entries meet by the number printed on
+ * both; two questions with one number (a paper in two sections) take the
+ * entries in order.
+ *
+ * `alone` is a mark scheme brought for one question. When its pages hold
+ * the marking of a single question, that marking is the question's, whatever
+ * number is printed: a student who photographs one question often leaves its
+ * number out of the frame.
+ */
+export function matchScheme(
+  found: readonly Pick<CutQuestion, "number" | "strips">[],
+  questions: readonly { id: string; number: string | null }[],
+  alone: boolean,
+): Map<string, SchemePiece> {
+  const matched = new Map<string, SchemePiece>();
+  for (const entry of found) {
+    const number = sameNumber(entry.number);
+    const same = questions.filter(
+      (question) => question.number !== null && sameNumber(question.number) === number,
+    );
+    const next = same.find((question) => !matched.has(question.id));
+    if (next) {
+      matched.set(next.id, { number: entry.number, strips: [...entry.strips] });
+    } else {
+      // The mark scheme lists the question in two entries: both are its marking.
+      const last = same.at(-1);
+      matched.get(last?.id ?? "")?.strips.push(...entry.strips);
+    }
+  }
+  const [only] = questions;
+  const [single] = found;
+  if (alone && only && single && matched.size === 0 && found.length === 1) {
+    matched.set(only.id, { number: single.number, strips: [...single.strips] });
+  }
+  return matched;
 }
 
 /**

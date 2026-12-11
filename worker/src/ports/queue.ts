@@ -18,11 +18,19 @@
  * `read_paper`: show the pages of a paper to the model and keep what it
  * says about where the questions are. It is a job so that the reading
  * finishes even if the student closes the page while it runs.
+ *
+ * `read_question`: read a question's name, parts and marks off its picture.
+ *
+ * `read_scheme`: show the pages of a mark scheme to the model and keep
+ * where it says each question's marking is. `read_scheme_points`: copy out
+ * the marking points of one question found in it.
  */
 export type Job =
   | { kind: "delete_files"; keys: string[] }
   | { kind: "read_paper"; paperId: string }
-  | { kind: "read_question"; questionId: string };
+  | { kind: "read_question"; questionId: string }
+  | { kind: "read_scheme"; schemeId: string }
+  | { kind: "read_scheme_points"; schemeId: string; questionId: string };
 
 export interface JobQueue {
   send(job: Job, options?: { delaySeconds?: number }): Promise<void>;

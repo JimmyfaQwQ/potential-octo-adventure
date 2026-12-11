@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api";
 import { bringQuestion, questionImage, type Strip } from "../bring/crop";
+import { type SchemeView, useBringScheme } from "../bring/scheme";
 import { canSendAgain, sendAgain, useSending } from "../bring/sending";
 import { SiteNote } from "../components/SiteNote";
 import { drafts, fromBoards } from "../copy/desk";
-import { changedFromBoards, fromBoards as practiceCopy } from "../copy/practice";
+import { changedFromBoards, fromBoards as practiceCopy, drafts as practiceDrafts } from "../copy/practice";
 import { usePageTitle } from "../page-title";
 import { CutFoot, CutHead, CutList, type CutQuestion, cutLinesOn, useCut } from "./PaperCut";
+import { SchemeLine, SchemeSaid } from "./SchemeLine";
 import "./PaperPage.css";
 
 const copy = fromBoards.paper;
@@ -24,6 +26,8 @@ interface Paper {
   questions: CutQuestion[];
   /** The paper's questions once it is kept, in its order. */
   kept: { id: string; position: number; number: string | null; words: string | null; marks: number | null }[];
+  /** How the mark scheme brought for a kept paper stands, or null when none was. */
+  scheme: SchemeView | null;
 }
 
 /** How often the page asks how the reading is going. A paper takes 13 to 26 seconds to read. */
@@ -57,6 +61,8 @@ const opening = new Set<string>();
  *
  * A kept paper is something else: the list of its questions in the paper's
  * order (board: WholePickThin, its list), an ordinary page that scrolls.
+ * Beside its name is where its mark scheme is brought from, and where the
+ * student sees how that stands (./SchemeLine.tsx); no board draws this.
  */
 export function PaperPage() {
   const { id } = useParams();
@@ -80,6 +86,8 @@ export function PaperPage() {
       setLoadFailed(true);
     }
   }, [id]);
+
+  const bring = useBringScheme({ paperId: id ?? "" }, paper?.scheme, load);
 
   // Once on arrival, and again each time a page lands or the sending stops.
   const landed = sending?.arrived.length ?? 0;
@@ -183,9 +191,16 @@ export function PaperPage() {
         {back}
         <main className="paper-main">
           <section className="paper-kept" aria-labelledby="paper-name-title">
-            <h1 className="paper-kept-title" id="paper-name-title">
-              {paper.name}
-            </h1>
+            <div className="paper-kept-head">
+              <h1 className="paper-kept-title" id="paper-name-title">
+                {paper.name}
+              </h1>
+              <div className="paper-kept-scheme">
+                <SchemeLine bring={bring} />
+                {bring.picker}
+              </div>
+              <SchemeSaid bring={bring} notFound={practiceDrafts.schemeNotFoundPaper} />
+            </div>
             <div className="paper-kept-list">
               {paper.kept.map((question) => (
                 <Link className="paper-kept-row" to={`/questions/${question.id}`} key={question.id}>

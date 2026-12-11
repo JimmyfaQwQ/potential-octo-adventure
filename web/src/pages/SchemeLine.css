@@ -1,0 +1,58 @@
+/*
+ * The pieces that say how a mark scheme stands (./SchemeLine.tsx). They sit
+ * in a row that wraps: on the question's page the strip "What you brought"
+ * (board: Practice), on a kept paper's page beside its name.
+ */
+
+/* Board: Practice, "the question" and "mark scheme, 2 pages". */
+.brought-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-chip);
+  color: var(--color-text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* While pages go out: the same quiet line as on a paper's page. */
+.scheme-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+/* While they are read: the companion's line. */
+.scheme-reading {
+  color: var(--color-companion-text);
+  font-weight: 500;
+}
+
+.scheme-dot {
+  width: 16px;
+  height: 16px;
+}
+
+/* A button in a row of small things: as tall as a tap needs, in the row's type. */
+.scheme-add {
+  font-size: 13px;
+}
+
+/* Said by the companion: its marking was not on the pages. */
+.scheme-said {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-companion);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-text);
+}
+
+/* Said by the site: it takes the whole row. */
+.scheme-note {
+  flex-basis: 100%;
+}

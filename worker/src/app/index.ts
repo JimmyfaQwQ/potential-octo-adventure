@@ -5,6 +5,7 @@ import { createAuthRoutes } from "./auth";
 import { createModelEntry } from "./model-entry";
 import { createPaperRoutes } from "./papers";
 import { createQuestionRoutes } from "./questions";
+import { createSchemeRoutes } from "./schemes";
 
 /**
  * The backend application: routes and business logic.
@@ -71,6 +72,10 @@ export function createApp({
     .route(
       "/papers",
       createPaperRoutes({ db: ports.db, files: ports.files, jobs: ports.jobs, entry, turning, config, now }),
+    )
+    .route(
+      "/schemes",
+      createSchemeRoutes({ db: ports.db, files: ports.files, jobs: ports.jobs, entry, turning, config, now }),
     )
     .notFound((c) => c.json({ error: "not_found" as const }, 404));
 }

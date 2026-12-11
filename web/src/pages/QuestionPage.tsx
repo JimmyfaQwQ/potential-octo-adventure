@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, Navigate, useParams } from "react-router";
 import type { InkViewport } from "../../../core/pkg/ink_core.js";
 import { api } from "../api";
+import { type SchemeView, useBringScheme } from "../bring/scheme";
 import { InkSurface, type SurfaceMark, type Tool } from "../canvas/InkSurface";
 import { linesOf } from "../canvas/page-image";
 import {
@@ -21,6 +22,7 @@ import { usePageTitle } from "../page-title";
 import { Companion } from "./Companion";
 import { momentOf } from "./Desk";
 import { type Part, QuestionParts } from "./QuestionParts";
+import { SchemeLine, SchemeSaid } from "./SchemeLine";
 import "./QuestionPage.css";
 
 /** The dots on the paper are this far apart at zoom 1 (docs/design.md). */
@@ -70,14 +72,20 @@ function remember(key: string, on: boolean) {
  * scratch paper with its tools on the right. The companion's corner of the
  * paper is in Companion.tsx.
  *
- * Under the photo are the question's parts, once they have been read
+ * Under the photo is the strip that lists what was brought (board:
+ * Practice): the question, and its mark scheme once there is one. The board
+ * draws the strip as a link to the page that sorts a pile of pages, which is
+ * not built; until it is, the strip is where a mark scheme is brought from
+ * and where the student sees how that stands (./SchemeLine.tsx).
+ *
+ * Then come the question's parts, once they have been read
  * (./QuestionParts.tsx). They stay at the foot of the question's column
  * while the photo scrolls, since a question cut from a paper is often
  * taller than the screen.
  *
  * Left out because their features are not built yet: the On paper / On
- * screen switch, the formula sheet, "About this kind of question", the strip
- * that lists what was brought, the "=" tool and "Stuck?".
+ * screen switch, the formula sheet, "About this kind of question", the "="
+ * tool and "Stuck?".
  */
 export function QuestionPage() {
   const { id = "" } = useParams();
@@ -101,6 +109,42 @@ export function QuestionPage() {
   const [title, setTitle] = useState<string | null>(null);
   /** The paper puts its way of going to a part here, for the row under the photo. */
   const goToPart = useRef<((label: string) => void) | null>(null);
+  /** How the question's mark scheme stands, or null when it has none. */
+  const [scheme, setScheme] = useState<SchemeView | null>(null);
+
+  /** Asks again for what is read in the background: the parts, and the mark scheme. */
+  const refresh = useCallback(async () => {
+    try {
+      const response = await api.questions[":id"].$get({ param: { id } });
+      if (!response.ok) return;
+      const question = await response.json();
+      setParts(question.parts);
+      setRead(question.read);
+      setTitle(question.title);
+      setScheme(question.scheme);
+    } catch {
+      // The next ask may get through; the question works without them meanwhile.
+    }
+  }, [id]);
+  const bring = useBringScheme({ questionId: id }, scheme, refresh);
+
+  // When the strip has something new to tell the student after they brought a
+  // mark scheme, the question's column goes to its foot, where the strip is:
+  // on a tall question it is below what shows, and what floats over the
+  // column's foot would lie over the news.
+  const aside = useRef<HTMLElement>(null);
+  const stripSays = `${bring.phase.is}:${bring.note ?? ""}`;
+  const stripSaid = useRef(stripSays);
+  useEffect(() => {
+    const before = stripSaid.current;
+    stripSaid.current = stripSays;
+    if (before === stripSays) return;
+    const wasBusy = before.startsWith("sending") || before.startsWith("reading");
+    const news = stripSays.startsWith("none") || stripSays.startsWith("unread");
+    if (!stripSays.endsWith(":") || (wasBusy && news)) {
+      aside.current?.scrollTo({ top: aside.current.scrollHeight });
+    }
+  }, [stripSays]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is how "Try again" asks for the question once more
   useEffect(() => {
@@ -121,6 +165,7 @@ export function QuestionPage() {
         setParts(question.parts);
         setRead(question.read);
         setTitle(question.title);
+        setScheme(question.scheme);
         setState("found");
       })
       .catch(() => current && setState("failed"));
@@ -134,22 +179,13 @@ export function QuestionPage() {
   useEffect(() => {
     if (!reading) return;
     let asked = 0;
-    const timer = window.setInterval(async () => {
+    const timer = window.setInterval(() => {
       asked += 1;
       if (asked >= ASK_PARTS_TIMES) window.clearInterval(timer);
-      try {
-        const response = await api.questions[":id"].$get({ param: { id } });
-        if (!response.ok) return;
-        const question = await response.json();
-        setParts(question.parts);
-        setRead(question.read);
-        setTitle(question.title);
-      } catch {
-        // The next ask may get through; the question works without its parts meanwhile.
-      }
+      void refresh();
     }, ASK_PARTS_EVERY_MS);
     return () => window.clearInterval(timer);
-  }, [reading, id]);
+  }, [reading, refresh]);
 
   // Deleted, someone else's, or never existed: back to the desk.
   if (state === "missing") return <Navigate to="/desk" replace />;
@@ -185,7 +221,7 @@ export function QuestionPage() {
         <div className="question-body">
           {/* It scrolls by itself, so it can be reached and scrolled from the keyboard. */}
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to take the focus to be scrolled with the keys */}
-          <aside className="question-aside" tabIndex={0}>
+          <aside className="question-aside" tabIndex={0} ref={aside}>
             <div className="question-card">
               {state === "found" && (
                 <img
@@ -195,6 +231,15 @@ export function QuestionPage() {
                 />
               )}
             </div>
+            {state === "found" && (
+              <div className="question-brought">
+                <span className="question-brought-title">{fromBoards.brought.title}</span>
+                <span className="brought-chip">{fromBoards.brought.question}</span>
+                <SchemeLine bring={bring} />
+                <SchemeSaid bring={bring} notFound={drafts.schemeNotFound} />
+                {bring.picker}
+              </div>
+            )}
             {state === "found" && parts && (
               <QuestionParts
                 // Keyed by how the reading stands, so the card starts from the parts as they were read.
@@ -206,6 +251,8 @@ export function QuestionPage() {
                 onCurrent={(label) => goToPart.current?.(label)}
                 title={title}
                 started={startedParts}
+                // The card offers the mark scheme too, while the question has none.
+                onAddScheme={bring.phase.is === "absent" && !bring.busy ? bring.add : undefined}
                 onChecked={(checked) => {
                   setParts(checked);
                   setRead("read");

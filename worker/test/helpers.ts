@@ -23,6 +23,8 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
   const jobDeps = {
     db: ports.db,
     files: ports.files,
+    // Replaced below by the queue the tests can hold, once it exists.
+    jobs: ports.jobs,
     entry: createModelEntry({
       db: ports.db,
       model: ports.model,
@@ -32,8 +34,19 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
     }),
     cutting: "The cutting instructions, as the tests know them.",
     parts: "The instructions for reading parts, as the tests know them.",
+    schemeCutting: "The instructions for finding questions in a mark scheme, as the tests know them.",
+    schemePoints: "The instructions for reading marking points, as the tests know them.",
     now,
   };
+
+  // A job that queues another (reading a mark scheme) goes through the same queue as the routes.
+  const queue = {
+    async send(job: Job) {
+      jobs.push(job);
+      if (!holdJobs) await handleJob(job, jobDeps);
+    },
+  };
+  jobDeps.jobs = queue;
 
   const app = createApp({
     config,
@@ -49,12 +62,7 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
           mailbox.push(message);
         },
       },
-      jobs: {
-        async send(job) {
-          jobs.push(job);
-          if (!holdJobs) await handleJob(job, jobDeps);
-        },
-      },
+      jobs: queue,
     },
   });
 
@@ -106,6 +114,9 @@ export const cookieOf = (response: Response) =>
 export async function emptyDatabase() {
   await testEnv.DB.batch(
     [
+      "question_schemes",
+      "scheme_pages",
+      "schemes",
       "paper_pages",
       "papers",
       "page_days",

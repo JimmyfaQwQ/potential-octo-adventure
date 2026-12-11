@@ -79,6 +79,53 @@
 }
 
 /*
+ * Board: Practice, the strip under the question that lists what was brought.
+ * The board ends it with the words "What you brought" as a link to the page
+ * that sorts a pile; that page is not built, so the words lead the strip as
+ * its name, and what a mark scheme is doing follows (./SchemeLine.tsx).
+ */
+.question-brought {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: var(--size-tap);
+  font-size: 13px;
+}
+
+.question-brought-title {
+  margin-right: 2px;
+  color: var(--color-text-secondary);
+}
+
+/*
+ * "Add the mark scheme" in the strip: a link in the strip's own type, the way
+ * the board ends this strip with an underlined link. A button of the usual
+ * size stood 20px taller than the labels beside it and did not belong to the
+ * row (the owner chose the link on 2026-12-11, from numbered pictures).
+ */
+.question-brought .scheme-add {
+  position: relative;
+  min-height: 0;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-companion-text);
+  font-size: 13px;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+/* It is drawn as a line of text and is still as tall to press as any button (--size-tap). */
+.question-brought .scheme-add::after {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}
+
+/*
  * The question's parts, under its picture (./QuestionParts.tsx). They stay
  * at the foot of the column while the picture scrolls behind them: a
  * question cut from a paper is often taller than the screen, and under it
@@ -434,6 +481,46 @@
 .question-parts-fields input:focus-visible {
   outline: 2px solid var(--color-companion);
   outline-offset: 2px;
+}
+
+/*
+ * Board: UploadConfirm, "Got the mark scheme?". The board stacks its three
+ * lines on a page of their own; here the card lies over the question, so the
+ * button goes beside the words and the card stays shorter.
+ */
+.question-parts-scheme {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border: 1.5px dashed var(--color-control-border);
+  border-radius: 12px;
+}
+
+.question-parts-scheme > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.question-parts-scheme .button-quiet {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.question-parts-scheme-title {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.question-parts-scheme p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
 }
 
 .question-parts-failed {

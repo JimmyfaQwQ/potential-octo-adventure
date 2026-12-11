@@ -545,10 +545,28 @@
   gap: 16px;
 }
 
+/* The paper's name, and beside it its mark scheme (./SchemeLine.tsx). */
+.paper-kept-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
 .paper-kept-title {
   margin: 0;
   font-size: 22px;
   font-weight: 600;
+}
+
+.paper-kept-scheme {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 8px;
+  min-height: var(--size-tap);
 }
 
 .paper-kept-list {

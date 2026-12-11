@@ -1,6 +1,7 @@
 /**
  * Gets the pages of a paper ready and sends them, one at a time, and lets a
- * page watch how far that has got.
+ * page watch how far that has got. The pages of a mark scheme go the same
+ * way, to their own routes (worker/src/app/schemes.ts).
  *
  * The desk starts a paper and moves on to the paper's own page at once, so
  * this work cannot belong to either page: it lives here, for as long as this
@@ -48,6 +49,8 @@ interface Kept {
 }
 
 interface Entry {
+  /** Where the pages go: "/api/papers" or "/api/schemes". */
+  base: string;
   kept: Map<number, Kept>;
   state: Sending;
 }
@@ -63,7 +66,7 @@ function update(id: string, change: (state: Sending) => Sending) {
 }
 
 /** Draws every page once, and asks which way up each one is. */
-async function prepare(id: string, sources: Source[], total: number, kept: Map<number, Kept>) {
+async function prepare(base: string, id: string, sources: Source[], total: number, kept: Map<number, Kept>) {
   const form = new FormData();
   for (let number = 1; number <= total; number++) {
     try {
@@ -82,7 +85,7 @@ async function prepare(id: string, sources: Source[], total: number, kept: Map<n
   if (kept.size === 0) return;
   try {
     // The body is a form with files, so this call does not go through the typed client.
-    const response = await fetch(`/api/papers/${id}/turns`, { method: "POST", body: form });
+    const response = await fetch(`${base}/${id}/turns`, { method: "POST", body: form });
     if (!response.ok) return;
     const { pages } = (await response.json()) as {
       pages: Record<string, { turn: Turn; corners: Corners | null }>;
@@ -99,7 +102,7 @@ async function prepare(id: string, sources: Source[], total: number, kept: Map<n
   }
 }
 
-async function sendOne(id: string, kept: Map<number, Kept>, number: number): Promise<boolean> {
+async function sendOne(base: string, id: string, kept: Map<number, Kept>, number: number): Promise<boolean> {
   const from = kept.get(number);
   if (!from) return false;
   try {
@@ -118,7 +121,7 @@ async function sendOne(id: string, kept: Map<number, Kept>, number: number): Pro
     form.set("ruled", page.ruled, "ruled.jpg");
     form.set("width", String(page.width));
     form.set("height", String(page.height));
-    const response = await fetch(`/api/papers/${id}/pages/${number}`, { method: "PUT", body: form });
+    const response = await fetch(`${base}/${id}/pages/${number}`, { method: "PUT", body: form });
     return response.ok;
   } catch {
     return false;
@@ -134,7 +137,7 @@ async function run(id: string, numbers: number[]) {
       current: number,
       failed: state.failed.filter((page) => page !== number),
     }));
-    const ok = await sendOne(id, entry.kept, number);
+    const ok = await sendOne(entry.base, id, entry.kept, number);
     update(id, (state) =>
       ok
         ? { ...state, arrived: [...state.arrived, number] }
@@ -146,13 +149,16 @@ async function run(id: string, numbers: number[]) {
   if (entry.state.arrived.length === entry.state.total) entry.kept.clear();
 }
 
-/** Starts getting ready and sending every page of a paper that was just created. */
-export function startSending(id: string, sources: Source[]) {
+/**
+ * Starts getting ready and sending every page of a paper that was just
+ * created, or with `base` "/api/schemes" of a mark scheme.
+ */
+export function startSending(id: string, sources: Source[], base = "/api/papers") {
   const total = sources.reduce((sum, source) => sum + source.pages, 0);
   const kept = new Map<number, Kept>();
-  papers.set(id, { kept, state: { total, preparing: true, arrived: [], failed: [], current: null } });
+  papers.set(id, { base, kept, state: { total, preparing: true, arrived: [], failed: [], current: null } });
   void (async () => {
-    await prepare(id, sources, total, kept);
+    await prepare(base, id, sources, total, kept);
     update(id, (state) => ({ ...state, preparing: false }));
     await run(
       id,

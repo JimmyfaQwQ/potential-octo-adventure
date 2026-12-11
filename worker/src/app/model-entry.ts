@@ -26,9 +26,11 @@ export interface EntryCall {
    * What the call is for. 'look' is a tap on "Show my working"; 'cut' is
    * reading the pages of a paper to find its questions; 'turn' is finding
    * which way up its pages are; 'parts' is reading a question's name, parts
-   * and marks off its picture.
+   * and marks off its picture; 'scheme' is finding each question's marking
+   * in a mark scheme, and 'points' is copying out one question's marking
+   * points.
    */
-  purpose: "look" | "cut" | "turn" | "parts";
+  purpose: "look" | "cut" | "turn" | "parts" | "scheme" | "points";
   /** True when the call is made ahead of a tap, to have feedback ready. */
   prepared: boolean;
   request: ModelRequest;
