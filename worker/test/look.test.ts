@@ -242,3 +242,43 @@ describe("telling the companion the question's parts", () => {
     expect(none.content.filter((part) => part.type === "text")).toHaveLength(2);
   });
 });
+
+describe("telling the companion the question's mark scheme", () => {
+  const image = { mediaType: "image/png" as const, data: new Uint8Array([1]) };
+  const parts = { parts: [{ label: "(a)", marks: 3 }], current: "(a)" };
+
+  it("writes out the marking points part by part, after the parts and before the last reply", () => {
+    const before = readLookBefore({ answer: "complete: Nothing I'd change.", changed: [2], removed: false });
+    const request = lookRequest("the instructions", image, image, before, parts, [
+      { label: "(a)", marks: 3, points: ["change in Ep = mgh", "Ek at bottom = ½mv²"] },
+      { label: "(b)", marks: null, points: ["no work is done against friction"] },
+    ]);
+    const texts = request.content.filter((part) => part.type === "text").map((part) => part.text);
+    expect(texts[3]).toBe(
+      [
+        "The student's mark scheme for this question, part by part:",
+        "(a) [3]",
+        "- change in Ep = mgh",
+        "- Ek at bottom = ½mv²",
+        "(b)",
+        "- no work is done against friction",
+      ].join("\n"),
+    );
+    expect(texts[2]).toContain("The question's parts");
+    expect(texts[4]).toContain("This is another look");
+  });
+
+  it("gives the points of a question without parts under no label, and says nothing without points", () => {
+    const one = lookRequest("the instructions", image, image, null, null, [
+      { label: "", marks: 2, points: ["P = VI", "E = Pt"] },
+    ]);
+    expect(one.content.at(-1)).toEqual({
+      type: "text",
+      text: "The student's mark scheme for this question, part by part:\n[2]\n- P = VI\n- E = Pt",
+    });
+    for (const none of [null, [], [{ label: "(a)", marks: 1, points: [] }]]) {
+      const request = lookRequest("the instructions", image, image, null, null, none);
+      expect(request.content.filter((part) => part.type === "text")).toHaveLength(2);
+    }
+  });
+});

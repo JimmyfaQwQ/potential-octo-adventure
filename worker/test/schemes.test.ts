@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { d1Database } from "../src/adapters/cloudflare/d1";
+import { schemePointsOf } from "../src/app/scheme-store";
 import { testEnv } from "./env";
 import { emptyDatabase, setupApp } from "./helpers";
 
@@ -125,6 +127,11 @@ describe("bringing a mark scheme for a question", () => {
       { label: "(a)", marks: 3, points: [expect.any(String), expect.any(String), expect.any(String)] },
       { label: "(b)", marks: 3 },
     ]);
+    // These are what a look at the question's working is read against.
+    const user = await testEnv.DB.prepare(`SELECT id FROM users`).first<{ id: string }>();
+    const points = await schemePointsOf(d1Database(testEnv.DB), user?.id ?? "", question);
+    expect(points?.map((part) => part.label)).toEqual(["(a)", "(b)"]);
+    expect(await schemePointsOf(d1Database(testEnv.DB), "someone-else", question)).toBeNull();
     // Reading the mark scheme is two kinds of call, neither of them a look.
     expect(await purposes()).toEqual(["parts", "scheme", "points"]);
     // The question's picture, and the three pages with their ruled copies: the pages are kept.
@@ -351,5 +358,44 @@ describe("what a mark scheme may be brought for, and how much", () => {
     });
     expect(asked.status).toBe(200);
     expect(Object.keys(((await asked.json()) as { pages: object }).pages)).toEqual(["1", "2"]);
+  });
+});
+
+describe("saying there is no mark scheme for a paper", () => {
+  const paperOfQuestion = async (t: App, cookie: string, id: string) =>
+    (
+      (await (await t.get(`/questions/${id}`, cookie)).json()) as {
+        paper: { id: string; noScheme: boolean } | null;
+      }
+    ).paper;
+
+  it("is kept with the paper, and every question of the paper is told", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const paper = await paperOf(t, ada);
+    expect(await paperOfQuestion(t, ada, paper.questions[0] as string)).toEqual({
+      id: paper.id,
+      noScheme: false,
+    });
+
+    expect((await t.post(`/papers/${paper.id}/no-scheme`, {}, { Cookie: ada })).status).toBe(200);
+    for (const question of paper.questions) {
+      expect(await paperOfQuestion(t, ada, question)).toEqual({ id: paper.id, noScheme: true });
+    }
+    // A question brought on its own belongs to no paper.
+    expect(await paperOfQuestion(t, ada, await questionOf(t, ada))).toBeNull();
+  });
+
+  it("is the student's own to say, and is taken back when a mark scheme is brought for the paper", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const bob = await t.signIn("bob@example.com");
+    const paper = await paperOf(t, ada);
+    expect((await t.post(`/papers/${paper.id}/no-scheme`, {}, { Cookie: bob })).status).toBe(404);
+    expect((await paperOfQuestion(t, ada, paper.questions[0] as string))?.noScheme).toBe(false);
+
+    await t.post(`/papers/${paper.id}/no-scheme`, {}, { Cookie: ada });
+    await bring(t, ada, { paperId: paper.id }, 3);
+    expect((await paperOfQuestion(t, ada, paper.questions[0] as string))?.noScheme).toBe(false);
   });
 });

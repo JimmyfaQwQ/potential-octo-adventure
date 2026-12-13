@@ -105,6 +105,7 @@ async function main() {
       { mediaType: mediaTypeOf(item.working), data: await readFile(join(setDir, item.working)) },
       readLookBefore(item.before),
       item.parts ? { parts: item.parts, current: item.current ?? null } : null,
+      item.scheme ?? null,
     );
 
     for (let run = 1; run <= runs; run++) {

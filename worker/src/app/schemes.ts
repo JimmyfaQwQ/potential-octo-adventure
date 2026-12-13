@@ -139,6 +139,9 @@ export function createSchemeRoutes(deps: SchemeDeps) {
           );
           await removeFiles(earlier.flatMap((scheme) => schemeKeys(user.userId, scheme)));
 
+          // A student who brings one for a paper has one after all.
+          if (paperId) await db.query(`UPDATE papers SET no_scheme = 0 WHERE id = ?`, [paperId]);
+
           const id = crypto.randomUUID();
           await db.query(
             `INSERT INTO schemes (id, user_id, paper_id, question_id, page_count, status, created_at)

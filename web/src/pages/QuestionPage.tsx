@@ -111,6 +111,8 @@ export function QuestionPage() {
   const goToPart = useRef<((label: string) => void) | null>(null);
   /** How the question's mark scheme stands, or null when it has none. */
   const [scheme, setScheme] = useState<SchemeView | null>(null);
+  /** The paper the question was cut from, and whether the student has said they have no mark scheme for it. */
+  const [paper, setPaper] = useState<{ id: string; noScheme: boolean } | null>(null);
 
   /** Asks again for what is read in the background: the parts, and the mark scheme. */
   const refresh = useCallback(async () => {
@@ -122,11 +124,23 @@ export function QuestionPage() {
       setRead(question.read);
       setTitle(question.title);
       setScheme(question.scheme);
+      setPaper(question.paper);
     } catch {
       // The next ask may get through; the question works without them meanwhile.
     }
   }, [id]);
   const bring = useBringScheme({ questionId: id }, scheme, refresh);
+
+  /** "I don't have one for this paper": kept with the paper, so its other questions know too. */
+  async function sayNoScheme(paperId: string) {
+    // Taken at their word at once; if it did not reach the backend, the next question says the sentence again.
+    setPaper({ id: paperId, noScheme: true });
+    try {
+      await api.papers[":id"]["no-scheme"].$post({ param: { id: paperId } });
+    } catch {
+      // Nothing to tell the student: they asked for one sentence less.
+    }
+  }
 
   // When the strip has something new to tell the student after they brought a
   // mark scheme, the question's column goes to its foot, where the strip is:
@@ -166,6 +180,7 @@ export function QuestionPage() {
         setRead(question.read);
         setTitle(question.title);
         setScheme(question.scheme);
+        setPaper(question.paper);
         setState("found");
       })
       .catch(() => current && setState("failed"));
@@ -252,7 +267,9 @@ export function QuestionPage() {
                 title={title}
                 started={startedParts}
                 // The card offers the mark scheme too, while the question has none.
-                onAddScheme={bring.phase.is === "absent" && !bring.busy ? bring.add : undefined}
+                onAddScheme={
+                  bring.phase.is === "absent" && !bring.busy && !paper?.noScheme ? bring.add : undefined
+                }
                 onChecked={(checked) => {
                   setParts(checked);
                   setRead("read");
@@ -270,6 +287,17 @@ export function QuestionPage() {
               onCurrentPart={setCurrentPart}
               onStartedParts={setStartedParts}
               goToPart={goToPart}
+              scheme={
+                bring.phase.is === "read"
+                  ? "with"
+                  : bring.phase.is !== "absent" && bring.phase.is !== "none"
+                    ? "coming"
+                    : paper?.noScheme
+                      ? "said-none"
+                      : "without"
+              }
+              onAddScheme={bring.busy ? undefined : bring.add}
+              onNoSchemeForPaper={paper && !paper.noScheme ? () => void sayNoScheme(paper.id) : undefined}
             />
           )}
         </div>
@@ -291,6 +319,12 @@ interface PaperProps {
   onStartedParts: (labels: readonly string[]) => void;
   /** The paper puts its way of going to a part here. */
   goToPart: RefObject<((label: string) => void) | null>;
+  /** Whether the question's mark scheme is with it, for the companion (./Companion.tsx). */
+  scheme: "with" | "coming" | "without" | "said-none";
+  /** Opens the chooser for the question's mark scheme. */
+  onAddScheme?: () => void;
+  /** The student says they have no mark scheme for the question's paper. */
+  onNoSchemeForPaper?: () => void;
 }
 
 function Paper(props: PaperProps) {
@@ -575,6 +609,9 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
         currentPart={current}
         nextPart={nextPart}
         onNextPart={nextPart ? () => goTo(nextPart) : undefined}
+        scheme={props.scheme}
+        onAddScheme={props.onAddScheme}
+        onNoSchemeForPaper={props.onNoSchemeForPaper}
       />
       <Toolbar tool={tool} onTool={pickTool} onUndo={undo} canUndo={canUndo} penOff={typeOnly} />
       {/* One card at a time: the pen card waits for the tools' card to be closed. */}

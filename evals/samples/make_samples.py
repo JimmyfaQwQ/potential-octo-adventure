@@ -179,6 +179,24 @@ DRAWN_PAGES["car-part-two-current"] = [
     "W = ½ mv²",
     "v = 2W / m = 4.8 × 10⁵ / 1600 = 300 m/s",
 ]
+# The incline question worked through part (a), with part (b), an "explain"
+# part worth three marks, answered thinly on one page and fully on the other
+# (scenario S17). They are for looks that hold the question's mark scheme:
+# against its three points for (b) the first page says one of them and the
+# second, in the student's own words, all three.
+COMPLETE = [
+    "Ep = mgh = 0.40 × 9.81 × 0.85",
+    "Ek = ½ mv² = ½ × 0.40 × 3.2²",
+    "W = Ep − Ek = 3.34 − 2.05",
+    "W = 1.3 J",
+]
+DRAWN_PAGES["incline-explain-thin"] = [*COMPLETE, "(b) no friction so it goes faster"]
+DRAWN_PAGES["incline-explain-full"] = [
+    *COMPLETE,
+    "(b) smooth: no work done against friction",
+    "so all the Ep lost turns into Ek",
+    "more Ek at the bottom means bigger v",
+]
 LINE_STEP = 62
 
 

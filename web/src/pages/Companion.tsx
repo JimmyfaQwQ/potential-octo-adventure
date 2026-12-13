@@ -16,6 +16,7 @@ import { PRODUCT_NAME } from "../config";
 import { changedFromBoards, drafts, fromBoards } from "../copy/practice";
 import { look, readAnswer } from "../look";
 import "./Companion.css";
+import { SchemeAsk } from "./SchemeLine";
 
 /**
  * The companion's corner of the question page, and its notes on the paper
@@ -32,8 +33,8 @@ import "./Companion.css";
  * marked "From [Name]" (docs/decisions.md, "谁在说话").
  *
  * Left out because their features are not built yet: Explore this concept,
- * Another way to see it, Didn't help, On to (b), Compare with the mark
- * scheme, Stuck?, and the links on CeilingHit. A note sits beside its line;
+ * Another way to see it, Didn't help, Compare with the mark scheme, Stuck?,
+ * and the links on CeilingHit. A note sits beside its line;
  * the underline the boards draw under one number inside a line is not drawn,
  * because the companion can only point at a whole line.
  */
@@ -42,8 +43,13 @@ type Corner =
   | { at: "idle" }
   /** The page has been sent. `answer` is what has arrived so far. */
   | { at: "reading"; answer: string }
-  /** `firstLook`: the companion's first feedback on this question. `near`: the site's heads-up is due. */
-  | { at: "answer"; answer: string; firstLook: boolean; near: boolean }
+  /**
+   * `firstLook`: the companion's first feedback on this question. `near`:
+   * the site's heads-up is due. `ownReading`: the question had no mark scheme
+   * when the page was sent, so what came back is the companion's own reading
+   * of what the question wants (board: NoScheme).
+   */
+  | { at: "answer"; answer: string; firstLook: boolean; near: boolean; ownReading: boolean }
   | { at: "failed" }
   | { at: "ceiling" }
   /** Nothing on the page: the companion asks instead of reading. No look is used. */
@@ -99,6 +105,18 @@ export interface CompanionProps {
   nextPart?: string;
   /** Starts that part on the page. */
   onNextPart?: () => void;
+  /**
+   * Whether the question's mark scheme is with it: "with" once its marking
+   * points are read, which is when the companion is shown them; "coming"
+   * while one is on its way in or being read; "without" otherwise; and
+   * "said-none" when there is none and the student has said they have none
+   * for the question's paper, so it is not said to them again.
+   */
+  scheme: "with" | "coming" | "without" | "said-none";
+  /** Opens the chooser for the question's mark scheme, while it can be brought. */
+  onAddScheme?: () => void;
+  /** For a question cut from a paper: the student says they have no mark scheme for that paper. */
+  onNoSchemeForPaper?: () => void;
 }
 
 export function Companion({
@@ -112,6 +130,9 @@ export function Companion({
   currentPart,
   nextPart,
   onNextPart,
+  scheme,
+  onAddScheme,
+  onNoSchemeForPaper,
 }: CompanionProps) {
   const { page, typed, view, companion, changed } = ink;
   const [corner, setCorner] = useState<Corner>({ at: "idle" });
@@ -119,6 +140,8 @@ export function Companion({
   /** Folded notes the student has opened to read again, by their place in `notes`. */
   const [opened, setOpened] = useState<number[]>([]);
   const [reached, setReached] = useState(ceilingReached);
+  /** "I don't have one", in the frame that says there is no mark scheme: it is put away. */
+  const [ownPutAway, setOwnPutAway] = useState(false);
   const cancel = useRef<AbortController | null>(null);
   /**
    * The page's change count when the companion last looked. A student often
@@ -273,6 +296,8 @@ export function Companion({
     // The student may go on writing while it reads.
     const sent = sentLines(image.lines, typedNow);
     const firstLook = !companion.looked;
+    // As it stands now, when the page goes out: the backend sends the mark scheme along when it has it.
+    const ownReading = scheme === "without";
 
     // A second look tells the companion what it said last time and which
     // lines are new or changed, so it speaks about the change (docs/spec.md,
@@ -342,7 +367,7 @@ export function Companion({
       const near = result.near && !nearSaidToday();
       if (near) rememberNearSaid();
       if (result.reached) setReached(true);
-      setCorner({ at: "answer", answer: latest, firstLook, near });
+      setCorner({ at: "answer", answer: latest, firstLook, near, ownReading });
     } else if (result.kind === "ceiling") {
       keepNotes(before);
       setReached(true);
@@ -523,6 +548,8 @@ export function Companion({
     if (shape === "safety") return siteCard(null, [drafts.safety], siteBack);
 
     const said = shape === "direction" ? text("good") : text(shape ?? "");
+    const ownReading =
+      corner.firstLook && corner.ownReading && (shape === "direction" || shape === "complete");
     const directions = directionsOf(lines);
     const short = cardSize === "short";
     return (
@@ -531,6 +558,30 @@ export function Companion({
           className={short ? "companion-card companion-card-short" : "companion-card"}
           aria-label={fromBoards.feedbackLabel}
         >
+          {/*
+            Board: NoScheme, which has this sentence as a line of the card and
+            "Add the mark scheme" among its buttons. Here the sentence and its
+            two answers are one frame inside the card, the same frame as "Got
+            the mark scheme?", at the top of the card (the owner's calls,
+            2026-12-11 and 13): what the companion says about the working and
+            the buttons for what to do next stay together under it, and those
+            buttons stay the ones about the working.
+            "I don't have one" puts the frame away; for a question cut from a
+            paper it is kept with the paper, so its other questions leave the
+            frame out too.
+          */}
+          {ownReading && scheme === "without" && !ownPutAway && (
+            <SchemeAsk
+              text={fromBoards.noMarkScheme}
+              add={fromBoards.addMarkScheme}
+              onAdd={onAddScheme}
+              later={drafts.noScheme}
+              onLater={() => {
+                setOwnPutAway(true);
+                onNoSchemeForPaper?.();
+              }}
+            />
+          )}
           <div className="companion-said">
             <span className="corner-dot" aria-hidden="true" />
             <p>{said}</p>
@@ -560,9 +611,6 @@ export function Companion({
             ),
           )}
           {text("more") !== "" && <p className="companion-sentence">{text("more")}</p>}
-          {corner.firstLook && (shape === "direction" || shape === "complete") && (
-            <p className="companion-aside">{fromBoards.noMarkScheme}</p>
-          )}
           <div className="companion-actions">
             {backButton}
             {lookAgain}

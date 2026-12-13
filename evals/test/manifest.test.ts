@@ -26,6 +26,10 @@ describe("the sample test set", () => {
       "incline-carried",
       "car-part-one-only",
       "car-part-two-current",
+      "incline-scheme-slip",
+      "incline-scheme-thin",
+      "incline-own-thin",
+      "incline-scheme-full",
     ]);
     for (const item of manifest.items) {
       expect(existsSync(join(samples, item.question)), item.question).toBe(true);

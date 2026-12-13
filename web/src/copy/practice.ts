@@ -163,6 +163,15 @@ export const drafts = {
   partUnnamed: "New part",
   /** "That's right" did not go through. Said by the site. */
   partsFailed: "The parts could not be saved. Try again.",
+  /**
+   * In the frame on the feedback card that says there is no mark scheme,
+   * beside "Add the mark scheme": the student's other answer. It puts the
+   * frame away, and for a question cut from a paper the paper's other
+   * questions leave it out too. The owner asked for a way to say so on 2026-12-11 ("I actually
+   * don't have marking scheme for this entire paper", "不再显示的按钮"); these
+   * words are a draft of that.
+   */
+  noScheme: "I don't have one",
   /** While a mark scheme is read. Said by the companion, like "Reading your pages" on a paper's page. */
   readingScheme: "Reading your mark scheme",
   /** The question's marking was not on the pages brought as its mark scheme. Said by the companion, after CantRead. */

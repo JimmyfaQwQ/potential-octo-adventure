@@ -147,13 +147,6 @@
 }
 
 /* Board: NoScheme. */
-.companion-aside {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--color-text-soft);
-}
-
 /* Board: PracticeReading2, the three dots that say more is coming. */
 .companion-more {
   margin: 0;

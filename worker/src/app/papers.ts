@@ -443,6 +443,17 @@ export function createPaperRoutes(deps: PaperDeps) {
         },
       )
 
+      // "I don't have one for this paper": the paper's questions stop saying
+      // that there is no mark scheme with them (migrations/0009_paper_no_scheme.sql).
+      .post("/:id/no-scheme", async (c) => {
+        const said = await db.query(
+          `UPDATE papers SET no_scheme = 1 WHERE id = ? AND user_id = ? RETURNING id`,
+          [c.req.param("id"), c.var.user.userId],
+        );
+        if (said.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
+        return c.json({ ok: true as const });
+      })
+
       // A page, as it was brought.
       .get("/:id/pages/:number/image", async (c) => {
         const { rows } = await db.query<{ image_key: string }>(

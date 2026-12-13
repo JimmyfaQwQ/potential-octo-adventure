@@ -1,5 +1,6 @@
 import type { Database } from "../ports";
 import type { Strip } from "./cut";
+import type { SchemePart } from "./scheme";
 
 /**
  * What the pages of a question and of a paper need to know about mark
@@ -153,6 +154,30 @@ export async function schemeOfQuestion(
     return { id: own.id, state: own.status, pages: own.page_count };
   }
   return null;
+}
+
+/**
+ * The marking points of a question's mark scheme, part by part, or null
+ * when it has none or they have not been read yet. They are what the
+ * companion reads a page of working against (./look.ts).
+ */
+export async function schemePointsOf(
+  db: Database,
+  userId: string,
+  questionId: string,
+): Promise<SchemePart[] | null> {
+  const { rows } = await db.query<{ parts: string | null }>(
+    `SELECT question_schemes.parts
+     FROM question_schemes JOIN schemes ON schemes.id = question_schemes.scheme_id
+     WHERE question_schemes.question_id = ? AND schemes.user_id = ? AND question_schemes.status = 'read'`,
+    [questionId, userId],
+  );
+  try {
+    const parts: unknown = JSON.parse(rows[0]?.parts ?? "null");
+    return Array.isArray(parts) && parts.length > 0 ? (parts as SchemePart[]) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** How the mark scheme brought for a paper stands, or null when none was. */

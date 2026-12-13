@@ -56,3 +56,66 @@
 .scheme-note {
   flex-basis: 100%;
 }
+
+/*
+ * Board: UploadConfirm, "Got the mark scheme?" (./SchemeLine.tsx, SchemeAsk).
+ * The board stacks its three lines on a page of their own; here the frame is
+ * inside a card that lies over the question or the paper, so the two ways
+ * out go beside the words and the card stays shorter. Where the card is
+ * narrow they go under the words.
+ */
+.scheme-ask {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 6px 12px 14px;
+  border: 1.5px dashed var(--color-control-border);
+  border-radius: 12px;
+}
+
+.scheme-ask-words {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scheme-ask-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.scheme-ask-title {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.scheme-ask p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+/* The second way out, as a link: the same as "Change" and "Add a part" on the card that checks the parts. */
+.scheme-ask-later {
+  min-height: var(--size-tap);
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--color-companion-text);
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.scheme-ask-later:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}

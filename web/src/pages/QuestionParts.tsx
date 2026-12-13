@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { changedFromBoards, drafts, fromBoards } from "../copy/practice";
+import { SchemeAsk } from "./SchemeLine";
 
 /** One part of a question, as it is kept: "(b)(ii)" and its marks. */
 export interface Part {
@@ -381,20 +382,14 @@ export function QuestionParts({
         {fromBoards.parts.add}
       </button>
       {onAddScheme && !schemeLater && (
-        <div className="question-parts-scheme">
-          <div className="question-parts-scheme-words">
-            <div className="question-parts-scheme-title">{fromBoards.gotMarkScheme.title}</div>
-            <p>{fromBoards.gotMarkScheme.text}</p>
-          </div>
-          <div className="question-parts-scheme-actions">
-            <button className="button-quiet" type="button" onClick={onAddScheme}>
-              {fromBoards.gotMarkScheme.add}
-            </button>
-            <button className="question-parts-link" type="button" onClick={() => setSchemeLater(true)}>
-              {fromBoards.readFail.notNow}
-            </button>
-          </div>
-        </div>
+        <SchemeAsk
+          title={fromBoards.gotMarkScheme.title}
+          text={fromBoards.gotMarkScheme.text}
+          add={fromBoards.gotMarkScheme.add}
+          onAdd={onAddScheme}
+          later={fromBoards.readFail.notNow}
+          onLater={() => setSchemeLater(true)}
+        />
       )}
       {failed && <p className="question-parts-failed">{drafts.partsFailed}</p>}
       <button

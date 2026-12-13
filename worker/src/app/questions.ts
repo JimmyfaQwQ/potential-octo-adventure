@@ -8,7 +8,7 @@ import { parseFeedback, shapeOf } from "./feedback-format";
 import { type LookBefore, type LookEvent, lookRequest, readLookBefore } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
 import { type QuestionPart, readLabel } from "./parts";
-import { schemeKeysOf, schemeOfQuestion } from "./scheme-store";
+import { schemeKeysOf, schemeOfQuestion, schemePointsOf } from "./scheme-store";
 
 /**
  * The questions a student brought (docs/spec.md, "带题来" and "我的题").
@@ -144,9 +144,13 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           title: string | null;
           parts: string | null;
           read_status: ReadStatus;
+          paper_id: string | null;
+          no_scheme: number | null;
         }>(
-          `SELECT id, created_at, number, title, parts, read_status
-           FROM questions WHERE id = ? AND user_id = ?`,
+          `SELECT questions.id, questions.created_at, questions.number, questions.title, questions.parts,
+                  questions.read_status, questions.paper_id, papers.no_scheme
+           FROM questions LEFT JOIN papers ON papers.id = questions.paper_id
+           WHERE questions.id = ? AND questions.user_id = ?`,
           [c.req.param("id"), c.var.user.userId],
         );
         const row = rows[0];
@@ -166,6 +170,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           read: row.read_status,
           /** How the question's mark scheme stands, or null when it has none (./scheme-store.ts). */
           scheme,
+          /** The paper the question was cut from, and whether the student has said they have no mark scheme for it. */
+          paper: row.paper_id ? { id: row.paper_id, noScheme: row.no_scheme === 1 } : null,
         });
       })
 
@@ -197,8 +203,9 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       // a PNG, which the browser rendered (docs/decisions.md, "给伴侣看一页"),
       // and on a second look a `before` field: what the companion said last
       // time and which lines changed since. A body that is just the PNG is
-      // accepted too. The companion's answer streams back as one LookEvent
-      // per line.
+      // accepted too. The companion is also told the question's parts and,
+      // when the student brought its mark scheme, the marking points. Its
+      // answer streams back as one LookEvent per line.
       .post("/:id/look", async (c) => {
         const { rows } = await db.query<{ image_key: string; parts: string | null }>(
           `SELECT image_key, parts FROM questions WHERE id = ? AND user_id = ?`,
@@ -232,6 +239,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         }
         if (sniff(page) !== "image/png") return c.json({ error: "not_a_page" as const }, 400);
         if (page.length > maxBytes) return c.json({ error: "too_large" as const, maxBytes }, 413);
+        // The marking points of the question's mark scheme, when the student brought one and it has been read.
+        const scheme = await schemePointsOf(db, c.var.user.userId, c.req.param("id"));
 
         const events = entry.stream(c.var.user, {
           purpose: "look",
@@ -245,6 +254,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
             { mediaType: "image/png", data: page },
             before,
             { parts, current },
+            scheme,
           ),
           // The student pressing Cancel closes the request, which stops the model.
           signal: c.req.raw.signal,

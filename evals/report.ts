@@ -94,6 +94,7 @@ export async function buildReport(run: RunFile, setDir: string): Promise<string>
   </div>
   <div>
     <p class="meta" id="item-line"></p>
+    <pre class="meta" id="scheme" hidden></pre>
     <section class="reply" id="reply"></section>
     <section>
       <h2>原始输出</h2>
@@ -211,6 +212,11 @@ function show() {
   $("working").src = IMAGES[item.working];
   $("item-line").textContent = item.id + " · 第 " + result.run + " 次 · 场景 " + item.scenario + " · " + item.source +
     " · 印了 " + item.printedLines + " 个行号" + (item.about ? " · " + item.about : "");
+  // The mark scheme the request held, as the model was told it.
+  $("scheme").hidden = !item.scheme;
+  $("scheme").textContent = item.scheme ? "带了评分标准：\\n" + item.scheme.map((part) =>
+    [part.label, part.marks === null ? "" : "[" + part.marks + "]"].filter(Boolean).join(" ") + "\\n" +
+    part.points.map((point) => "- " + point).join("\\n")).join("\\n") : "";
   $("raw").textContent = result.error ? "调用失败：" + result.error : result.answer;
   renderReply(result.error ? "" : result.answer);
 

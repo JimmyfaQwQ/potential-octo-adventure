@@ -78,3 +78,40 @@ export function SchemeSaid({ bring, notFound }: { bring: BringScheme; notFound: 
     </>
   );
 }
+
+/**
+ * A few words about the mark scheme with two ways to answer them, in a
+ * dashed frame inside a card of the companion's (board: UploadConfirm, "Got
+ * the mark scheme?"). The first answer brings one; the second puts the frame
+ * away. It is used where the companion asks for the mark scheme: on the card
+ * that checks the question's parts, and on the feedback card when the
+ * companion had no mark scheme to read the working against (board: NoScheme).
+ */
+export function SchemeAsk(props: {
+  title?: string;
+  text: string;
+  add: string;
+  /** Left out while a mark scheme cannot be brought, for instance while one is being sent. */
+  onAdd?: () => void;
+  later: string;
+  onLater: () => void;
+}) {
+  return (
+    <div className="scheme-ask">
+      <div className="scheme-ask-words">
+        {props.title && <div className="scheme-ask-title">{props.title}</div>}
+        <p>{props.text}</p>
+      </div>
+      <div className="scheme-ask-actions">
+        {props.onAdd && (
+          <button className="button-quiet" type="button" onClick={props.onAdd}>
+            {props.add}
+          </button>
+        )}
+        <button className="scheme-ask-later" type="button" onClick={props.onLater}>
+          {props.later}
+        </button>
+      </div>
+    </div>
+  );
+}

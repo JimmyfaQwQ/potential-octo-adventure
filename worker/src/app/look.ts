@@ -1,6 +1,7 @@
 import type { ModelPart, ModelRequest } from "../ports";
 import { parseFeedback, shapeOf } from "./feedback-format";
 import type { QuestionPart } from "./parts";
+import type { SchemePart } from "./scheme";
 
 /**
  * One look: the companion is shown a question and one page of working
@@ -91,10 +92,32 @@ function describeParts({ parts, current }: LookParts): string {
   );
 }
 
+/** The line that opens the mark scheme in a request. The instruction file names it. */
+export const SCHEME_OPENING = "The student's mark scheme for this question, part by part:";
+
+/**
+ * Writes out the marking points of the question's mark scheme
+ * (./read-scheme.ts), the way the instruction file expects to be told: a
+ * line for each part with its marks, then its points, one to a line.
+ */
+function describeScheme(scheme: readonly SchemePart[]): string {
+  const lines = [SCHEME_OPENING];
+  for (const part of scheme) {
+    const marks = part.marks === null ? "" : `[${part.marks}]`;
+    const head = [part.label, marks].filter((piece) => piece !== "").join(" ");
+    if (head !== "") lines.push(head);
+    for (const point of part.points) lines.push(`- ${point}`);
+  }
+  return lines.join("\n");
+}
+
 /**
  * What the model is sent for one look. `instructions` is
  * companion/instructions.md, whole. `before` is there on a second look;
- * `parts` when the question's parts have been read and it has any.
+ * `parts` when the question's parts have been read and it has any; `scheme`
+ * when the student has brought the question's mark scheme and its marking
+ * points have been read (docs/spec.md, "反馈": "学生附了评分标准时，伴侣对照它来看
+ * 思路是否完整").
  */
 export function lookRequest(
   instructions: string,
@@ -102,6 +125,7 @@ export function lookRequest(
   working: Omit<Image, "type">,
   before?: LookBefore | null,
   parts?: LookParts | null,
+  scheme?: readonly SchemePart[] | null,
 ): ModelRequest {
   const content: ModelPart[] = [
     { type: "text", text: "The question:" },
@@ -110,6 +134,9 @@ export function lookRequest(
     { type: "image", ...working },
   ];
   if (parts && parts.parts.length > 0) content.push({ type: "text", text: describeParts(parts) });
+  if (scheme?.some((part) => part.points.length > 0)) {
+    content.push({ type: "text", text: describeScheme(scheme) });
+  }
   if (before) {
     content.push({
       type: "text",

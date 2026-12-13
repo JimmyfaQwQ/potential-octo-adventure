@@ -36,6 +36,12 @@ export interface ManifestItem {
    */
   parts?: { label: string; marks: number | null }[];
   current?: string;
+  /**
+   * The marking points of the question's mark scheme, part by part, as the
+   * website would have read them from what the student brought
+   * (worker/src/app/scheme.ts). Left out for a question without one.
+   */
+  scheme?: { label: string; marks: number | null; points: string[] }[];
   /** What a reviewer should know about the page. Never sent to the model. */
   about?: string;
 }
