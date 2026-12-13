@@ -27,7 +27,16 @@ describe("bringing a question", () => {
 
     const desk = await t.get("/questions", ada);
     expect(await desk.json()).toEqual({
-      questions: [{ id, createdAt: expect.any(Number), title: "Block on a rough incline" }],
+      questions: [
+        {
+          id,
+          createdAt: expect.any(Number),
+          title: "Block on a rough incline",
+          skippedAt: null,
+          doneAt: null,
+          toLookAt: null,
+        },
+      ],
     });
 
     const image = await t.get(`/questions/${id}/image`, ada);

@@ -3,7 +3,7 @@ import { api } from "../api";
 import { questionImage, type Strip } from "../bring/crop";
 import { PRODUCT_NAME } from "../config";
 import { drafts, fromBoards, fromOwner } from "../copy/desk";
-import { dateOf } from "./Desk";
+import { dateOf } from "../when";
 
 const copy = fromBoards.cut;
 

@@ -19,8 +19,8 @@ import { Toolbar } from "../components/Toolbar";
 import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
 import { drafts, firstMilestone, fromBoards } from "../copy/practice";
 import { usePageTitle } from "../page-title";
+import { dayOf, momentOf } from "../when";
 import { Companion } from "./Companion";
-import { dateOf, momentOf } from "./Desk";
 import { type Part, QuestionParts } from "./QuestionParts";
 import { SchemeLine, SchemeSaid } from "./SchemeLine";
 import type { SchemeReady } from "./Stuck";
@@ -67,20 +67,10 @@ function remember(key: string, on: boolean) {
   }
 }
 
-/** A day is this long, in milliseconds. */
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Board: PracticeReturn, "Left here on Tuesday." The weekday while it names
- * one day only, which is for six days; after that the date, as everywhere
- * else (docs/decisions.md: "日期写成具体日期").
- */
+/** Board: PracticeReturn, "Left here on Tuesday." */
 function leftHere(time: number): string {
-  const then = new Date(time);
-  const now = new Date();
-  if (then.toDateString() === now.toDateString()) return drafts.leftHereToday;
-  const recent = now.getTime() - time < 6 * DAY_MS;
-  return fromBoards.leftHere(recent ? then.toLocaleDateString("en-GB", { weekday: "long" }) : dateOf(time));
+  const day = dayOf(time);
+  return day === null ? drafts.leftHereToday : fromBoards.leftHere(day);
 }
 
 /**

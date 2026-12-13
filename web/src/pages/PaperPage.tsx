@@ -25,7 +25,15 @@ interface Paper {
   /** What the model found, while the student is checking it. */
   questions: CutQuestion[];
   /** The paper's questions once it is kept, in its order. */
-  kept: { id: string; position: number; number: string | null; words: string | null; marks: number | null }[];
+  kept: {
+    id: string;
+    position: number;
+    number: string | null;
+    words: string | null;
+    marks: number | null;
+    /** Where the question stands, for its row. */
+    state: "done" | "skipped" | null;
+  }[];
   /** How the mark scheme brought for a kept paper stands, or null when none was. */
   scheme: SchemeView | null;
 }
@@ -206,6 +214,12 @@ export function PaperPage() {
                 <Link className="paper-kept-row" to={`/questions/${question.id}`} key={question.id}>
                   <span className="paper-kept-number">{question.number}</span>
                   <span className="paper-kept-words">{question.words}…</span>
+                  {/* The paper's list is where its questions sit, so it says what the desk says of a question brought alone. */}
+                  {question.state && (
+                    <span className="paper-kept-state">
+                      {question.state === "done" ? drafts.questionDone : fromBoards.desk.skipped}
+                    </span>
+                  )}
                   {question.marks !== null && (
                     <span className="paper-kept-marks">{fromBoards.cut.marks(question.marks)}</span>
                   )}

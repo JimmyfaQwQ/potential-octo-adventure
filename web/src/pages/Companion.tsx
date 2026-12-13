@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { directionsOf } from "worker/src/app/feedback-format";
 import { api } from "../api";
 import {
@@ -514,6 +514,26 @@ export function Companion({
     </button>
   );
 
+  /**
+   * Board: PracticeComplete, "That's it for now": back to the desk. Pressed
+   * on the question's last part, or on a question without parts, it also
+   * means the question is done (docs/decisions.md: "一道题在两种情况下算做完"),
+   * and the desk puts it under Earlier. With parts still to come the student
+   * is only stopping for now. The desk is shown either way: if the backend
+   * did not hear, the question simply stays on it.
+   */
+  async function thatsIt() {
+    if (!nextPart) {
+      await api.questions[":id"].done.$post({ param: { id: questionId } }).catch(() => undefined);
+    }
+    navigate("/desk");
+  }
+  const thatsItButton = (
+    <button className="companion-secondary" type="button" onClick={() => void thatsIt()}>
+      {fromBoards.thatsItForNow}
+    </button>
+  );
+
   /** Board: PracticeStuckOpen. The two buttons the corner has while nothing else is in it. */
   const cornerButtons = (open: boolean) => (
     <div className="corner-row">
@@ -721,11 +741,7 @@ export function Companion({
           <div className="companion-actions">
             {backButton}
             {lookAgain}
-            {lastShape === "complete" && (
-              <Link className="companion-secondary" to="/desk">
-                {fromBoards.thatsItForNow}
-              </Link>
-            )}
+            {lastShape === "complete" && thatsItButton}
             {lastShape === "complete" && compare}
           </div>
         </section>
@@ -826,11 +842,7 @@ export function Companion({
                 {fromBoards.onTo(nextPart)}
               </button>
             )}
-            {shape === "complete" && (
-              <Link className="companion-secondary" to="/desk">
-                {fromBoards.thatsItForNow}
-              </Link>
-            )}
+            {shape === "complete" && thatsItButton}
             {shape === "complete" && compare}
           </div>
         </section>

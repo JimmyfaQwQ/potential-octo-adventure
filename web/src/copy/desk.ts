@@ -19,6 +19,18 @@ export const fromBoards = {
     text: "One question or a whole paper, your working, a mark scheme. Photos or PDFs, all in one go. I'll sort out which is which.",
     choose: "Choose files",
     onYourDesk: "On your desk",
+    /** Board: PracticeHome. The questions that are done, and the skipped ones left for two weeks. */
+    earlier: "Earlier",
+    /** Board: DeskAgain. A skipped question's second line. */
+    skippedOn: (day: string) => `Skipped on ${day}`,
+    /** Board: PracticeHome. The same, where there is no room for the day: a row of a paper's list. */
+    skipped: "Skipped",
+    /** Board: PracticeHome. `what` is the companion's own first direction from its last look. */
+    toLookAt: (what: string) => `To look at: ${what}`,
+    /** Board: DeskAgain. A skipped question that was left for two weeks, in Earlier. */
+    leftUnfinished: (ago: string) => `Left unfinished · ${ago}`,
+    /** Board: DeskPaper. A paper's second line; what the board says after it belongs to ways of using a paper that are not built. */
+    paperDone: (done: number, questions: number) => `${done} of ${questions} done.`,
   },
   question: {
     back: "‹ Your desk",
@@ -100,7 +112,7 @@ export const fromOwner = {
 } as const;
 
 export const drafts = {
-  /** The accessible name of a desk row, which shows only a photo and a date. */
+  /** What a question is called while it has no name of its own: its reading failed, or it is from before questions were read. */
   rowLabel: (date: string) => `Question from ${date}`,
   /**
    * The accessible name of a row's Delete. Every row's button reads "Delete",
@@ -149,9 +161,13 @@ export const drafts = {
   /** The paper's page could not be loaded. */
   paperFailed: "These pages could not be opened. They are still saved. Check your connection and try again.",
   deleteFailed: "The question could not be deleted. It is still on your desk. Try again.",
-  /** A paper's row on the desk: the second line. The board's own line counts what is done, which is not built. */
-  paperQuestions: (count: number) => `${count} ${count === 1 ? "question" : "questions"}`,
-  /** The same line for a paper that was brought but not kept yet. */
+  /** A skipped question's second line on the day it was skipped: the board's line names a day. */
+  skippedToday: "Skipped today",
+  /** In Earlier, beside a question that was done today: the boards show "Monday" and "Last week". */
+  today: "Today",
+  /** In a paper's list, beside a question that is done, as "Skipped" is beside a skipped one. */
+  questionDone: "Done",
+  /** A paper's second line while it was brought but not kept yet. */
   paperWaiting: (pages: number) => `${pages} ${pages === 1 ? "page" : "pages"}, not cut into questions yet`,
   /** Deleting a paper, after the sentences for deleting a question. */
   deletePaperLabel: (name: string) => `Delete ${name}`,

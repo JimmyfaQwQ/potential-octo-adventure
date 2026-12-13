@@ -359,7 +359,15 @@ describe("keeping a paper", () => {
     expect(await (await t.get("/questions", ada)).json()).toEqual({ questions: [] });
     expect(await (await t.get("/papers", ada)).json()).toEqual({
       papers: [
-        { id, name: "Mock paper", kept: true, pageCount: 3, questionCount: 3, createdAt: expect.any(Number) },
+        {
+          id,
+          name: "Mock paper",
+          kept: true,
+          pageCount: 3,
+          questionCount: 3,
+          doneCount: 0,
+          createdAt: expect.any(Number),
+        },
       ],
     });
     // Keeping it again changes nothing.

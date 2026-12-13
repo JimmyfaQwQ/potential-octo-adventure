@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Config } from "../config";
 import type { Database, FileStore, JobQueue, ModelEvent } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
-import { parseFeedback, shapeOf } from "./feedback-format";
+import { directionsOf, parseFeedback, shapeOf } from "./feedback-format";
 import { type LookBefore, type LookEvent, lookRequest, readLookBefore } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
 import { type QuestionPart, readLabel } from "./parts";
@@ -55,6 +55,9 @@ export function storedParts(json: string | null): QuestionPart[] | null {
   }
 }
 
+/** How long a direction kept for the desk may be: its row shows one line of it. */
+const TO_LOOK_AT_MAX = 200;
+
 /** The parts a student sends when they put right what was read: at most 40, each a label and its marks. */
 const partsRequest = z.object({
   parts: z
@@ -92,16 +95,34 @@ export function createQuestionRoutes(deps: QuestionDeps) {
     new Hono<SessionEnv>()
       .use(requireSession({ db, now }))
 
-      // The desk: this student's questions, newest first. The questions of a
-      // paper are listed under the paper (app/papers.ts), not here.
+      // The desk: this student's questions, newest first, each with what the
+      // desk says about it (board: PracticeHome). The questions of a paper
+      // are listed under the paper (app/papers.ts), not here.
       .get("/", async (c) => {
-        const { rows } = await db.query<{ id: string; created_at: number; title: string | null }>(
-          `SELECT id, created_at, title FROM questions
+        const { rows } = await db.query<{
+          id: string;
+          created_at: number;
+          title: string | null;
+          skipped_at: number | null;
+          done_at: number | null;
+          to_look_at: string | null;
+        }>(
+          `SELECT id, created_at, title, skipped_at, done_at, to_look_at FROM questions
            WHERE user_id = ? AND paper_id IS NULL ORDER BY created_at DESC, id`,
           [c.var.user.userId],
         );
         return c.json({
-          questions: rows.map((row) => ({ id: row.id, createdAt: row.created_at, title: row.title })),
+          questions: rows.map((row) => ({
+            id: row.id,
+            createdAt: row.created_at,
+            title: row.title,
+            /** When the student skipped it, or null (migrations/0010_question_tries.sql). */
+            skippedAt: row.skipped_at,
+            /** When its try ended, or null while it is being worked on. */
+            doneAt: row.done_at,
+            /** The first thing the companion gave to try when it last looked, or null (migrations/0011_question_look.sql). */
+            toLookAt: row.to_look_at,
+          })),
         });
       })
 
@@ -260,6 +281,21 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         return c.json({ ok: true as const });
       })
 
+      // "That's it for now", pressed after the companion said there was
+      // nothing to change in the question's last part: the question is done
+      // (docs/decisions.md). Asking again changes nothing, and a try that
+      // ended with the mark scheme stays ended that way.
+      .post("/:id/done", async (c) => {
+        const id = c.req.param("id");
+        if (!(await owns(c.var.user.userId, id))) return c.json({ error: "not_found" as const }, 404);
+        await db.query(
+          `UPDATE questions SET done_at = ?, done_by = 'nothing_to_change', skipped_at = NULL
+           WHERE id = ? AND user_id = ? AND done_at IS NULL`,
+          [now().getTime(), id, c.var.user.userId],
+        );
+        return c.json({ ok: true as const });
+      })
+
       // What the Stuck menu shows of the question's mark scheme: its marking
       // points, and where its marking is on the pages the student brought
       // (./scheme-store.ts).
@@ -367,6 +403,9 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         const encoder = new TextEncoder();
         const line = (event: LookEvent) => encoder.encode(`${JSON.stringify(event)}\n`);
         const user = c.var.user;
+        const questionId = c.req.param("id");
+        /** The answer as it arrives, kept to tell the desk what is left to look at. */
+        let said = "";
 
         const body = new ReadableStream<Uint8Array>({
           async pull(controller) {
@@ -376,11 +415,28 @@ export function createQuestionRoutes(deps: QuestionDeps) {
               if (next.done) {
                 controller.close();
               } else if (next.value.type === "text") {
+                said += next.value.text;
                 controller.enqueue(line({ type: "text", text: next.value.text }));
               } else {
                 // The answer is whole. Let the entry point write it to the
                 // accounts before asking how many looks are left.
                 await events.next();
+                // The desk says what is left to look at in the question
+                // (board: PracticeHome): the first thing to try, or nothing
+                // once the companion would change nothing. Other replies
+                // (an empty page, safety) say nothing about the working.
+                const feedback = parseFeedback(said);
+                const shape = shapeOf(feedback);
+                if (shape === "direction" || shape === "complete") {
+                  const first = shape === "direction" ? directionsOf(feedback.lines)[0]?.text : undefined;
+                  await db
+                    .query(`UPDATE questions SET to_look_at = ? WHERE id = ? AND user_id = ?`, [
+                      first?.slice(0, TO_LOOK_AT_MAX) ?? null,
+                      questionId,
+                      user.userId,
+                    ])
+                    .catch((error) => console.error("could not keep what is left to look at", error));
+                }
                 const allowance = await entry.allowance(user);
                 controller.enqueue(line({ type: "done", near: allowance.near, reached: allowance.reached }));
                 controller.close();

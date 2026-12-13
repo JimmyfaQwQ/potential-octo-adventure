@@ -10,6 +10,7 @@ import { fromBoards as signInCopy } from "../copy/sign-in";
 import { usePageTitle } from "../page-title";
 import { NotAnImage, prepareImage } from "../prepare-image";
 import { useSession } from "../session";
+import { agoOf, dateOf, dayOf, momentOf } from "../when";
 import "./Desk.css";
 
 // The boards' own title and text come back when working and mark schemes can be brought too.
@@ -19,6 +20,12 @@ const copy = { ...fromBoards.desk, ...stepTwo.desk };
 interface DeskQuestion {
   id: string;
   createdAt: number;
+  /** A question's short name, once it has been read. */
+  title?: string | null;
+  /** Where a question stands (worker/src/app/questions.ts). */
+  skippedAt?: number | null;
+  doneAt?: number | null;
+  toLookAt?: string | null;
   /** Set when the row is a paper. */
   paper?: {
     /** Null until the paper is kept. */
@@ -27,29 +34,43 @@ interface DeskQuestion {
     kept: boolean;
     pageCount: number;
     questionCount: number;
+    /** How many of its questions are done. */
+    doneCount: number;
   };
 }
 
-/** "7 December", with the year when it is not this year. Never a countdown. */
-export function dateOf(time: number): string {
-  const date = new Date(time);
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: sameYear ? undefined : "numeric",
-  });
+/** A skipped question that nobody wrote on for this long moves down to Earlier. */
+const LEFT_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** What a question is called on the desk. */
+const nameOf = (question: DeskQuestion) => question.title ?? drafts.rowLabel(dateOf(question.createdAt));
+
+/** When a question went down to Earlier, or null while it is on the desk. */
+function earlierSince(question: DeskQuestion, now: number): number | null {
+  if (question.paper) return null;
+  if (question.doneAt != null) return question.doneAt;
+  if (question.skippedAt != null && now - question.skippedAt > LEFT_AFTER_MS) return question.skippedAt;
+  return null;
 }
 
-/**
- * "7 December at 14:05": the day and the time, for names a screen reader says.
- * A row shows only the day, and the photo tells a seeing student which
- * question it is; without the time, every question brought on one day would
- * be announced the same.
- */
-export function momentOf(time: number): string {
-  const clock = new Date(time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  return `${dateOf(time)} at ${clock}`;
+/** The line under a question's name on the desk. */
+function aboutOf(question: DeskQuestion): string | undefined {
+  if (question.skippedAt != null) {
+    const day = dayOf(question.skippedAt);
+    return day === null ? drafts.skippedToday : copy.skippedOn(day);
+  }
+  if (question.toLookAt) return copy.toLookAt(question.toLookAt);
+  // A question without a name of its own is already called by the day it was brought.
+  return question.title ? dateOf(question.createdAt) : undefined;
+}
+
+/** What Earlier says beside a question: how long ago, and for a skipped one that it was left. */
+function earlierOf(question: DeskQuestion, since: number): string {
+  const ago = agoOf(since);
+  if (question.doneAt == null) return copy.leftUnfinished(ago ?? drafts.today.toLowerCase());
+  return ago === null ? drafts.today : capital(ago);
 }
 
 /**
@@ -57,13 +78,19 @@ export function momentOf(time: number): string {
  * one upload door and the list "On your desk". One photo is one question
  * and opens at once; several files, or a PDF, are the pages of a paper and
  * go to the paper's own page (PaperPage). A paper is one row here (board:
- * DeskPaper), with its name and how many questions it has.
+ * DeskPaper).
+ *
+ * A question's row is its name and one line about how it stands (boards:
+ * PracticeHome, DeskAgain): skipped, something the companion left to look
+ * at, or else the day it was brought. A paper's row counts its questions
+ * that are done. Under the desk is "Earlier": the questions that are done,
+ * and the skipped ones nobody touched for two weeks (docs/spec.md, "卡住了":
+ * "两周未动移到“之前的”，标为没做完"). A paper stays on the desk.
  *
  * Left out because their features are not built yet: the Practice / Learn /
- * You navigation, the QR code, and the sections "With your teacher", "Saved
- * for a mock" and "Earlier". A row shows the photo and the day it was
- * brought, because nothing reads a question's title yet (PROGRESS.md, A3).
- * "Sign out" sits in the header until there is a Settings page (E2).
+ * You navigation, the QR code, and the sections "With your teacher" and
+ * "Saved for a mock". "Sign out" sits in the header until there is a
+ * Settings page (E2).
  */
 export function Desk() {
   const navigate = useNavigate();
@@ -199,6 +226,74 @@ export function Desk() {
     }
   }
 
+  // Which rows are on the desk and which are under "Earlier", latest first.
+  const now = Date.now();
+  const onDesk = questions?.filter((question) => earlierSince(question, now) === null) ?? [];
+  const earlier = (questions ?? [])
+    .flatMap((question) => {
+      const since = earlierSince(question, now);
+      return since === null ? [] : [{ question, since }];
+    })
+    .sort((a, b) => b.since - a.since);
+
+  /** "Delete this question?", asked in the row's place. */
+  const confirm = (question: DeskQuestion) => (
+    // A question asked in place, not a dialog: the rest of the desk
+    // stays reachable. Escape keeps the question, like "Keep it".
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a visible frame the board does not have
+    <div
+      className="desk-confirm"
+      role="group"
+      aria-labelledby="delete-title"
+      key={question.id}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") keep(question.id);
+      }}
+    >
+      <h3 className="desk-confirm-title" id="delete-title">
+        {question.paper ? drafts.deletePaperTitle : drafts.deleteTitle}
+      </h3>
+      <p className="desk-confirm-text">
+        {question.paper ? drafts.deletePaperWhat : drafts.deleteWhat} {fromBoards.goneForGood}
+      </p>
+      <div className="desk-confirm-actions">
+        <button
+          className="button-quiet"
+          type="button"
+          // The safe choice takes focus when the question appears.
+          ref={(button) => button?.focus()}
+          onClick={() => keep(question.id)}
+        >
+          {fromBoards.keepIt}
+        </button>
+        <button className="button-quiet" type="button" disabled={busy} onClick={() => void remove(question)}>
+          {question.paper ? drafts.deletePaperConfirm : drafts.deleteConfirm}
+        </button>
+      </div>
+    </div>
+  );
+
+  /** A row's Delete. Every row's button reads "Delete", so its name for a screen reader says which. */
+  const deleteButton = (question: DeskQuestion) => (
+    <button
+      className="link-quiet"
+      type="button"
+      data-delete-for={question.id}
+      aria-label={
+        question.paper
+          ? drafts.deletePaperLabel(
+              question.paper.name ?? fromBoards.cut.defaultName(dateOf(question.createdAt)),
+            )
+          : question.title
+            ? drafts.deletePaperLabel(question.title)
+            : drafts.deleteLabel(momentOf(question.createdAt))
+      }
+      onClick={() => setConfirming(question.id)}
+    >
+      {drafts.delete}
+    </button>
+  );
+
   return (
     <div className="desk">
       <header className="desk-header">
@@ -246,99 +341,55 @@ export function Desk() {
           </SiteNote>
         )}
 
-        {questions && questions.length > 0 && (
+        {onDesk.length > 0 && (
           <section className="desk-list" aria-labelledby="on-your-desk">
             <h2 className="desk-list-title" id="on-your-desk" tabIndex={-1} ref={listTitle}>
               {copy.onYourDesk}
             </h2>
-            {questions.map((question) =>
+            {onDesk.map((question) =>
               confirming === question.id ? (
-                // A question asked in place, not a dialog: the rest of the desk
-                // stays reachable. Escape keeps the question, like "Keep it".
-                // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a visible frame the board does not have
-                <div
-                  className="desk-confirm"
-                  role="group"
-                  aria-labelledby="delete-title"
-                  key={question.id}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") keep(question.id);
-                  }}
-                >
-                  <h3 className="desk-confirm-title" id="delete-title">
-                    {question.paper ? drafts.deletePaperTitle : drafts.deleteTitle}
-                  </h3>
-                  <p className="desk-confirm-text">
-                    {question.paper ? drafts.deletePaperWhat : drafts.deleteWhat} {fromBoards.goneForGood}
-                  </p>
-                  <div className="desk-confirm-actions">
-                    <button
-                      className="button-quiet"
-                      type="button"
-                      // The safe choice takes focus when the question appears.
-                      ref={(button) => button?.focus()}
-                      onClick={() => keep(question.id)}
-                    >
-                      {fromBoards.keepIt}
-                    </button>
-                    <button
-                      className="button-quiet"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void remove(question)}
-                    >
-                      {question.paper ? drafts.deletePaperConfirm : drafts.deleteConfirm}
-                    </button>
-                  </div>
-                </div>
-              ) : question.paper ? (
-                <div className="desk-row" key={question.id}>
-                  <Link className="desk-row-open desk-row-paper" to={`/papers/${question.id}`}>
-                    <span className="desk-row-name">
-                      {question.paper.name ?? fromBoards.cut.defaultName(dateOf(question.createdAt))}
-                    </span>
-                    <span className="desk-row-about">
-                      {question.paper.kept
-                        ? drafts.paperQuestions(question.paper.questionCount)
-                        : drafts.paperWaiting(question.paper.pageCount)}
-                    </span>
-                  </Link>
-                  <button
-                    className="link-quiet"
-                    type="button"
-                    data-delete-for={question.id}
-                    aria-label={drafts.deletePaperLabel(
-                      question.paper.name ?? fromBoards.cut.defaultName(dateOf(question.createdAt)),
-                    )}
-                    onClick={() => setConfirming(question.id)}
-                  >
-                    {drafts.delete}
-                  </button>
-                </div>
+                confirm(question)
               ) : (
                 <div className="desk-row" key={question.id}>
-                  <Link
-                    className="desk-row-open"
-                    to={`/questions/${question.id}`}
-                    aria-label={drafts.rowLabel(momentOf(question.createdAt))}
-                  >
-                    <img
-                      className="desk-row-photo"
-                      src={`/api/questions/${question.id}/image`}
-                      alt=""
-                      loading="lazy"
-                    />
-                    <span className="desk-row-date">{dateOf(question.createdAt)}</span>
+                  {question.paper ? (
+                    <Link className="desk-row-open" to={`/papers/${question.id}`}>
+                      <span className="desk-row-name">
+                        {question.paper.name ?? fromBoards.cut.defaultName(dateOf(question.createdAt))}
+                      </span>
+                      <span className="desk-row-about">
+                        {question.paper.kept
+                          ? copy.paperDone(question.paper.doneCount, question.paper.questionCount)
+                          : drafts.paperWaiting(question.paper.pageCount)}
+                      </span>
+                    </Link>
+                  ) : (
+                    <Link className="desk-row-open" to={`/questions/${question.id}`}>
+                      <span className="desk-row-name">{nameOf(question)}</span>
+                      {aboutOf(question) && <span className="desk-row-about">{aboutOf(question)}</span>}
+                    </Link>
+                  )}
+                  {deleteButton(question)}
+                </div>
+              ),
+            )}
+          </section>
+        )}
+
+        {earlier.length > 0 && (
+          <section className="desk-earlier" aria-labelledby="earlier">
+            <h2 className="desk-list-title" id="earlier">
+              {copy.earlier}
+            </h2>
+            {earlier.map(({ question, since }) =>
+              confirming === question.id ? (
+                confirm(question)
+              ) : (
+                <div className="desk-earlier-row" key={question.id}>
+                  <Link className="desk-earlier-open" to={`/questions/${question.id}`}>
+                    <span className="desk-earlier-name">{nameOf(question)}</span>
+                    <span className="desk-earlier-when">{earlierOf(question, since)}</span>
                   </Link>
-                  <button
-                    className="link-quiet"
-                    type="button"
-                    data-delete-for={question.id}
-                    aria-label={drafts.deleteLabel(momentOf(question.createdAt))}
-                    onClick={() => setConfirming(question.id)}
-                  >
-                    {drafts.delete}
-                  </button>
+                  {deleteButton(question)}
                 </div>
               ),
             )}

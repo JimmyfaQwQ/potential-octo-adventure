@@ -153,11 +153,18 @@ export function createPaperRoutes(deps: PaperDeps) {
               number: string | null;
               words: string | null;
               marks: number | null;
+              skipped_at: number | null;
+              done_at: number | null;
             }>(
-              `SELECT id, position, number, words, marks FROM questions WHERE paper_id = ? ORDER BY position`,
+              `SELECT id, position, number, words, marks, skipped_at, done_at
+               FROM questions WHERE paper_id = ? ORDER BY position`,
               [paper.id],
             )
-          ).rows
+          ).rows.map(({ skipped_at, done_at, ...question }) => ({
+            ...question,
+            /** Where the question stands, for its row in the paper's list (migrations/0010_question_tries.sql). */
+            state: done_at !== null ? ("done" as const) : skipped_at !== null ? ("skipped" as const) : null,
+          }))
         : [];
     return {
       id: paper.id,
@@ -188,9 +195,12 @@ export function createPaperRoutes(deps: PaperDeps) {
           page_count: number;
           created_at: number;
           question_count: number;
+          done_count: number;
         }>(
           `SELECT id, name, status, page_count, created_at,
-                  (SELECT COUNT(*) FROM questions WHERE questions.paper_id = papers.id) AS question_count
+                  (SELECT COUNT(*) FROM questions WHERE questions.paper_id = papers.id) AS question_count,
+                  (SELECT COUNT(*) FROM questions
+                   WHERE questions.paper_id = papers.id AND questions.done_at IS NOT NULL) AS done_count
            FROM papers WHERE user_id = ? ORDER BY created_at DESC, id`,
           [c.var.user.userId],
         );
@@ -201,6 +211,8 @@ export function createPaperRoutes(deps: PaperDeps) {
             kept: row.status === "kept",
             pageCount: row.page_count,
             questionCount: row.question_count,
+            /** How many of its questions are done (board: DeskPaper, "4 of 9 done."). */
+            doneCount: row.done_count,
             createdAt: row.created_at,
           })),
         });

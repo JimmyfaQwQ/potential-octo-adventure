@@ -92,30 +92,20 @@
   padding-right: 16px;
 }
 
+/* Boards: PracticeHome, DeskAgain, DeskPaper. A row is a name over one line about how it stands. */
 .desk-row-open {
   flex: 1;
   min-width: 0;
+  /* Every row is as tall as one with both lines, so a row without a second line does not shrink. */
+  min-height: 66px;
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 20px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 12px 14px 12px 20px;
   border-radius: var(--radius-line);
   text-decoration: none;
-}
-
-.desk-row-photo {
-  flex-shrink: 0;
-  width: 72px;
-  height: 54px;
-  object-fit: cover;
-  border-radius: 6px;
-  border: 1px solid var(--color-divider);
-  background: var(--color-page);
-}
-
-.desk-row-date {
-  font-size: 15px;
-  font-weight: 500;
 }
 
 .desk-confirm {
@@ -154,21 +144,75 @@
   }
 }
 
-/* A paper's row (board: DeskPaper): its name over one line about it. */
-.desk-row-paper {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 12px 14px 12px 20px;
-}
-
 .desk-row-name {
   font-size: 16px;
   font-weight: 500;
   color: var(--color-text);
 }
 
+/* One line, however long: "To look at:" carries a sentence of the companion's. */
+.desk-row-name,
+.desk-row-about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .desk-row-about {
   font-size: 14px;
   color: var(--color-text-secondary);
+}
+
+/*
+ * Board: PracticeHome, "Earlier". Plain lines with a rule under each, not
+ * cards: what is here is put away. The name on the left, how long ago on
+ * the right.
+ */
+.desk-earlier {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.desk-earlier .desk-list-title {
+  margin-bottom: 6px;
+}
+
+.desk-earlier-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 16px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.desk-earlier-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 14px 4px;
+  font-size: 15px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.desk-earlier-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-earlier-when {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+/* The question asked in a row's place keeps its card, with room around it. */
+.desk-earlier .desk-confirm {
+  margin: 8px 0;
 }

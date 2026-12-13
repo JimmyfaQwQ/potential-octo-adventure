@@ -398,7 +398,8 @@
 }
 
 .cut-row-facts,
-.paper-kept-marks {
+.paper-kept-marks,
+.paper-kept-state {
   font-size: 14px;
   color: var(--color-text-secondary);
 }
