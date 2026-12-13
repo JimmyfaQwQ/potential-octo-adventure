@@ -1,6 +1,7 @@
-import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
 import { directionsOf } from "worker/src/app/feedback-format";
+import { api } from "../api";
 import {
   changesSince,
   liftClearOfCard,
@@ -17,6 +18,15 @@ import { changedFromBoards, drafts, fromBoards } from "../copy/practice";
 import { look, readAnswer } from "../look";
 import "./Companion.css";
 import { SchemeAsk } from "./SchemeLine";
+import {
+  EndAttempt,
+  linesFor,
+  RevealPoint,
+  type SchemeLineShown,
+  type SchemeReady,
+  Skipped,
+  StuckMenu,
+} from "./Stuck";
 
 /**
  * The companion's corner of the question page, and its notes on the paper
@@ -25,7 +35,8 @@ import { SchemeAsk } from "./SchemeLine";
  * Boards: Practice (the button), PracticeReading and PracticeReading2 (it is
  * reading), PracticeFeedback, PracticeOffTrack and PracticeComplete (what it
  * says), PracticeNotes (its notes folded away), ReadFail, TapEmpty,
- * CeilingNear and CeilingHit.
+ * CeilingNear and CeilingHit. "Stuck?" beside the button, and what its menu
+ * opens, are drawn in ./Stuck.tsx; when each shows is decided here.
  *
  * Who speaks: the companion says what it sees in the working, in its own
  * card. That it could not finish, that today's looks are used up, and what
@@ -33,8 +44,8 @@ import { SchemeAsk } from "./SchemeLine";
  * marked "From [Name]" (docs/decisions.md, "谁在说话").
  *
  * Left out because their features are not built yet: Explore this concept,
- * Another way to see it, Didn't help, Compare with the mark scheme, Stuck?,
- * and the links on CeilingHit. A note sits beside its line;
+ * Another way to see it, Didn't help, and the links on CeilingHit. A note
+ * sits beside its line;
  * the underline the boards draw under one number inside a line is not drawn,
  * because the companion can only point at a whole line.
  */
@@ -55,7 +66,17 @@ type Corner =
   /** Nothing on the page: the companion asks instead of reading. No look is used. */
   | { at: "empty" }
   /** Nothing changed since the last look: its words are shown again. No look is used. */
-  | { at: "same"; answer: string };
+  | { at: "same"; answer: string }
+  /** The Stuck menu is open (board: PracticeStuckOpen). */
+  | { at: "stuck" }
+  /** One line of the mark scheme (board: RevealPoint). `shown` is which, counted from 1. */
+  | { at: "line"; lines: SchemeLineShown[]; shown: number }
+  /** Asked before the whole mark scheme is shown, which ends the try (board: EndAttempt). */
+  | { at: "end" }
+  /** Just skipped (board: PracticeSkip). */
+  | { at: "skipped" }
+  /** A skip did not go through, or the mark scheme could not be fetched. The site says so. */
+  | { at: "stuck-failed" };
 
 /** Kept in this browser: the day the site last gave its "a few more times today" heads-up. */
 const NEAR_SAID = "ceiling-near-said";
@@ -117,6 +138,15 @@ export interface CompanionProps {
   onAddScheme?: () => void;
   /** For a question cut from a paper: the student says they have no mark scheme for that paper. */
   onNoSchemeForPaper?: () => void;
+  /** Whether a line of the question's mark scheme can be shown, and whether its pages can (./Stuck.tsx). */
+  schemeLines: SchemeReady;
+  schemeWhole: SchemeReady;
+  /** The question is marked as skipped. */
+  skipped: boolean;
+  /** Marks the question as skipped, or takes the mark off. Resolves to whether that went through. */
+  onSkip: (skip: boolean) => Promise<boolean>;
+  /** Where "Back to the desk" goes after a skip: the desk, or the paper the question was cut from. */
+  deskPath: string;
 }
 
 export function Companion({
@@ -133,7 +163,13 @@ export function Companion({
   scheme,
   onAddScheme,
   onNoSchemeForPaper,
+  schemeLines,
+  schemeWhole,
+  skipped,
+  onSkip,
+  deskPath,
 }: CompanionProps) {
+  const navigate = useNavigate();
   const { page, typed, view, companion, changed } = ink;
   const [corner, setCorner] = useState<Corner>({ at: "idle" });
   const [notes, setNotes] = useState<Note[]>(companion.notes);
@@ -143,6 +179,14 @@ export function Companion({
   /** "I don't have one", in the frame that says there is no mark scheme: it is put away. */
   const [ownPutAway, setOwnPutAway] = useState(false);
   const cancel = useRef<AbortController | null>(null);
+  /** "Show it" has been pressed and the try is being ended. */
+  const [ending, setEnding] = useState(false);
+  /**
+   * How far into each part's marking points the student has been shown, by
+   * the part's label. The card opens again on the line they left it at:
+   * nothing more of the mark scheme shows without "Show the next line".
+   */
+  const seenLines = useRef(new Map<string, number>());
   /**
    * The page's change count when the companion last looked. A student often
    * keeps the card and the notes open while changing the working; once the
@@ -215,7 +259,7 @@ export function Companion({
     // A card takes the focus itself, without scrolling: focusing its button
     // would scroll a long card to the end and hide the start of the answer.
     // From the card, Tab goes on to its buttons.
-    const card = element.querySelector<HTMLElement>(".companion-card, .site-card");
+    const card = element.querySelector<HTMLElement>(".companion-card, .site-card, .stuck-card");
     if (card) {
       card.tabIndex = -1;
       card.focus({ preventScroll: true });
@@ -385,6 +429,110 @@ export function Companion({
 
   const backToIt = () => setCorner({ at: "idle" });
 
+  // The Stuck menu closes on Escape and on a press anywhere outside the corner, like any menu.
+  const menuOpen = corner.at === "stuck";
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCorner({ at: "idle" });
+    };
+    const onPress = (event: PointerEvent) => {
+      if (event.target instanceof Node && cornerRef.current?.contains(event.target)) return;
+      setCorner({ at: "idle" });
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPress, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPress, true);
+    };
+  }, [menuOpen]);
+
+  // The student wrote on a question they had just skipped: it is not skipped any more, and the card that said so goes.
+  useEffect(() => {
+    if (!skipped) setCorner((now) => (now.at === "skipped" ? { at: "idle" } : now));
+  }, [skipped]);
+
+  /** "Skip for now": the question stays as it is and is marked as skipped (docs/spec.md, "卡住了"). */
+  async function skip() {
+    setCorner((await onSkip(true)) ? { at: "skipped" } : { at: "stuck-failed" });
+  }
+
+  /** "Show one line of the mark scheme": the marking points of the part the student is on, one at a time. */
+  async function showLine() {
+    try {
+      const response = await api.questions[":id"].scheme.$get({ param: { id: questionId } });
+      if (!response.ok) throw new Error("the mark scheme could not be fetched");
+      const { parts } = await response.json();
+      const lines = linesFor(parts ?? [], currentPart);
+      if (lines.length === 0) throw new Error("the mark scheme has no lines");
+      const shown = Math.min(seenLines.current.get(currentPart ?? "") ?? 1, lines.length);
+      seenLines.current.set(currentPart ?? "", shown);
+      setCorner({ at: "line", lines, shown });
+    } catch {
+      setCorner({ at: "stuck-failed" });
+    }
+  }
+
+  /**
+   * Ends the try and goes to the working beside the mark scheme (board:
+   * MarkSchemeView). Leaving this page sends whatever of the working has not
+   * been saved yet (../canvas/useInkPage.ts).
+   */
+  async function showWhole() {
+    setEnding(true);
+    try {
+      const response = await api.questions[":id"].end.$post({ param: { id: questionId } });
+      if (!response.ok) throw new Error("the try could not be ended");
+      navigate(`/questions/${questionId}/mark-scheme`);
+    } catch {
+      setEnding(false);
+      setCorner({ at: "stuck-failed" });
+    }
+  }
+
+  /**
+   * Board: PracticeComplete. After "Nothing I'd change" the working can be
+   * laid beside the mark scheme. That shows the marking of every part and
+   * ends the try, so with parts still to come the student is asked first;
+   * on the last part, or a question without parts, it opens at once
+   * (docs/decisions.md, 2026-12-14). Greyed while there is no mark scheme to
+   * show, like the menu's items.
+   */
+  const compare = (
+    <button
+      className="companion-link companion-compare"
+      type="button"
+      aria-disabled={schemeWhole !== "ready" || ending || undefined}
+      onClick={
+        schemeWhole !== "ready" || ending
+          ? undefined
+          : () => (nextPart ? setCorner({ at: "end" }) : void showWhole())
+      }
+    >
+      {fromBoards.compare}
+    </button>
+  );
+
+  /** Board: PracticeStuckOpen. The two buttons the corner has while nothing else is in it. */
+  const cornerButtons = (open: boolean) => (
+    <div className="corner-row">
+      <button
+        className="stuck-open"
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setCorner(open ? { at: "idle" } : { at: "stuck" })}
+      >
+        {fromBoards.stuck.title}
+      </button>
+      <button className="show-working" type="button" onClick={() => void show()}>
+        <span className={reached ? "corner-dot corner-dot-hollow" : "corner-dot"} aria-hidden="true" />
+        {fromBoards.showWorking}
+      </button>
+    </div>
+  );
+
   function clearNotes() {
     keepNotes([]);
     changed();
@@ -426,6 +574,9 @@ export function Companion({
       <div className="empty-bubble">
         <p>{fromBoards.emptyPage.question}</p>
         <div className="companion-actions">
+          <button className="empty-bubble-answer" type="button" onClick={() => setCorner({ at: "stuck" })}>
+            {fromBoards.emptyPage.aBitStuck}
+          </button>
           <button className="empty-bubble-answer" type="button" onClick={backToIt}>
             {fromBoards.emptyPage.justThinking}
           </button>
@@ -436,14 +587,56 @@ export function Companion({
   );
 
   function cornerContent() {
-    if (corner.at === "idle") {
+    if (corner.at === "idle") return cornerButtons(false);
+
+    if (corner.at === "stuck") {
       return (
-        <button className="show-working" type="button" onClick={() => void show()}>
-          <span className={reached ? "corner-dot corner-dot-hollow" : "corner-dot"} aria-hidden="true" />
-          {fromBoards.showWorking}
-        </button>
+        <>
+          <StuckMenu
+            lines={schemeLines}
+            whole={schemeWhole}
+            onSkip={() => void skip()}
+            onLine={() => void showLine()}
+            onWhole={() => setCorner({ at: "end" })}
+          />
+          {cornerButtons(true)}
+        </>
       );
     }
+
+    if (corner.at === "line") {
+      const { lines, shown } = corner;
+      const next = () => {
+        seenLines.current.set(currentPart ?? "", shown + 1);
+        setCorner({ at: "line", lines, shown: shown + 1 });
+      };
+      return (
+        <RevealPoint
+          line={lines[shown - 1] as SchemeLineShown}
+          number={shown}
+          of={lines.length}
+          onNext={shown < lines.length ? next : undefined}
+          onBack={backToIt}
+        />
+      );
+    }
+
+    if (corner.at === "end") {
+      return <EndAttempt busy={ending} onShow={() => void showWhole()} onKeep={backToIt} />;
+    }
+
+    if (corner.at === "skipped") {
+      return (
+        <Skipped
+          backTo={deskPath}
+          onUndo={() =>
+            void onSkip(false).then((undone) => setCorner({ at: undone ? "idle" : "stuck-failed" }))
+          }
+        />
+      );
+    }
+
+    if (corner.at === "stuck-failed") return siteCard(null, [drafts.stuckFailed], siteBack);
 
     if (corner.at === "reading") {
       const first = readAnswer(corner.answer, false).lines.find(
@@ -533,6 +726,7 @@ export function Companion({
                 {fromBoards.thatsItForNow}
               </Link>
             )}
+            {lastShape === "complete" && compare}
           </div>
         </section>
       );
@@ -637,6 +831,7 @@ export function Companion({
                 {fromBoards.thatsItForNow}
               </Link>
             )}
+            {shape === "complete" && compare}
           </div>
         </section>
         {corner.near && (

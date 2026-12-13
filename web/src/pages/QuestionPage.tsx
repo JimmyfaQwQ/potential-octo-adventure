@@ -20,9 +20,10 @@ import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
 import { drafts, firstMilestone, fromBoards } from "../copy/practice";
 import { usePageTitle } from "../page-title";
 import { Companion } from "./Companion";
-import { momentOf } from "./Desk";
+import { dateOf, momentOf } from "./Desk";
 import { type Part, QuestionParts } from "./QuestionParts";
 import { SchemeLine, SchemeSaid } from "./SchemeLine";
+import type { SchemeReady } from "./Stuck";
 import "./QuestionPage.css";
 
 /** The dots on the paper are this far apart at zoom 1 (docs/design.md). */
@@ -42,7 +43,7 @@ const ASK_PARTS_TIMES = 20;
  * under the lowest thing on the page, and at least this far under the mark
  * before it.
  */
-const FIRST_MARK_Y = 22;
+export const FIRST_MARK_Y = 22;
 const MARK_GAP = 56;
 const MARK_APART = 120;
 /** A mark brought into view is put this far from the top of the paper, in screen pixels. */
@@ -66,6 +67,22 @@ function remember(key: string, on: boolean) {
   }
 }
 
+/** A day is this long, in milliseconds. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Board: PracticeReturn, "Left here on Tuesday." The weekday while it names
+ * one day only, which is for six days; after that the date, as everywhere
+ * else (docs/decisions.md: "日期写成具体日期").
+ */
+function leftHere(time: number): string {
+  const then = new Date(time);
+  const now = new Date();
+  if (then.toDateString() === now.toDateString()) return drafts.leftHereToday;
+  const recent = now.getTime() - time < 6 * DAY_MS;
+  return fromBoards.leftHere(recent ? then.toLocaleDateString("en-GB", { weekday: "long" }) : dateOf(time));
+}
+
 /**
  * Boards: Practice, UploadOpen, ToolsHint and PenSpotted. The way back to
  * the desk, the student's own photo of the question on the left, and the
@@ -83,9 +100,13 @@ function remember(key: string, on: boolean) {
  * while the photo scrolls, since a question cut from a paper is often
  * taller than the screen.
  *
+ * A question whose try has ended with the whole mark scheme is not worked
+ * on here any more: it shows its working beside the mark scheme
+ * (./MarkSchemePage.tsx).
+ *
  * Left out because their features are not built yet: the On paper / On
- * screen switch, the formula sheet, "About this kind of question", the "="
- * tool and "Stuck?".
+ * screen switch, the formula sheet, "About this kind of question" and the
+ * "=" tool.
  */
 export function QuestionPage() {
   const { id = "" } = useParams();
@@ -113,6 +134,12 @@ export function QuestionPage() {
   const [scheme, setScheme] = useState<SchemeView | null>(null);
   /** The paper the question was cut from, and whether the student has said they have no mark scheme for it. */
   const [paper, setPaper] = useState<{ id: string; noScheme: boolean } | null>(null);
+  /** The question's marking has been found on the pages of a mark scheme: those pages can be shown. */
+  const [schemeFound, setSchemeFound] = useState(false);
+  /** When the question was skipped, as it stood when the page opened. */
+  const [skippedAt, setSkippedAt] = useState<number | null>(null);
+  /** This try has ended with the whole mark scheme. */
+  const [ended, setEnded] = useState(false);
 
   /** Asks again for what is read in the background: the parts, and the mark scheme. */
   const refresh = useCallback(async () => {
@@ -124,6 +151,7 @@ export function QuestionPage() {
       setRead(question.read);
       setTitle(question.title);
       setScheme(question.scheme);
+      setSchemeFound(question.schemeFound);
       setPaper(question.paper);
     } catch {
       // The next ask may get through; the question works without them meanwhile.
@@ -180,7 +208,10 @@ export function QuestionPage() {
         setRead(question.read);
         setTitle(question.title);
         setScheme(question.scheme);
+        setSchemeFound(question.schemeFound);
         setPaper(question.paper);
+        setSkippedAt(question.skippedAt);
+        setEnded(question.done?.by === "mark_scheme");
         setState("found");
       })
       .catch(() => current && setState("failed"));
@@ -204,6 +235,22 @@ export function QuestionPage() {
 
   // Deleted, someone else's, or never existed: back to the desk.
   if (state === "missing") return <Navigate to="/desk" replace />;
+  if (state === "found" && ended) return <Navigate to={`/questions/${id}/mark-scheme`} replace />;
+
+  // What the Stuck menu can show of the mark scheme (./Stuck.tsx). Its lines
+  // need the marking points to have been read. Its pages only need the
+  // question's marking to have been found on them, so "See the full mark
+  // scheme" is ready earlier, and stays ready when the points could not be read.
+  const { is } = bring.phase;
+  const schemeLines: SchemeReady =
+    is === "read"
+      ? "ready"
+      : is === "sending" || is === "reading"
+        ? "reading"
+        : is === "unread"
+          ? "unread"
+          : "none";
+  const schemeWhole: SchemeReady = schemeFound && is !== "sending" && is !== "absent" ? "ready" : schemeLines;
 
   return (
     <div className="question-page">
@@ -298,6 +345,10 @@ export function QuestionPage() {
               }
               onAddScheme={bring.busy ? undefined : bring.add}
               onNoSchemeForPaper={paper && !paper.noScheme ? () => void sayNoScheme(paper.id) : undefined}
+              schemeLines={schemeLines}
+              schemeWhole={schemeWhole}
+              skippedAt={skippedAt}
+              deskPath={paper ? `/papers/${paper.id}` : "/desk"}
             />
           )}
         </div>
@@ -325,6 +376,13 @@ interface PaperProps {
   onAddScheme?: () => void;
   /** The student says they have no mark scheme for the question's paper. */
   onNoSchemeForPaper?: () => void;
+  /** What the Stuck menu can show of the mark scheme (./Stuck.tsx). */
+  schemeLines: SchemeReady;
+  schemeWhole: SchemeReady;
+  /** When the question was skipped, as it stood when the page opened; null when it was not. */
+  skippedAt: number | null;
+  /** Where "Back to the desk" goes after a skip. */
+  deskPath: string;
 }
 
 function Paper(props: PaperProps) {
@@ -364,13 +422,47 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
   });
   const paper = useRef<HTMLDivElement>(null);
 
+  // "Skip for now" (./Companion.tsx). The question is marked as skipped
+  // until the student undoes that or writes on the page again.
+  const { questionId } = props;
+  const [skippedAt, setSkippedAt] = useState(props.skippedAt);
+  const isSkipped = useRef(skippedAt !== null);
+  isSkipped.current = skippedAt !== null;
+  const skip = useCallback(
+    async (on: boolean) => {
+      try {
+        const route = api.questions[":id"].skip;
+        if (on) {
+          const response = await route.$post({ param: { id: questionId } });
+          if (!response.ok) return false;
+          setSkippedAt((await response.json()).skippedAt);
+        } else {
+          const response = await route.$delete({ param: { id: questionId } });
+          if (!response.ok) return false;
+          setSkippedAt(null);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [questionId],
+  );
+
   /** The ink or the typing changed, here or on the surface: save it and refresh what depends on it. */
   const onChange = useCallback(() => {
     setCanUndo(page.canUndo());
     setEmpty(page.isEmpty() && typed.lines.length === 0);
     setChanges((count) => count + 1);
     changed();
-  }, [page, typed, changed]);
+    // Writing on a skipped question takes it up again. The page says so at
+    // once; if the backend did not hear, the question is still marked the
+    // next time it is opened, and the next stroke tells it again.
+    if (isSkipped.current) {
+      setSkippedAt(null);
+      void api.questions[":id"].skip.$delete({ param: { id: questionId } }).catch(() => undefined);
+    }
+  }, [page, typed, changed, questionId]);
 
   const undo = useCallback(() => {
     if (!undoStep(page, typed)) return;
@@ -612,7 +704,16 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
         scheme={props.scheme}
         onAddScheme={props.onAddScheme}
         onNoSchemeForPaper={props.onNoSchemeForPaper}
+        schemeLines={props.schemeLines}
+        schemeWhole={props.schemeWhole}
+        skipped={skippedAt !== null}
+        onSkip={skip}
+        deskPath={props.deskPath}
       />
+      {/* Board: PracticeReturn. Only for a skip from before the page was opened: one made now has the companion's card. */}
+      {skippedAt !== null && skippedAt === props.skippedAt && (
+        <p className="left-here">{leftHere(skippedAt)}</p>
+      )}
       <Toolbar tool={tool} onTool={pickTool} onUndo={undo} canUndo={canUndo} penOff={typeOnly} />
       {/* One card at a time: the pen card waits for the tools' card to be closed. */}
       {penCard && !hintOpen && (

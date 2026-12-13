@@ -1,0 +1,68 @@
+/* Board: MarkSchemeView. Values are the board's. The header is the question page's (./QuestionPage.css). */
+
+.scheme-view {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-page);
+}
+
+/* Two columns that become two rows on a narrow screen: the working first. */
+.scheme-view-body {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.scheme-view-working,
+.scheme-view-scheme {
+  flex: 1 1 460px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 28px 32px;
+}
+
+.scheme-view-working {
+  border-right: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+/* A desk the mark scheme's pages lie on: darker than the page, so their white stands out. */
+.scheme-view-scheme {
+  background: #e9e5db;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scheme-view-heading {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.scheme-view-scheme .scheme-view-heading {
+  margin-bottom: 2px;
+}
+
+/* The working keeps the size it was written at, and shrinks only to fit a narrow column. */
+.scheme-view-picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* A stretch of a page as the student brought it. The image inside is the whole page. */
+.scheme-view-strip {
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid #d9d4c7;
+  border-radius: 4px;
+}
+
+.scheme-view-strip img {
+  display: block;
+  width: 100%;
+  height: auto;
+}

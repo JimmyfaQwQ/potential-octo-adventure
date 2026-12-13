@@ -8,7 +8,13 @@ import { parseFeedback, shapeOf } from "./feedback-format";
 import { type LookBefore, type LookEvent, lookRequest, readLookBefore } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
 import { type QuestionPart, readLabel } from "./parts";
-import { schemeKeysOf, schemeOfQuestion, schemePointsOf } from "./scheme-store";
+import {
+  schemeKeysOf,
+  schemeOfQuestion,
+  schemePageOfQuestion,
+  schemePointsOf,
+  schemeShownOf,
+} from "./scheme-store";
 
 /**
  * The questions a student brought (docs/spec.md, "带题来" and "我的题").
@@ -146,9 +152,13 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           read_status: ReadStatus;
           paper_id: string | null;
           no_scheme: number | null;
+          skipped_at: number | null;
+          done_at: number | null;
+          done_by: string | null;
         }>(
           `SELECT questions.id, questions.created_at, questions.number, questions.title, questions.parts,
-                  questions.read_status, questions.paper_id, papers.no_scheme
+                  questions.read_status, questions.paper_id, papers.no_scheme,
+                  questions.skipped_at, questions.done_at, questions.done_by
            FROM questions LEFT JOIN papers ON papers.id = questions.paper_id
            WHERE questions.id = ? AND questions.user_id = ?`,
           [c.req.param("id"), c.var.user.userId],
@@ -159,6 +169,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         // used up. It is told only that, never a count (docs/decisions.md).
         const { reached } = await entry.allowance(c.var.user);
         const scheme = await schemeOfQuestion(db, c.var.user.userId, row.id, now());
+        const found = await db.query(`SELECT 1 FROM question_schemes WHERE question_id = ?`, [row.id]);
         return c.json({
           id: row.id,
           createdAt: row.created_at,
@@ -170,6 +181,16 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           read: row.read_status,
           /** How the question's mark scheme stands, or null when it has none (./scheme-store.ts). */
           scheme,
+          /**
+           * The question's marking has been found on the pages of a mark
+           * scheme, so those pages can be shown, also while its marking
+           * points are still being copied out or could not be.
+           */
+          schemeFound: found.rows.length > 0,
+          /** When the student skipped the question, or null (migrations/0010_question_tries.sql). */
+          skippedAt: row.skipped_at,
+          /** When and how this try ended, or null while the question is being worked on. */
+          done: row.done_at !== null && row.done_by !== null ? { at: row.done_at, by: row.done_by } : null,
           /** The paper the question was cut from, and whether the student has said they have no mark scheme for it. */
           paper: row.paper_id ? { id: row.paper_id, noScheme: row.no_scheme === 1 } : null,
         });
@@ -198,6 +219,76 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           return c.json({ parts, read: "read" as const });
         },
       )
+
+      // "Skip for now" (docs/spec.md, "卡住了": "题目连同草稿原样回到桌面"). Nothing
+      // about the question changes but that it is marked as skipped.
+      .post("/:id/skip", async (c) => {
+        const time = now().getTime();
+        const skipped = await db.query(
+          `UPDATE questions SET skipped_at = ? WHERE id = ? AND user_id = ? AND done_at IS NULL RETURNING id`,
+          [time, c.req.param("id"), c.var.user.userId],
+        );
+        if (skipped.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
+        return c.json({ skippedAt: time });
+      })
+
+      // "Undo" after a skip, and the student writing on a skipped question again.
+      .delete("/:id/skip", async (c) => {
+        const back = await db.query(
+          `UPDATE questions SET skipped_at = NULL WHERE id = ? AND user_id = ? RETURNING id`,
+          [c.req.param("id"), c.var.user.userId],
+        );
+        if (back.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
+        return c.json({ ok: true as const });
+      })
+
+      // The student asked to see the whole mark scheme, which ends this try
+      // ("看完整评分标准：先确认，结束本次作答"). Refused while the question's
+      // marking has not been found on any pages: there is nothing to show.
+      // Asking again for a try that has ended changes nothing.
+      .post("/:id/end", async (c) => {
+        const id = c.req.param("id");
+        if (!(await owns(c.var.user.userId, id))) return c.json({ error: "not_found" as const }, 404);
+        if (!(await schemeShownOf(db, c.var.user.userId, id))) {
+          return c.json({ error: "no_mark_scheme" as const }, 409);
+        }
+        await db.query(
+          `UPDATE questions SET done_at = ?, done_by = 'mark_scheme', skipped_at = NULL
+           WHERE id = ? AND user_id = ? AND done_at IS NULL`,
+          [now().getTime(), id, c.var.user.userId],
+        );
+        return c.json({ ok: true as const });
+      })
+
+      // What the Stuck menu shows of the question's mark scheme: its marking
+      // points, and where its marking is on the pages the student brought
+      // (./scheme-store.ts).
+      .get("/:id/scheme", async (c) => {
+        const shown = await schemeShownOf(db, c.var.user.userId, c.req.param("id"));
+        if (!shown) return c.json({ error: "not_found" as const }, 404);
+        return c.json(shown);
+      })
+
+      // One page of the question's mark scheme, as the student brought it.
+      .get("/:id/scheme/pages/:number", async (c) => {
+        const key = await schemePageOfQuestion(
+          db,
+          c.var.user.userId,
+          c.req.param("id"),
+          Number(c.req.param("number")),
+        );
+        const file = key ? await files.get(key) : null;
+        if (!file) return c.json({ error: "not_found" as const }, 404);
+        return new Response(file.body, {
+          headers: {
+            "Content-Type": file.contentType,
+            "Content-Length": String(file.size),
+            // Only this student's browser may keep a copy, and not for long: another mark scheme can take this one's place.
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      })
 
       // "Show my working". The request is a form with the page of working as
       // a PNG, which the browser rendered (docs/decisions.md, "给伴侣看一页"),

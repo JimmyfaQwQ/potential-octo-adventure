@@ -4,6 +4,10 @@
  *
  * The core decides what the lines are (core/src/lines.rs). This file only
  * draws. It runs in the browser; the Worker never renders a page.
+ *
+ * The same drawing, without the numbers and with the parts' labels, is the
+ * page as the student reads it beside their mark scheme (board:
+ * MarkSchemeView), where the page is no longer written on.
  */
 import type { InkPage } from "../../../core/pkg/ink_core.js";
 import { drawStroke, drawTyped, INK_COLOR, NUMBER_COLOR } from "./draw";
@@ -27,6 +31,8 @@ export interface PageImage {
   blob: Blob;
   width: number;
   height: number;
+  /** Pixels of the image for one page unit. */
+  scale: number;
   lines: PageLine[];
 }
 
@@ -34,6 +40,10 @@ export interface PageImageOptions {
   typed?: TypedLine[];
   /** The longest side of the image in pixels. Models scale larger images down anyway. */
   maxSide?: number;
+  /** Left out for a page the student reads: the numbers are for the companion. */
+  numbers?: boolean;
+  /** The labels of the question's parts, where each part starts on the page (page units), drawn as on the paper. */
+  labels?: readonly { label: string; y: number }[];
 }
 
 /** Room on the left of the ink for the numbers, and around the rest, in page units. */
@@ -44,6 +54,8 @@ const NUMBER_GAP = 16;
 const NUMBER_SIZE = 17;
 /** Numbers are never drawn smaller than this many pixels, however far the page is scaled down. */
 const MIN_NUMBER_PIXELS = 13;
+/** The size of a part's label, in page units, as on the paper. */
+const LABEL_SIZE = 12;
 /** Small pages are enlarged a little, so thin strokes do not blur. */
 const MAX_SCALE = 1.5;
 
@@ -80,14 +92,17 @@ export async function renderPageImage(
   page: InkPage,
   options: PageImageOptions = {},
 ): Promise<PageImage | null> {
-  const { typed = [], maxSide = 1600 } = options;
+  const { typed = [], maxSide = 1600, numbers = true, labels = [] } = options;
   const lines = linesOf(page, typed);
   if (lines.length === 0) return null;
 
-  const minX = Math.min(...lines.map((line) => line.rect[0])) - GUTTER;
-  const minY = Math.min(...lines.map((line) => line.rect[1])) - PADDING;
+  const left = Math.min(...lines.map((line) => line.rect[0]));
+  const minX = left - (numbers ? GUTTER : PADDING);
+  const minY =
+    Math.min(...lines.map((line) => line.rect[1]), ...labels.map((each) => each.y - LABEL_SIZE)) - PADDING;
   const maxX = Math.max(...lines.map((line) => line.rect[2])) + PADDING;
-  const maxY = Math.max(...lines.map((line) => line.rect[3])) + PADDING;
+  const maxY =
+    Math.max(...lines.map((line) => line.rect[3]), ...labels.map((each) => each.y + LABEL_SIZE)) + PADDING;
   const scale = Math.min(MAX_SCALE, maxSide / Math.max(maxX - minX, maxY - minY));
 
   const canvas = document.createElement("canvas");
@@ -107,14 +122,20 @@ export async function renderPageImage(
 
   for (const line of typed) drawTyped(context, line);
 
-  const numberSize = Math.max(NUMBER_SIZE, MIN_NUMBER_PIXELS / scale);
-  context.font = `500 ${numberSize}px "Inter Variable", system-ui, sans-serif`;
   context.fillStyle = NUMBER_COLOR;
-  context.textAlign = "right";
   context.textBaseline = "middle";
-  for (const line of lines) {
-    context.fillText(String(line.number), line.rect[0] - NUMBER_GAP, (line.rect[1] + line.rect[3]) / 2);
+  if (numbers) {
+    const numberSize = Math.max(NUMBER_SIZE, MIN_NUMBER_PIXELS / scale);
+    context.font = `500 ${numberSize}px "Inter Variable", system-ui, sans-serif`;
+    context.textAlign = "right";
+    for (const line of lines) {
+      context.fillText(String(line.number), line.rect[0] - NUMBER_GAP, (line.rect[1] + line.rect[3]) / 2);
+    }
   }
+  // As on the paper (./InkSurface.tsx), in line with the left edge of what is written.
+  context.font = `600 ${LABEL_SIZE}px "Inter Variable", system-ui, sans-serif`;
+  context.textAlign = "left";
+  for (const each of labels) context.fillText(each.label, left, each.y);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -122,5 +143,5 @@ export async function renderPageImage(
       "image/png",
     );
   });
-  return { blob, width: canvas.width, height: canvas.height, lines };
+  return { blob, width: canvas.width, height: canvas.height, scale, lines };
 }

@@ -56,8 +56,58 @@ export const fromBoards = {
   noteTag: "note",
   noteTagLabel: "Companion note on this line. Open it.",
   clearNotes: "Clear the notes",
-  /** Board: TapEmpty. */
-  emptyPage: { question: "Not sure where to start?", justThinking: "Just thinking" },
+  /** Board: TapEmpty. "A bit stuck" opens the Stuck menu. */
+  emptyPage: {
+    question: "Not sure where to start?",
+    aBitStuck: "A bit stuck",
+    justThinking: "Just thinking",
+  },
+  /**
+   * Boards: PracticeStuckOpen (the button beside "Show my working" and the
+   * menu it opens), StuckMenu ("Ends this try.") and StuckEarly ("Reading…",
+   * under an item that is not ready yet). The menu's other three items wait
+   * for what they need (docs/decisions.md).
+   */
+  stuck: {
+    title: "Stuck?",
+    /** What a screen reader calls the menu, as the board names it. */
+    menuLabel: "Stuck",
+    skip: "Skip for now",
+    oneLine: "Show one line of the mark scheme",
+    whole: "See the full mark scheme",
+    endsThisTry: "Ends this try.",
+    reading: "Reading…",
+  },
+  /** Board: PracticeSkip. Said by the companion just after "Skip for now". */
+  skipped: { said: "Skipped. It's on your desk.", back: "Back to the desk", undo: "Undo" },
+  /** Board: PracticeReturn. On the paper of a skipped question when it is opened again: "Left here on Tuesday." */
+  leftHere: (day: string) => `Left here on ${day}.`,
+  /** Board: RevealPoint. One marking point of the student's own mark scheme. */
+  revealPoint: {
+    from: (part: string, line: number, lines: number) =>
+      `From your mark scheme · part ${part}, ${line} of ${lines}`,
+    next: "Show the next line",
+  },
+  /**
+   * Board: EndAttempt. The board's second sentence, `comesBack`, is not
+   * shown until a question can be tried again (docs/decisions.md).
+   */
+  endAttempt: {
+    title: "See the whole mark scheme?",
+    body: "That ends this try.",
+    comesBack: "The question comes back blank in a few days.",
+    show: "Show it",
+    keep: "Keep trying",
+  },
+  /** Board: PracticeComplete. */
+  compare: "Compare with the mark scheme",
+  /** Board: MarkSchemeView. `comesBack` is not shown, like the one above. */
+  markSchemeView: {
+    working: "Your working",
+    schemeLabel: "Your mark scheme",
+    scheme: "Your mark scheme, as you uploaded it",
+    comesBack: "This one comes back blank in a few days.",
+  },
   /** Board: CeilingNear. Said by the site. */
   ceilingNear: "The companion can look a few more times today. More tomorrow.",
   /** Board: CeilingHit. Said by the site. */
@@ -178,6 +228,19 @@ export const drafts = {
   schemeNotFound: "I can't find this question in those pages.",
   /** The same on a paper's page, when none of its questions was found. */
   schemeNotFoundPaper: "I can't find this paper's questions in those pages.",
+  /**
+   * Under a greyed item of the Stuck menu when the question has no mark
+   * scheme. The owner chose greyed over left out on 2026-12-14; the boards
+   * grey an item only while it is being read, so they have no words for
+   * this. These are the first clause of `fromBoards.noMarkScheme`.
+   */
+  stuckNoScheme: "There is no mark scheme with this one.",
+  /** RevealPoint for a question without parts: the board's heading without "part (a)". */
+  revealPointNoPart: (line: number, lines: number) => `From your mark scheme · ${line} of ${lines}`,
+  /** PracticeReturn when the question is opened again on the day it was skipped. */
+  leftHereToday: "Left here today.",
+  /** A skip, or the mark scheme, could not be reached. Said by the site. */
+  stuckFailed: "That did not go through. Try again.",
   /**
    * On the short card, which shows each thing to look at on one line so the
    * notes on the paper are not covered: opens the card to its full length.

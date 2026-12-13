@@ -4,6 +4,7 @@ import { BuildCheck } from "./pages/BuildCheck";
 import { Desk } from "./pages/Desk";
 import { DevInk } from "./pages/DevInk";
 import { Landing } from "./pages/Landing";
+import { MarkSchemePage } from "./pages/MarkSchemePage";
 import { PaperPage } from "./pages/PaperPage";
 import { QuestionPage } from "./pages/QuestionPage";
 import { SignUp } from "./pages/SignUp";
@@ -74,6 +75,14 @@ export function App() {
         element={
           <SignedInOnly>
             <QuestionPage />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/questions/:id/mark-scheme"
+        element={
+          <SignedInOnly>
+            <MarkSchemePage />
           </SignedInOnly>
         }
       />

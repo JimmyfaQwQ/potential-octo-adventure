@@ -180,6 +180,80 @@ export async function schemePointsOf(
   }
 }
 
+/** A strip of a mark scheme's page, with the page's size so it can be shown cut out of the page image. */
+export interface ShownStrip extends Strip {
+  /** Pixels of the page image. */
+  width: number;
+  height: number;
+}
+
+/**
+ * What a student is shown of a question's mark scheme from the Stuck menu
+ * (docs/spec.md, "卡住了"): `parts` are its marking points, shown one line at
+ * a time, or null while they have not been read; `strips` are where the
+ * question's marking is on the pages the student brought, which is what
+ * "the full mark scheme" shows (board: MarkSchemeView, "as you uploaded
+ * it"). Null when the question's marking has not been found on any pages.
+ */
+export async function schemeShownOf(
+  db: Database,
+  userId: string,
+  questionId: string,
+): Promise<{ parts: SchemePart[] | null; strips: ShownStrip[] } | null> {
+  const { rows } = await db.query<{
+    scheme_id: string;
+    strips: string;
+    parts: string | null;
+    status: string;
+  }>(
+    `SELECT question_schemes.scheme_id, question_schemes.strips, question_schemes.parts,
+            question_schemes.status
+     FROM question_schemes JOIN schemes ON schemes.id = question_schemes.scheme_id
+     WHERE question_schemes.question_id = ? AND schemes.user_id = ?`,
+    [questionId, userId],
+  );
+  const piece = rows[0];
+  if (!piece) return null;
+  const { rows: pages } = await db.query<{ number: number; width: number; height: number }>(
+    `SELECT number, width, height FROM scheme_pages WHERE scheme_id = ?`,
+    [piece.scheme_id],
+  );
+  let strips: Strip[] = [];
+  let parts: SchemePart[] | null = null;
+  try {
+    strips = JSON.parse(piece.strips) as Strip[];
+    const read: unknown = piece.status === "read" ? JSON.parse(piece.parts ?? "null") : null;
+    if (Array.isArray(read) && read.length > 0) parts = read as SchemePart[];
+  } catch {
+    // What cannot be read is left out: the page then says less, not something wrong.
+  }
+  return {
+    parts,
+    strips: strips.flatMap((strip) => {
+      const page = pages.find((each) => each.number === strip.page);
+      return page ? [{ ...strip, width: page.width, height: page.height }] : [];
+    }),
+  };
+}
+
+/** Where one page of the question's mark scheme is in file storage, or null when the question has no such page. */
+export async function schemePageOfQuestion(
+  db: Database,
+  userId: string,
+  questionId: string,
+  number: number,
+): Promise<string | null> {
+  const { rows } = await db.query<{ image_key: string }>(
+    `SELECT scheme_pages.image_key
+     FROM question_schemes
+       JOIN schemes ON schemes.id = question_schemes.scheme_id
+       JOIN scheme_pages ON scheme_pages.scheme_id = question_schemes.scheme_id
+     WHERE question_schemes.question_id = ? AND schemes.user_id = ? AND scheme_pages.number = ?`,
+    [questionId, userId, number],
+  );
+  return rows[0]?.image_key ?? null;
+}
+
 /** How the mark scheme brought for a paper stands, or null when none was. */
 export async function schemeOfPaper(db: Database, paperId: string, now: Date): Promise<SchemeView | null> {
   const { rows } = await db.query<SchemeRow>(
