@@ -31,36 +31,41 @@
   background: var(--color-companion-surface);
 }
 
-/* Board: PracticeStuckOpen, the menu above the two buttons. */
+/*
+ * The menu above the two buttons (board: PracticeStuckOpen). Its items are
+ * drawn as on StuckEarly: each one a button with its own border. As plain
+ * rows of text in a box, which is how PracticeStuckOpen and StuckMenu draw
+ * them, the menu did not read as a set of things to press (the owner,
+ * 2026-12-14). The border is the one every other secondary button here has
+ * (.button-quiet), and the corners are those of anything one line high.
+ */
 .stuck-menu {
-  width: 300px;
+  width: 320px;
   max-width: 100%;
   flex-shrink: 0;
   box-sizing: border-box;
   background: var(--color-surface);
   border: 1px solid var(--color-companion-border);
   border-radius: 16px;
-  padding: 8px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
+  gap: 8px;
 }
 
 .stuck-menu-title {
-  padding: 8px 14px 6px;
+  padding: 0 2px;
   font-size: 13px;
   color: var(--color-text-secondary);
 }
 
-/*
- * An item is 48px high with its name alone (PracticeStuckOpen) and grows by
- * the line under the name (StuckMenu: "Ends this try.").
- */
+/* An item is 48px high with its name alone and grows by the line under the name ("Ends this try."). */
 .stuck-item {
   min-height: 48px;
   padding: 8px 14px;
-  border: 0;
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-line);
-  background: transparent;
+  background: var(--color-surface);
   text-align: left;
   display: flex;
   flex-direction: column;
@@ -76,6 +81,7 @@
 
 .stuck-item-name {
   font-size: 15px;
+  font-weight: 500;
   color: var(--color-text);
 }
 
@@ -85,34 +91,19 @@
   color: var(--color-text-secondary);
 }
 
-/* Board: StuckMenu. The item that ends the try is set off from the others by a line. */
-.stuck-item-last {
-  margin-top: 4px;
-  position: relative;
-}
-
-.stuck-item-last::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -2px;
-  border-top: 1px solid var(--color-divider);
-}
-
-/* Board: StuckEarly. An item that cannot be opened now: sunken, its name in the secondary grey. */
+/*
+ * Board: StuckEarly. An item that cannot be opened now lies flat: the
+ * page's own colour, a faint edge, its name in the secondary grey.
+ */
 .stuck-item-off {
+  border-color: var(--color-divider);
   background: var(--color-page);
   cursor: default;
 }
 
 .stuck-item-off .stuck-item-name {
+  font-weight: 400;
   color: var(--color-text-secondary);
-}
-
-/* Two greyed items in a row stay two items. */
-.stuck-item-off + .stuck-item-off {
-  margin-top: 6px;
 }
 
 /* Boards: RevealPoint and EndAttempt. A white card in the corner. */

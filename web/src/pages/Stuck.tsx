@@ -34,10 +34,8 @@ function whyNot(ready: SchemeReady): string | undefined {
   return undefined;
 }
 
-function Item(props: { name: string; under?: string; off?: boolean; last?: boolean; onPick: () => void }) {
-  const className = ["stuck-item", props.off && "stuck-item-off", props.last && "stuck-item-last"]
-    .filter(Boolean)
-    .join(" ");
+function Item(props: { name: string; under?: string; off?: boolean; onPick: () => void }) {
+  const className = props.off ? "stuck-item stuck-item-off" : "stuck-item";
   return (
     <button
       className={className}
@@ -78,7 +76,6 @@ export function StuckMenu(props: {
         name={stuck.whole}
         off={props.whole !== "ready"}
         under={props.whole === "ready" ? stuck.endsThisTry : whyNot(props.whole)}
-        last
         onPick={props.onWhole}
       />
     </div>

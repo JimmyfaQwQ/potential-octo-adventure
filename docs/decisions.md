@@ -100,8 +100,9 @@
 - 拿不准时的确认卡片上留着 "Got the mark scheme? … Add it" 那个虚线框，旁边有 "Not now"，点了收起这个框。（2026-12-11 定）
 - 伴侣卡片底部那一排只放关于这次作答接下来做什么的按钮（Back to it、On to (b)、That's it for now）；"Add the mark scheme" 不和它们并排。（2026-12-11 定）
 - 没有评分标准时，"There is no mark scheme with this one…" 那句话放在伴侣卡片最上面的一个虚线框里，和确认卡片上 "Got the mark scheme?" 是同一种框，框里是 "Add the mark scheme" 和 "I don't have one"。点 "I don't have one" 收起这个框；题目是从卷子里切出来的，就记在卷子上，这张卷子的题都不再出现这个框。起因是没有评分标准的学生每道题都会看到这句话，学生要能对整张卷子说一次“我没有”。（2026-12-11、12-13 定，看过几稿）
-- 没有评分标准时，卡住菜单里的 "Show one line of the mark scheme"、"See the full mark scheme" 和伴侣卡片上的 "Compare with the mark scheme" 留在原位、置灰，这样菜单和卡片在有没有评分标准时长得一样。（2026-12-14 定）
 - 上面这件事试过、被否掉的做法：只对一道题说“没有”（每道题本来就只说一次，解决不了）；这句话一天只说一次；按钮下面单独一行链接（卡片为一个操作高了 50 像素）；伴侣卡片外面单独一张小卡片（要的是卡片里的虚线框）；虚线框夹在伴侣的回复和底部按钮中间（要放最上面，回复和下一步的按钮挨在一起）。
+- 没有评分标准时，卡住菜单里的 "Show one line of the mark scheme"、"See the full mark scheme" 和伴侣卡片上的 "Compare with the mark scheme" 留在原位、置灰，这样菜单和卡片在有没有评分标准时长得一样。（2026-12-14 定）
+- 卡住菜单里每一项是一个带边框的按钮，边框和别的次要按钮同一种，圆角 6 像素；置灰的项是平的：页面底色、淡边、字不加粗。这是画板 `StuckEarly` 的画法。画板 `PracticeStuckOpen` 那种白框里的几行字试过，被否掉了：看不出是一个装着可点操作的菜单。行尾带箭头的列表也没选，因为箭头通常表示进到下一层，而 "Skip for now" 当场生效。（2026-12-14 定，看过标号的对比图）
 
 ### 推进
 
