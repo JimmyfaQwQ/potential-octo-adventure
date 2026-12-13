@@ -25,6 +25,12 @@ export type FeedbackLine =
   | { tag: "complete"; text: string }
   /** A short remark beside the line with this printed number. */
   | { tag: "note"; line: number; text: string }
+  /**
+   * A few words that name what is left to look at, for the student's desk
+   * ("To look at: the unit on the height"). The last line of a reply with
+   * try lines. The question page does not show it.
+   */
+  | { tag: "desk"; text: string }
   /** One question about one spot the model could not read. */
   | { tag: "unclear"; text: string }
   /** The page has no working on it. */
@@ -51,7 +57,7 @@ export interface ParsedFeedback {
   unknown: string[];
 }
 
-const TAGGED = /^(good|complete|more|unclear|empty|answer_only|off_subject):\s*(.*)$/;
+const TAGGED = /^(good|complete|more|desk|unclear|empty|answer_only|off_subject):\s*(.*)$/;
 // "try: ..." or, with the part of the question, "try (ii): ..." and "try (a)(i): ...".
 const TRY = /^try((?:\s*\([^()\s]{1,6}\)){0,3}):\s*(.*)$/;
 const NOTE = /^note\s+(\d+):\s*(.*)$/;
@@ -93,7 +99,10 @@ export function parseFeedback(answer: string): ParsedFeedback {
 
 /** Which of the shapes in the instruction file the answer has, if any. */
 export function shapeOf(parsed: ParsedFeedback): FeedbackShape | null {
-  const tags = parsed.lines.filter((line) => line.tag !== "note").map((line) => line.tag);
+  // Notes and the line for the desk go with a reply; they do not make it one kind or another.
+  const tags = parsed.lines
+    .filter((line) => line.tag !== "note" && line.tag !== "desk")
+    .map((line) => line.tag);
   const key = tags.join(" ");
   // One thing that works, then one to four things to look at, then
   // possibly the line that says there are more.
@@ -122,7 +131,15 @@ export interface FeedbackProblem {
   message: string;
 }
 
-const WORD_LIMITS = { good: 30, try: 40, complete: 30, note: 8, unclear: 25, off_subject: 25 } as const;
+const WORD_LIMITS = {
+  good: 30,
+  try: 40,
+  complete: 30,
+  note: 8,
+  desk: 8,
+  unclear: 25,
+  off_subject: 25,
+} as const;
 /** How many things to look at one reply may list, and how many notes it may put on the paper. */
 const MAX_TRIES = 4;
 const MAX_NOTES = 6;
@@ -183,6 +200,11 @@ export function checkFeedback(answer: string, printedLines?: number): FeedbackPr
     form("Notes are only allowed with a good/try reply or a complete reply.");
   }
   if (parsed.lines[0]?.tag === "note") form("A note comes before the line it belongs to.");
+  const desks = parsed.lines.filter((line) => line.tag === "desk");
+  if (desks.length > 1) form(`There are ${desks.length} desk lines; a reply has one.`);
+  if (desks.length > 0 && shape !== "direction") form("A desk line is only for a reply with try lines.");
+  if (desks.length === 0 && shape === "direction") form("A reply with try lines ends with a desk line.");
+  if (desks.length > 0 && parsed.lines.at(-1)?.tag !== "desk") form("The desk line is the last line.");
 
   for (const line of parsed.lines) {
     if (line.tag === "safety") continue;
@@ -217,6 +239,12 @@ export function checkFeedback(answer: string, printedLines?: number): FeedbackPr
     if (line.tag === "try" && /^[A-Z][a-z]/.test(line.text)) {
       form("The try line must start with a lower-case letter: it follows “One thing to try:”.");
     }
+    if (line.tag === "desk" && /^[A-Z][a-z]/.test(line.text)) {
+      form("The desk line must start with a lower-case letter: it follows “To look at:”.");
+    }
+    if (line.tag === "desk" && /[.?!]$/.test(line.text)) {
+      form("The desk line is a phrase: it ends without a full stop or a question mark.");
+    }
     if (line.tag === "note") {
       if (printedLines === 0) form("A note was written for a page with no printed line numbers.");
       else if (line.line < 1 || (printedLines !== undefined && line.line > printedLines)) {
@@ -231,6 +259,18 @@ export function checkFeedback(answer: string, printedLines?: number): FeedbackPr
   }
 
   return problems;
+}
+
+/**
+ * What the student's desk says is left to look at in the question, after
+ * the words "To look at:" (board: PracticeHome): the reply's desk line, or
+ * null when the reply has none. A full stop the model put after it is left
+ * off, since the desk shows a phrase.
+ */
+export function deskOf(lines: FeedbackLine[]): string | null {
+  const line = lines.find((each) => each.tag === "desk");
+  const text = line?.text.replace(/\.$/, "").trim();
+  return text ? text : null;
 }
 
 /** One thing to look at, with the notes that point at it on the paper. */

@@ -2,9 +2,10 @@
 -- (docs/milestones.md, step three: "跳过的、有要看的地方的各有一句"; board:
 -- PracticeHome, "To look at: the units in the exponent").
 
--- The first thing the companion gave the student to try the last time it
--- looked, in its own words. NULL when it has not looked, and again once it
--- says there is nothing to change.
+-- What the companion said is left to look at the last time it looked: the
+-- few words it writes for the desk (companion/instructions.md, the `desk:`
+-- line). NULL when it has not looked, and again once it says there is
+-- nothing to change.
 ALTER TABLE questions ADD COLUMN to_look_at TEXT;
 
 -- `done_by` (0010_question_tries.sql) gains a second value:

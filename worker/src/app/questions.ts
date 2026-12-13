@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Config } from "../config";
 import type { Database, FileStore, JobQueue, ModelEvent } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
-import { directionsOf, parseFeedback, shapeOf } from "./feedback-format";
+import { deskOf, directionsOf, parseFeedback, shapeOf } from "./feedback-format";
 import { type LookBefore, type LookEvent, lookRequest, readLookBefore } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
 import { type QuestionPart, readLabel } from "./parts";
@@ -422,13 +422,19 @@ export function createQuestionRoutes(deps: QuestionDeps) {
                 // accounts before asking how many looks are left.
                 await events.next();
                 // The desk says what is left to look at in the question
-                // (board: PracticeHome): the first thing to try, or nothing
-                // once the companion would change nothing. Other replies
-                // (an empty page, safety) say nothing about the working.
+                // (board: PracticeHome): the few words the companion wrote
+                // for it, or nothing once the companion would change
+                // nothing. A reply that came without those words still has
+                // its first thing to try, which is better than a row that
+                // says nothing. Other replies (an empty page, safety) say
+                // nothing about the working.
                 const feedback = parseFeedback(said);
                 const shape = shapeOf(feedback);
                 if (shape === "direction" || shape === "complete") {
-                  const first = shape === "direction" ? directionsOf(feedback.lines)[0]?.text : undefined;
+                  const first =
+                    shape === "direction"
+                      ? (deskOf(feedback.lines) ?? directionsOf(feedback.lines)[0]?.text)
+                      : undefined;
                   await db
                     .query(`UPDATE questions SET to_look_at = ? WHERE id = ? AND user_id = ?`, [
                       first?.slice(0, TO_LOOK_AT_MAX) ?? null,

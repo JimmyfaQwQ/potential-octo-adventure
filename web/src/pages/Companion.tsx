@@ -660,7 +660,7 @@ export function Companion({
 
     if (corner.at === "reading") {
       const first = readAnswer(corner.answer, false).lines.find(
-        (line) => line.tag !== "note" && line.tag !== "safety" && line.tag !== "empty",
+        (line) => line.tag !== "note" && line.tag !== "desk" && line.tag !== "safety" && line.tag !== "empty",
       );
       // Board PracticeReading: nothing has arrived yet, and the student can still cancel.
       if (!first) {
@@ -720,7 +720,7 @@ export function Companion({
       // reply without one is quoted whole.
       const { lines: last, shape: lastShape } = readAnswer(corner.answer, true);
       const directions = directionsOf(last);
-      const whole = last.find((line) => line.tag !== "note");
+      const whole = last.find((line) => line.tag !== "note" && line.tag !== "desk");
       return (
         <section className="companion-card" aria-label={fromBoards.companionLabel}>
           <div className="companion-said">

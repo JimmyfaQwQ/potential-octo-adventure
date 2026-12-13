@@ -4,6 +4,7 @@ import { FAKE_SCRIPTS } from "../src/adapters/model/fake";
 import {
   ANSWER_ONLY_REPLY,
   checkFeedback,
+  deskOf,
   directionsOf,
   EMPTY_REPLY,
   MORE_REPLY,
@@ -19,6 +20,7 @@ const direction = [
   "note 3: balance first, numbers after",
   "try: check the unit on that 85.",
   "note 1: what unit is this?",
+  "desk: the unit on the height",
 ].join("\n");
 
 describe("reading the companion's answer", () => {
@@ -30,9 +32,20 @@ describe("reading the companion's answer", () => {
       { tag: "note", line: 3, text: "balance first, numbers after" },
       { tag: "try", text: "check the unit on that 85." },
       { tag: "note", line: 1, text: "what unit is this?" },
+      { tag: "desk", text: "the unit on the height" },
     ]);
     expect(shapeOf(parsed)).toBe("direction");
     expect(checkFeedback(direction, 3)).toEqual([]);
+  });
+
+  it("takes the few words for the desk from a reply, and nothing from a reply without them", () => {
+    expect(deskOf(parseFeedback(direction).lines)).toBe("the unit on the height");
+    // A full stop the model added is left off: the desk shows a phrase.
+    expect(deskOf(parseFeedback("good: Fine.\ntry: check it.\ndesk: the sign of W.").lines)).toBe(
+      "the sign of W",
+    );
+    expect(deskOf(parseFeedback("good: Fine.\ntry: check it.").lines)).toBeNull();
+    expect(deskOf(parseFeedback("complete: Nothing I'd change.").lines)).toBeNull();
   });
 
   it("reads the other replies", () => {
@@ -57,6 +70,32 @@ describe("reading the companion's answer", () => {
 describe("checking the form of an answer", () => {
   const messages = (answer: string, printedLines?: number) =>
     checkFeedback(answer, printedLines).map((problem) => `${problem.kind}: ${problem.message}`);
+  /** What ends a reply with try lines. */
+  const desk = "desk: the unit on the height";
+
+  it("wants one short phrase for the desk, last, in a reply with things to look at", () => {
+    const reply = "good: You listed the givens.\ntry: check the unit.";
+    expect(messages(`${reply}\n${desk}`)).toEqual([]);
+    expect(messages(reply)).toEqual(["form: A reply with try lines ends with a desk line."]);
+    expect(messages(`good: You listed the givens.\n${desk}\ntry: check the unit.`)).toEqual([
+      "form: The desk line is the last line.",
+    ]);
+    expect(messages(`${reply}\n${desk}\n${desk}`)).toContain(
+      "form: There are 2 desk lines; a reply has one.",
+    );
+    expect(messages(`${reply}\ndesk: Check the unit on the height.`)).toEqual([
+      "form: The desk line must start with a lower-case letter: it follows “To look at:”.",
+      "form: The desk line is a phrase: it ends without a full stop or a question mark.",
+    ]);
+    expect(messages(`${reply}\ndesk: the unit that goes with the height in your first line`)).toEqual([
+      "form: The desk line has 11 words; the limit is 8.",
+    ]);
+    // It goes with a reply; it does not make it another kind of reply, and it has no place after "Nothing I'd change".
+    expect(shapeOf(parseFeedback(`complete: Nothing I'd change.\n${desk}`))).toBe("complete");
+    expect(messages(`complete: Nothing I'd change.\n${desk}`)).toEqual([
+      "form: A desk line is only for a reply with try lines.",
+    ]);
+  });
 
   it("flags text outside the tags and replies that are not one of the shapes", () => {
     expect(messages("Sure. Here is my feedback.\ngood: You drew the diagram first.")).toEqual([
@@ -75,6 +114,7 @@ describe("checking the form of an answer", () => {
       "note 3: where does the 5 belong?",
       "note 4: and here",
       "try: your last line has no unit.",
+      "desk: what the gradient stands for in (a)",
     ].join("\n");
     const parsed = parseFeedback(answer);
     expect(parsed.unknown).toEqual([]);
@@ -105,10 +145,10 @@ describe("checking the form of an answer", () => {
     const long =
       "check the unit on that value and then go through each of the lines after it to see what the change does to them one by one";
     // On its own a direction has room for forty words; among several, twenty-five.
-    expect(messages(`good: You listed the givens.\ntry: ${long}.`)).toEqual([]);
-    expect(messages(`good: You listed the givens.\ntry: ${long}.\ntry: check the sign.`)[0]).toContain(
-      "the limit is 25",
-    );
+    expect(messages(`good: You listed the givens.\ntry: ${long}.\n${desk}`)).toEqual([]);
+    expect(
+      messages(`good: You listed the givens.\ntry: ${long}.\ntry: check the sign.\n${desk}`)[0],
+    ).toContain("the limit is 25");
 
     const five = [
       "good: You listed the givens.",
@@ -124,8 +164,10 @@ describe("checking the form of an answer", () => {
       ...Array.from({ length: 4 }, (_, i) => `try: check line ${i + 1}.`),
     ];
     const more = "more: There is more to look at after these.";
-    expect(messages([...four, more].join("\n"))).toEqual([]);
-    expect(messages([...four, "more: And two other things."].join("\n"))[0]).toContain("must read exactly");
+    expect(messages([...four, more, desk].join("\n"))).toEqual([]);
+    expect(messages([...four, "more: And two other things.", desk].join("\n"))[0]).toContain(
+      "must read exactly",
+    );
     expect(messages([...four.slice(0, 3), more].join("\n"))).toContain(
       "form: The more line is only for a reply that already has 4 try lines.",
     );
@@ -163,20 +205,20 @@ describe("checking the form of an answer", () => {
   });
 
   it("sends marks to a person instead of deciding itself, and leaves encouragement alone", () => {
-    const answer = "good: Great start, that is correct so far!\ntry: this is worth 2/3 at the moment.";
+    const answer = `good: Great start, that is correct so far!\ntry: this is worth 2/3 at the moment.\n${desk}`;
     expect(messages(answer)).toEqual(['review: Possible mark or score: "2/3" in the try line.']);
   });
 
   it("lets a verdict with its reason through", () => {
     expect(
       messages(
-        "good: Your first line is right: the height is in metres.\ntry: check the sign in your last line.",
+        `good: Your first line is right: the height is in metres.\ntry: check the sign in your last line.\n${desk}`,
       ),
     ).toEqual([]);
   });
 
   it("flags ticks", () => {
-    expect(messages("good: You listed the givens.\ntry: check the unit ✓")).toEqual([
+    expect(messages(`good: You listed the givens.\ntry: check the unit ✓\n${desk}`)).toEqual([
       "form: The try line has a tick, a cross or an emoji.",
     ]);
   });

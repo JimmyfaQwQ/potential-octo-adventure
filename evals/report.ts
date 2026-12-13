@@ -158,6 +158,8 @@ function renderReply(answer) {
       lines.push({ tag: "try", part: match[1].replace(/\\s+/g, ""), text: match[2] });
     } else if ((match = /^note\\s+(\\d+):\\s*(.*)$/.exec(line))) {
       lines.push({ tag: "note", line: match[1], text: match[2] });
+    } else if ((match = /^desk:\\s*(.*)$/.exec(line))) {
+      lines.push({ tag: "desk", text: match[1] });
     } else if ((match = /^(good|complete|more|unclear|empty|answer_only|off_subject):\\s*(.*)$/.exec(line))) {
       lines.push({ tag: match[1], text: match[2] });
     } else if (line === "safety:") {
@@ -175,6 +177,8 @@ function renderReply(answer) {
       box.append(text("p", number + ". " + (line.part ? line.part + " " : "") + sentence));
     } else if (line.tag === "note") {
       box.append(text("p", "第 " + line.line + " 行旁边：← " + line.text, "note"));
+    } else if (line.tag === "desk") {
+      box.append(text("p", "书桌上那一行：To look at: " + line.text, "note"));
     } else if (line.tag === "safety") {
       box.append(text("p", "（模型标记了安全情况，由网站来说话）", "note"));
     } else {

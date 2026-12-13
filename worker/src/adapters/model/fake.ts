@@ -17,12 +17,14 @@ export const FAKE_SCRIPTS = {
     "note 3: balance first, numbers after",
     "try: check the unit on that 85.",
     "note 1: what unit is this?",
+    "desk: the unit on the height",
   ],
   /** PracticeOffTrack: an approach that cannot get there. */
   off_track: [
     "good: Every line follows from the one before, and the units are written at each step.",
     "try: this route needs the distance along the slope, and the question doesn't give it. What does it tell you about the top and the bottom?",
     "note 2: the height. Is it the distance travelled?",
+    "desk: whether this route has the distance it needs",
   ],
   /** PracticeComplete: nothing to change. */
   complete: [
@@ -37,6 +39,7 @@ export const FAKE_SCRIPTS = {
     "note 3: balance first, numbers after",
     "try: check the unit on that 85.",
     "note 1: what unit is this?",
+    "desk: the unit on the height",
   ],
   /** For cutting a paper: no question is found. A look answers as "direction". */
   no_questions: [
@@ -44,6 +47,7 @@ export const FAKE_SCRIPTS = {
     "note 3: balance first, numbers after",
     "try: check the unit on that 85.",
     "note 1: what unit is this?",
+    "desk: the unit on the height",
   ],
 } as const;
 

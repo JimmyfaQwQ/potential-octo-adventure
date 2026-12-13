@@ -67,14 +67,14 @@ async function paperOf(t: App, cookie: string): Promise<{ id: string; questions:
 }
 
 describe("what the desk says about a question", () => {
-  it("is the first thing the companion gave to try, once it has looked", async () => {
+  it("is the few words the companion wrote for the desk, once it has looked", async () => {
     const t = setupApp();
     const ada = await t.signIn("ada@example.com");
     const id = await questionOf(t, ada);
     expect((await rowOf(t, ada, id)).toLookAt).toBeNull();
 
     await (await send(t, ada, `/questions/${id}/look`, page)).text();
-    expect((await rowOf(t, ada, id)).toLookAt).toBe("check the unit on that 85.");
+    expect((await rowOf(t, ada, id)).toLookAt).toBe("the unit on the height");
   });
 
   it("is nothing once the companion would change nothing", async () => {
@@ -97,7 +97,7 @@ describe("what the desk says about a question", () => {
 
     const failing = setupApp({ MODEL: "fake:fail" });
     await (await send(failing, ada, `/questions/${id}/look`, page)).text();
-    expect((await rowOf(failing, ada, id)).toLookAt).toBe("check the unit on that 85.");
+    expect((await rowOf(failing, ada, id)).toLookAt).toBe("the unit on the height");
   });
 });
 
