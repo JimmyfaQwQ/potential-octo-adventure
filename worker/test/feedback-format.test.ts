@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import instructions from "../../companion/instructions.md?raw";
-import { FAKE_SCRIPTS } from "../src/adapters/model/fake";
+import { FAKE_SCRIPTS, fakeAboutPhotos } from "../src/adapters/model/fake";
 import {
   ANSWER_ONLY_REPLY,
   checkFeedback,
@@ -68,8 +68,8 @@ describe("reading the companion's answer", () => {
 });
 
 describe("checking the form of an answer", () => {
-  const messages = (answer: string, printedLines?: number) =>
-    checkFeedback(answer, printedLines).map((problem) => `${problem.kind}: ${problem.message}`);
+  const messages = (answer: string, working?: number | { photos: number }) =>
+    checkFeedback(answer, working).map((problem) => `${problem.kind}: ${problem.message}`);
   /** What ends a reply with try lines. */
   const desk = "desk: the unit on the height";
 
@@ -174,9 +174,9 @@ describe("checking the form of an answer", () => {
     expect(shapeOf(parseFeedback(more))).toBeNull();
   });
 
-  it("flags notes on a photo, notes on missing lines, and too many notes", () => {
-    expect(messages(direction, 0)).toContain(
-      "form: A note was written for a page with no printed line numbers.",
+  it("flags line numbers on a photo, notes on missing lines, and too many notes", () => {
+    expect(messages(direction, { photos: 1 })).toContain(
+      "form: A note gives a printed line number for photographed working.",
     );
     expect(messages(direction, 2)).toContain(
       "form: A note points at line 3, which is not printed on the page.",
@@ -221,6 +221,60 @@ describe("checking the form of an answer", () => {
     expect(messages(`good: You listed the givens.\ntry: check the unit ✓\n${desk}`)).toEqual([
       "form: The try line has a tick, a cross or an emoji.",
     ]);
+  });
+});
+
+describe("notes on photographed working", () => {
+  const onPhotos = [
+    "good: You wrote the energy balance before touching the numbers.",
+    "try: check the unit on that 85.",
+    "note 2 18 62: what unit is this?",
+    "desk: the unit on the height",
+  ].join("\n");
+
+  it("reads the page and the two ruler marks of a note", () => {
+    expect(parseFeedback(onPhotos).lines[2]).toEqual({
+      tag: "note",
+      line: 0,
+      text: "what unit is this?",
+      spot: { page: 2, y: 18, x: 62 },
+    });
+    expect(directionsOf(parseFeedback(onPhotos).lines)[0]?.notes).toEqual([
+      { line: 0, text: "what unit is this?", spot: { page: 2, y: 18, x: 62 } },
+    ]);
+    expect(shapeOf(parseFeedback(onPhotos))).toBe("direction");
+  });
+
+  it("reads two numbers as the marks on the first page", () => {
+    expect(parseFeedback("complete: Nothing I'd change.\nnote 46 47: clear all the way").lines[1]).toEqual({
+      tag: "note",
+      line: 0,
+      text: "clear all the way",
+      spot: { page: 1, y: 46, x: 47 },
+    });
+  });
+
+  it("checks that a note points at a photo that is there, inside the rulers", () => {
+    const messages = (answer: string, working: number | { photos: number }) =>
+      checkFeedback(answer, working).map((problem) => problem.message);
+    expect(messages(onPhotos, { photos: 2 })).toEqual([]);
+    expect(messages(onPhotos, { photos: 1 })).toEqual([
+      "A note points at page 2, which is not among the photos.",
+    ]);
+    expect(messages(onPhotos.replace("18 62", "118 62"), { photos: 2 })).toEqual([
+      "A note gives the marks 118 and 62; the rulers end at 100.",
+    ]);
+    expect(messages(onPhotos.replace("note 2 18 62", "note 1"), { photos: 2 })).toEqual([
+      "A note gives a printed line number for photographed working.",
+    ]);
+    expect(messages(onPhotos, 3)).toEqual(["A note gives ruler marks for a page written on screen."]);
+  });
+
+  it("is what the fake model writes when the working is photographed", () => {
+    for (const [name, lines] of Object.entries(FAKE_SCRIPTS)) {
+      if (name === "fail") continue;
+      expect(checkFeedback(fakeAboutPhotos(lines).join("\n"), { photos: 1 }), name).toEqual([]);
+    }
   });
 });
 

@@ -180,7 +180,16 @@ describe("deleting a question", () => {
     expect((await t.get(`/questions/${id}/image`, ada)).status).toBe(404);
     expect(t.jobs).toEqual([
       { kind: "read_question", questionId: id },
-      { kind: "delete_files", keys: [expect.stringContaining(id), expect.stringContaining(id)] },
+      // The photo, the page of ink, and every place a photo of the working could be in.
+      {
+        kind: "delete_files",
+        keys: expect.arrayContaining([
+          expect.stringContaining(`${id}/question`),
+          expect.stringContaining(`${id}/page`),
+          expect.stringContaining(`${id}/working-1`),
+          expect.stringContaining(`${id}/working-ruled-6`),
+        ]),
+      },
     ]);
     expect(await stored()).toEqual([]);
   });

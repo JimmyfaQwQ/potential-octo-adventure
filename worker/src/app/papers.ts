@@ -9,6 +9,7 @@ import type { ModelEntry } from "./model-entry";
 import { askTurns, MAX_SMALL_BYTES, readPageUpload, takePages } from "./pages-in";
 import { sniff } from "./questions";
 import { schemeKeysOf, schemeOfPaper } from "./scheme-store";
+import { workingKeys } from "./working-store";
 
 /**
  * Several pages brought in one go: photos of a paper, or the pages of a PDF
@@ -493,14 +494,18 @@ export function createPaperRoutes(deps: PaperDeps) {
         const userId = c.var.user.userId;
         const paper = await find(userId, c.req.param("id"));
         if (!paper) return c.json({ error: "not_found" as const }, 404);
-        // Its pages, and the picture and the working of every question cut from it.
+        // Its pages, and the picture and the working of every question cut from it, on screen and photographed.
         const { rows: questions } = await db.query<{ id: string; image_key: string }>(
           `SELECT id, image_key FROM questions WHERE paper_id = ?`,
           [paper.id],
         );
         const keys = [
           ...pageKeys(userId, paper),
-          ...questions.flatMap((question) => [question.image_key, inkKey(userId, question.id)]),
+          ...questions.flatMap((question) => [
+            question.image_key,
+            inkKey(userId, question.id),
+            ...workingKeys(userId, question.id, limits.maxWorkingPages),
+          ]),
           // And the pages of every mark scheme brought for it or for one of its questions.
           ...(await schemeKeysOf(db, userId, { paperId: paper.id })),
         ];

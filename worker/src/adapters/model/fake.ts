@@ -1,3 +1,4 @@
+import { PHOTOGRAPHED } from "../../app/look";
 import { TURN_OPENING } from "../../app/turn";
 import type { Model, ModelEvent } from "../../ports";
 
@@ -117,6 +118,21 @@ const FAKE_POINTS = JSON.stringify({
   ],
 });
 
+/**
+ * Where the scripts' notes go when the working is photographed: a note
+ * beside printed line N becomes a note at this place on the first photo,
+ * as the ruler marks down and across. The places are those of the three
+ * lines on the PaperFeedback board, on a sheet that fills its photo.
+ */
+const FAKE_SPOTS: Record<string, string> = { "1": "1 18 62", "2": "1 30 40", "3": "1 44 24", "4": "1 58 30" };
+
+/** A script as the fake model says it about photographed working. */
+export function fakeAboutPhotos(lines: readonly string[]): string[] {
+  return lines.map((line) =>
+    line.replace(/^note (\d+):/, (_, number: string) => `note ${FAKE_SPOTS[number] ?? "1 50 50"}:`),
+  );
+}
+
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
 export function isFakeScript(name: string): name is FakeScript {
@@ -145,6 +161,10 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       const pages = request.content.filter((part) => part.type === "image").length;
       // One picture and nothing else is a question whose parts are to be read (worker/src/app/parts.ts).
       const parts = request.content.length === 1 && first?.type === "image";
+      // A look at photographed working: its notes give places on the photos.
+      const photographed = request.content.some(
+        (part) => part.type === "text" && part.text.includes(PHOTOGRAPHED),
+      );
       const reply = turning
         ? // Every page is the right way up and fills its image, as far as the fake model can tell.
           JSON.stringify({
@@ -172,7 +192,7 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
           : points
             ? FAKE_POINTS
             : !cutting
-              ? FAKE_SCRIPTS[script].join("\n")
+              ? (photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script]).join("\n")
               : script === "no_questions"
                 ? '{"questions":[]}'
                 : fakeCut(pages);

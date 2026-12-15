@@ -5,7 +5,7 @@ import type { Config } from "../config";
 import type { Database, FileStore, JobQueue, ModelEvent } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
 import { deskOf, directionsOf, parseFeedback, shapeOf } from "./feedback-format";
-import { type LookBefore, type LookEvent, lookRequest, readLookBefore } from "./look";
+import { type LookBefore, type LookBeforePhotos, type LookEvent, lookRequest, readLookBefore } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
 import { type QuestionPart, readLabel } from "./parts";
 import {
@@ -15,6 +15,7 @@ import {
   schemePointsOf,
   schemeShownOf,
 } from "./scheme-store";
+import { workingKeys, workingOf } from "./working-store";
 
 /**
  * The questions a student brought (docs/spec.md, "带题来" and "我的题").
@@ -176,10 +177,11 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           skipped_at: number | null;
           done_at: number | null;
           done_by: string | null;
+          on_paper: number;
         }>(
           `SELECT questions.id, questions.created_at, questions.number, questions.title, questions.parts,
                   questions.read_status, questions.paper_id, papers.no_scheme,
-                  questions.skipped_at, questions.done_at, questions.done_by
+                  questions.skipped_at, questions.done_at, questions.done_by, questions.on_paper
            FROM questions LEFT JOIN papers ON papers.id = questions.paper_id
            WHERE questions.id = ? AND questions.user_id = ?`,
           [c.req.param("id"), c.var.user.userId],
@@ -191,6 +193,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         const { reached } = await entry.allowance(c.var.user);
         const scheme = await schemeOfQuestion(db, c.var.user.userId, row.id, now());
         const found = await db.query(`SELECT 1 FROM question_schemes WHERE question_id = ?`, [row.id]);
+        const { pages, look } = await workingOf(db, row.id);
         return c.json({
           id: row.id,
           createdAt: row.created_at,
@@ -214,6 +217,10 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           done: row.done_at !== null && row.done_by !== null ? { at: row.done_at, by: row.done_by } : null,
           /** The paper the question was cut from, and whether the student has said they have no mark scheme for it. */
           paper: row.paper_id ? { id: row.paper_id, noScheme: row.no_scheme === 1 } : null,
+          /** The student is working on this question on paper, not on screen (migrations/0012_working_on_paper.sql). */
+          onPaper: row.on_paper === 1,
+          /** The photos of the working that were brought, and what the companion last said about them (./working-store.ts). */
+          working: { pages, look },
         });
       })
 
@@ -330,9 +337,12 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       // a PNG, which the browser rendered (docs/decisions.md, "给伴侣看一页"),
       // and on a second look a `before` field: what the companion said last
       // time and which lines changed since. A body that is just the PNG is
-      // accepted too. The companion is also told the question's parts and,
-      // when the student brought its mark scheme, the marking points. Its
-      // answer streams back as one LookEvent per line.
+      // accepted too. For working on paper the form has `paper` and no page:
+      // the companion is shown the photos that were brought, and told what
+      // it said about them last time, which is kept here. The companion is
+      // also told the question's parts and, when the student brought its
+      // mark scheme, the marking points. Its answer streams back as one
+      // LookEvent per line.
       .post("/:id/look", async (c) => {
         const { rows } = await db.query<{ image_key: string; parts: string | null }>(
           `SELECT image_key, parts FROM questions WHERE id = ? AND user_id = ?`,
@@ -341,20 +351,40 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         const photo = rows[0] ? await files.get(rows[0].image_key) : null;
         if (!photo) return c.json({ error: "not_found" as const }, 404);
 
-        let page: Uint8Array;
-        let before: LookBefore | null = null;
+        let page: Uint8Array | null = null;
+        let before: LookBefore | LookBeforePhotos | null = null;
+        /** For working on paper: the photos the companion is shown, and the mark that says which they are. */
+        let photos: { mediaType: ImageType; data: Uint8Array }[] | null = null;
+        let seen = "";
         // The question's parts as they are kept, and the one the page says the student is on.
         const parts = storedParts(rows[0]?.parts ?? null) ?? [];
         let current: string | null = null;
         if ((c.req.header("Content-Type") ?? "").startsWith("multipart/form-data")) {
           const form = await c.req.formData();
-          const file = form.get("page");
-          if (typeof file === "string" || file === null) return c.json({ error: "not_a_page" as const }, 400);
-          page = new Uint8Array(await file.arrayBuffer());
           const part = readLabel(form.get("part"));
           if (part && parts.some((each) => each.label === part)) current = part;
+          const file = form.get("page");
           const sent = form.get("before");
-          if (typeof sent === "string") {
+          if (form.get("paper") !== null) {
+            const working = await workingOf(db, c.req.param("id"));
+            if (working.pages.length === 0) return c.json({ error: "no_working" as const }, 409);
+            photos = [];
+            for (const key of working.ruledKeys) {
+              const ruled = await files.get(key);
+              if (!ruled) return c.json({ error: "no_working" as const }, 409);
+              photos.push({
+                mediaType: ruled.contentType as ImageType,
+                data: new Uint8Array(await new Response(ruled.body).arrayBuffer()),
+              });
+            }
+            seen = working.seen;
+            if (working.look) before = { answer: working.look.answer, photographedAgain: true };
+          } else if (typeof file === "string" || file === null) {
+            return c.json({ error: "not_a_page" as const }, 400);
+          } else {
+            page = new Uint8Array(await file.arrayBuffer());
+          }
+          if (page && typeof sent === "string") {
             try {
               before = readLookBefore(JSON.parse(sent));
             } catch {
@@ -364,8 +394,12 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         } else {
           page = new Uint8Array(await c.req.arrayBuffer());
         }
-        if (sniff(page) !== "image/png") return c.json({ error: "not_a_page" as const }, 400);
-        if (page.length > maxBytes) return c.json({ error: "too_large" as const, maxBytes }, 413);
+        if (page) {
+          if (sniff(page) !== "image/png") return c.json({ error: "not_a_page" as const }, 400);
+          if (page.length > maxBytes) return c.json({ error: "too_large" as const, maxBytes }, 413);
+        }
+        const working = photos ? { photos } : page ? { mediaType: "image/png" as const, data: page } : null;
+        if (!working) return c.json({ error: "not_a_page" as const }, 400);
         // The marking points of the question's mark scheme, when the student brought one and it has been read.
         const scheme = await schemePointsOf(db, c.var.user.userId, c.req.param("id"));
 
@@ -378,7 +412,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
               mediaType: photo.contentType as ImageType,
               data: new Uint8Array(await new Response(photo.body).arrayBuffer()),
             },
-            { mediaType: "image/png", data: page },
+            working,
             before,
             { parts, current },
             scheme,
@@ -442,6 +476,19 @@ export function createQuestionRoutes(deps: QuestionDeps) {
                       user.userId,
                     ])
                     .catch((error) => console.error("could not keep what is left to look at", error));
+                }
+                // What the companion said about the photos is kept with the
+                // question, with which photos they were: the page shows its
+                // notes on them again, and the next look is told of it. What
+                // the site says about safety is not something to say again,
+                // and a page read as empty leaves nothing to compare with.
+                if (photos && shape !== null && shape !== "safety" && shape !== "empty") {
+                  await db
+                    .query(
+                      `UPDATE questions SET paper_answer = ?, paper_seen = ? WHERE id = ? AND user_id = ?`,
+                      [said.trim(), seen, questionId, user.userId],
+                    )
+                    .catch((error) => console.error("could not keep the answer about the photos", error));
                 }
                 const allowance = await entry.allowance(user);
                 controller.enqueue(line({ type: "done", near: allowance.near, reached: allowance.reached }));
@@ -532,7 +579,12 @@ export function createQuestionRoutes(deps: QuestionDeps) {
 
         // The queue retries a failed delete, so the photo is not left behind
         // by one bad call. If even queueing fails, try once directly.
-        const keys = [row.image_key, pageKey(c.var.user.userId, c.req.param("id")), ...schemes];
+        const keys = [
+          row.image_key,
+          pageKey(c.var.user.userId, c.req.param("id")),
+          ...workingKeys(c.var.user.userId, c.req.param("id"), config.upload.maxWorkingPages),
+          ...schemes,
+        ];
         try {
           await jobs.send({ kind: "delete_files", keys });
         } catch (error) {

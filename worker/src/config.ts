@@ -118,6 +118,12 @@ export interface Config {
      */
     maxPagesPerUpload: number;
     maxPagesPerDay: number;
+    /**
+     * How many photographed pages of working one question can have
+     * (docs/milestones.md, step four). Not from the design documents; a
+     * first value. All of them are shown to the companion at every look.
+     */
+    maxWorkingPages: number;
   };
 }
 
@@ -178,6 +184,7 @@ export function loadConfig(vars: ConfigVars): Config {
       maxPageBytes: 2 * 1024 * 1024,
       maxPagesPerUpload: 40,
       maxPagesPerDay: 120,
+      maxWorkingPages: 6,
     },
   };
 }

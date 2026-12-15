@@ -4,8 +4,9 @@ import type { QuestionPart } from "./parts";
 import type { SchemePart } from "./scheme";
 
 /**
- * One look: the companion is shown a question and one page of working
- * (docs/decisions.md, "给伴侣看一页").
+ * One look: the companion is shown a question and the student's working,
+ * which is one page written on screen (docs/decisions.md, "给伴侣看一页") or
+ * photos of pages written on paper (docs/milestones.md, step four).
  *
  * This file holds the two things about a look that more than one place has
  * to agree on: what the model is sent, which the eval scripts must send in
@@ -34,6 +35,19 @@ export interface LookBefore {
   /** A line the companion saw then is gone or reads differently now. */
   removed: boolean;
 }
+
+/**
+ * The same for photographed working. Photos have no lines the page can
+ * compare, so the companion is told what it said and that the working has
+ * been photographed again; what changed it reads off the photos.
+ */
+export interface LookBeforePhotos {
+  answer: string;
+  photographedAgain: true;
+}
+
+/** The words before a page of working. The fake model knows photographed working by them. */
+export const PHOTOGRAPHED = "photographed on paper";
 
 const MAX_ANSWER_LENGTH = 1500;
 const MAX_CHANGED_LINES = 200;
@@ -113,7 +127,9 @@ function describeScheme(scheme: readonly SchemePart[]): string {
 
 /**
  * What the model is sent for one look. `instructions` is
- * companion/instructions.md, whole. `before` is there on a second look;
+ * companion/instructions.md, whole. `working` is the page written on screen,
+ * or the photos of the working with their rulers, in order. `before` is
+ * there on a second look;
  * `parts` when the question's parts have been read and it has any; `scheme`
  * when the student has brought the question's mark scheme and its marking
  * points have been read (docs/spec.md, "反馈": "学生附了评分标准时，伴侣对照它来看
@@ -122,22 +138,43 @@ function describeScheme(scheme: readonly SchemePart[]): string {
 export function lookRequest(
   instructions: string,
   question: Omit<Image, "type">,
-  working: Omit<Image, "type">,
-  before?: LookBefore | null,
+  working: Omit<Image, "type"> | { photos: readonly Omit<Image, "type">[] },
+  before?: LookBefore | LookBeforePhotos | null,
   parts?: LookParts | null,
   scheme?: readonly SchemePart[] | null,
 ): ModelRequest {
   const content: ModelPart[] = [
     { type: "text", text: "The question:" },
     { type: "image", ...question },
-    { type: "text", text: "One page of the student's working:" },
-    { type: "image", ...working },
   ];
+  if ("photos" in working) {
+    const total = working.photos.length;
+    working.photos.forEach((photo, index) => {
+      content.push({
+        type: "text",
+        text: `Page ${index + 1} of ${total} of the student's working, ${PHOTOGRAPHED}:`,
+      });
+      content.push({ type: "image", ...photo });
+    });
+  } else {
+    content.push({ type: "text", text: "One page of the student's working:" });
+    content.push({ type: "image", ...working });
+  }
   if (parts && parts.parts.length > 0) content.push({ type: "text", text: describeParts(parts) });
   if (scheme?.some((part) => part.points.length > 0)) {
     content.push({ type: "text", text: describeScheme(scheme) });
   }
-  if (before) {
+  if (before && "photographedAgain" in before) {
+    content.push({
+      type: "text",
+      text: [
+        "This is another look at working you have replied to before.",
+        "Your last reply was:",
+        before.answer,
+        "Since then the student has photographed the working again.",
+      ].join("\n"),
+    });
+  } else if (before) {
     content.push({
       type: "text",
       text: [

@@ -6,6 +6,7 @@ import { createModelEntry } from "./model-entry";
 import { createPaperRoutes } from "./papers";
 import { createQuestionRoutes } from "./questions";
 import { createSchemeRoutes } from "./schemes";
+import { createWorkingRoutes } from "./working";
 
 /**
  * The backend application: routes and business logic.
@@ -53,31 +54,54 @@ export function createApp({
     now,
   });
 
-  return new Hono()
-    .basePath("/api")
-    .get("/health", (c) => c.json({ ok: true as const }))
-    .route("/auth", createAuthRoutes({ db: ports.db, mail: ports.mail, config, now, clientAddress }))
-    .route(
-      "/questions",
-      createQuestionRoutes({
-        db: ports.db,
-        files: ports.files,
-        jobs: ports.jobs,
-        entry,
-        instructions,
-        config,
-        now,
-      }),
-    )
-    .route(
-      "/papers",
-      createPaperRoutes({ db: ports.db, files: ports.files, jobs: ports.jobs, entry, turning, config, now }),
-    )
-    .route(
-      "/schemes",
-      createSchemeRoutes({ db: ports.db, files: ports.files, jobs: ports.jobs, entry, turning, config, now }),
-    )
-    .notFound((c) => c.json({ error: "not_found" as const }, 404));
+  return (
+    new Hono()
+      .basePath("/api")
+      .get("/health", (c) => c.json({ ok: true as const }))
+      .route("/auth", createAuthRoutes({ db: ports.db, mail: ports.mail, config, now, clientAddress }))
+      .route(
+        "/questions",
+        createQuestionRoutes({
+          db: ports.db,
+          files: ports.files,
+          jobs: ports.jobs,
+          entry,
+          instructions,
+          config,
+          now,
+        }),
+      )
+      // Working on paper: the routes under a question that bring photos of the working.
+      .route(
+        "/questions",
+        createWorkingRoutes({ db: ports.db, files: ports.files, entry, turning, config, now }),
+      )
+      .route(
+        "/papers",
+        createPaperRoutes({
+          db: ports.db,
+          files: ports.files,
+          jobs: ports.jobs,
+          entry,
+          turning,
+          config,
+          now,
+        }),
+      )
+      .route(
+        "/schemes",
+        createSchemeRoutes({
+          db: ports.db,
+          files: ports.files,
+          jobs: ports.jobs,
+          entry,
+          turning,
+          config,
+          now,
+        }),
+      )
+      .notFound((c) => c.json({ error: "not_found" as const }, 404))
+  );
 }
 
 /** The route types. The frontend imports this to get a typed client. */

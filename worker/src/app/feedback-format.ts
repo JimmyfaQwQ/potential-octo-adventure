@@ -23,8 +23,13 @@ export type FeedbackLine =
   | { tag: "more"; text: string }
   /** The page is complete. Starts with "Nothing I'd change." */
   | { tag: "complete"; text: string }
-  /** A short remark beside the line with this printed number. */
-  | { tag: "note"; line: number; text: string }
+  /**
+   * A short remark beside one place in the working. On a page written on
+   * screen the place is the line with this printed number. On photographed
+   * working `line` is 0 and `spot` says where: the page, and the marks on
+   * the rulers beside it.
+   */
+  | { tag: "note"; line: number; text: string; spot?: Spot }
   /**
    * A few words that name what is left to look at, for the student's desk
    * ("To look at: the unit on the height"). The last line of a reply with
@@ -41,6 +46,16 @@ export type FeedbackLine =
   | { tag: "off_subject"; text: string }
   /** The page says someone may be in danger. The site speaks, not the model. */
   | { tag: "safety" };
+
+/** A place on photographed working. */
+export interface Spot {
+  /** Which photo, counted from 1. */
+  page: number;
+  /** The mark on the ruler down the left edge, level with the place: 0 at the top, 100 at the bottom. */
+  y: number;
+  /** The mark on the ruler along the top edge, above the place: 0 at the left, 100 at the right. */
+  x: number;
+}
 
 export type FeedbackShape =
   | "direction"
@@ -60,7 +75,10 @@ export interface ParsedFeedback {
 const TAGGED = /^(good|complete|more|desk|unclear|empty|answer_only|off_subject):\s*(.*)$/;
 // "try: ..." or, with the part of the question, "try (ii): ..." and "try (a)(i): ...".
 const TRY = /^try((?:\s*\([^()\s]{1,6}\)){0,3}):\s*(.*)$/;
-const NOTE = /^note\s+(\d+):\s*(.*)$/;
+// "note 3: ..." beside a printed line number; "note 1 46 47: ..." at a place
+// on a photo: the page, then the two ruler marks. Two numbers are read as the
+// two marks on page 1: a reply about a single photo sometimes leaves the page out.
+const NOTE = /^note\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?:\s*(.*)$/;
 
 export function parseFeedback(answer: string): ParsedFeedback {
   const lines: FeedbackLine[] = [];
@@ -76,7 +94,19 @@ export function parseFeedback(answer: string): ParsedFeedback {
     }
     const note = NOTE.exec(line);
     if (note) {
-      lines.push({ tag: "note", line: Number(note[1]), text: note[2] ?? "" });
+      const numbers = [note[1], note[2], note[3]].filter((each) => each !== undefined).map(Number);
+      const text = note[4] ?? "";
+      if (numbers.length === 1) {
+        lines.push({ tag: "note", line: numbers[0] as number, text });
+      } else {
+        const [page, y, x] = numbers.length === 3 ? numbers : [1, ...numbers];
+        lines.push({
+          tag: "note",
+          line: 0,
+          text,
+          spot: { page: page as number, y: y as number, x: x as number },
+        });
+      }
       continue;
     }
     const direction = TRY.exec(line);
@@ -169,11 +199,13 @@ function words(text: string): number {
 }
 
 /**
- * Checks an answer against the format. `printedLines` is how many numbered
- * lines the working image has: 0 for a photo of paper, where no note is
- * allowed; leave it out when unknown.
+ * Checks an answer against the format. `working` says what the notes may
+ * point at: for a page written on screen, how many numbered lines it has;
+ * for photographed working, how many photos. Leave it out when unknown.
  */
-export function checkFeedback(answer: string, printedLines?: number): FeedbackProblem[] {
+export function checkFeedback(answer: string, working?: number | { photos: number }): FeedbackProblem[] {
+  const printedLines = typeof working === "number" ? working : undefined;
+  const photos = typeof working === "object" ? working.photos : undefined;
   const problems: FeedbackProblem[] = [];
   const form = (message: string) => problems.push({ kind: "form", message });
   const review = (message: string) => problems.push({ kind: "review", message });
@@ -245,8 +277,15 @@ export function checkFeedback(answer: string, printedLines?: number): FeedbackPr
     if (line.tag === "desk" && /[.?!]$/.test(line.text)) {
       form("The desk line is a phrase: it ends without a full stop or a question mark.");
     }
-    if (line.tag === "note") {
-      if (printedLines === 0) form("A note was written for a page with no printed line numbers.");
+    if (line.tag === "note" && line.spot) {
+      const { page, y, x } = line.spot;
+      if (printedLines !== undefined) form("A note gives ruler marks for a page written on screen.");
+      else if (page < 1 || (photos !== undefined && page > photos)) {
+        form(`A note points at page ${page}, which is not among the photos.`);
+      }
+      if (y > 100 || x > 100) form(`A note gives the marks ${y} and ${x}; the rulers end at 100.`);
+    } else if (line.tag === "note") {
+      if (photos !== undefined) form("A note gives a printed line number for photographed working.");
       else if (line.line < 1 || (printedLines !== undefined && line.line > printedLines)) {
         form(`A note points at line ${line.line}, which is not printed on the page.`);
       }
@@ -279,7 +318,7 @@ export interface Direction {
   number: number;
   text: string;
   part?: string;
-  notes: { line: number; text: string }[];
+  notes: { line: number; text: string; spot?: Spot }[];
 }
 
 /**
@@ -297,7 +336,11 @@ export function directionsOf(lines: FeedbackLine[]): Direction[] {
       if (line.part) current.part = line.part;
       directions.push(current);
     } else if (line.tag === "note") {
-      current?.notes.push({ line: line.line, text: line.text });
+      current?.notes.push(
+        line.spot
+          ? { line: line.line, text: line.text, spot: line.spot }
+          : { line: line.line, text: line.text },
+      );
     } else {
       current = null;
     }

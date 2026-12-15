@@ -114,6 +114,7 @@ export const cookieOf = (response: Response) =>
 export async function emptyDatabase() {
   await testEnv.DB.batch(
     [
+      "working_pages",
       "question_schemes",
       "scheme_pages",
       "schemes",
