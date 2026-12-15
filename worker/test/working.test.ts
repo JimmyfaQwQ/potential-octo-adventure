@@ -148,9 +148,13 @@ describe("bringing photos of the working", () => {
 
     const tooMany = await start(t, cookie, id, 7);
     expect(tooMany.status).toBe(413);
-    expect(await tooMany.json()).toEqual({ error: "too_many_pages", max: 6 });
+    expect(await tooMany.json()).toEqual({ error: "too_many_pages", max: 6, limit: 6 });
     await bring(t, cookie, id, 5);
-    expect(await (await start(t, cookie, id, 2)).json()).toEqual({ error: "too_many_pages", max: 1 });
+    expect(await (await start(t, cookie, id, 2)).json()).toEqual({
+      error: "too_many_pages",
+      max: 1,
+      limit: 6,
+    });
     // Taken again, all six places are free.
     expect((await start(t, cookie, id, 6, true)).status).toBe(201);
 

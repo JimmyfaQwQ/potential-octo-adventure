@@ -11,7 +11,7 @@
  * Each page is sent as two images: the page as brought, and the same page
  * with a ruler down its left edge for the model (./ruler.ts).
  */
-import { ruled } from "./ruler";
+import { ruled, ruledOutside } from "./ruler";
 
 /**
  * The longest side of a page, the same as a page of working
@@ -197,6 +197,19 @@ export async function readyPage(page: HTMLCanvasElement): Promise<BroughtPage> {
   return {
     page: await toJpeg(page),
     ruled: await toJpeg(ruled(page)),
+    width: page.width,
+    height: page.height,
+  };
+}
+
+/**
+ * An upright photo of working, ready to send: itself and the copy the
+ * companion is shown, with the rulers beside it (./ruler.ts).
+ */
+export async function readyWorkingPage(page: HTMLCanvasElement): Promise<BroughtPage> {
+  return {
+    page: await toJpeg(page),
+    ruled: await toJpeg(ruledOutside(page)),
     width: page.width,
     height: page.height,
   };

@@ -66,3 +66,10 @@
   width: 100%;
   height: auto;
 }
+
+/* A photo of working that was done on paper: each page whole, one under the other. */
+.scheme-view-photo {
+  margin-bottom: 12px;
+  border: 1px solid var(--color-sheet-border);
+  border-radius: 4px;
+}

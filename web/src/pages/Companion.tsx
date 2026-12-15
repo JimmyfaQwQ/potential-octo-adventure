@@ -1,22 +1,14 @@
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { directionsOf } from "worker/src/app/feedback-format";
 import { api } from "../api";
-import {
-  changesSince,
-  liftClearOfCard,
-  type Note,
-  placeNotes,
-  type ScreenBox,
-  sentLines,
-} from "../canvas/notes";
-import { linesOf, renderPageImage } from "../canvas/page-image";
-import { measured } from "../canvas/typed";
-import type { OpenInkPage } from "../canvas/useInkPage";
+import { liftClearOfCard, type ScreenBox } from "../canvas/notes";
 import { PRODUCT_NAME } from "../config";
 import { changedFromBoards, drafts, fromBoards } from "../copy/practice";
-import { look, readAnswer } from "../look";
+import { readAnswer } from "../look";
 import "./Companion.css";
+import { IssueNumber } from "./IssueNumber";
+import type { LookSource } from "./look-source";
 import { SchemeAsk } from "./SchemeLine";
 import {
   EndAttempt,
@@ -29,8 +21,10 @@ import {
 } from "./Stuck";
 
 /**
- * The companion's corner of the question page, and its notes on the paper
- * (docs/spec.md, "伴侣的角落", "反馈", "等待").
+ * The companion's corner of the question page (docs/spec.md, "伴侣的角落",
+ * "反馈", "等待"). What it looks at is handed to it (./look-source.ts): a page
+ * written on screen (./InkLook.tsx) or photos of paper (./PhotoLook.tsx).
+ * Each of those sends itself and draws the companion's notes its own way.
  *
  * Boards: Practice (the button), PracticeReading and PracticeReading2 (it is
  * reading), PracticeFeedback, PracticeOffTrack and PracticeComplete (what it
@@ -44,10 +38,7 @@ import {
  * marked "From [Name]" (docs/decisions.md, "谁在说话").
  *
  * Left out because their features are not built yet: Explore this concept,
- * Another way to see it, Didn't help, and the links on CeilingHit. A note
- * sits beside its line;
- * the underline the boards draw under one number inside a line is not drawn,
- * because the companion can only point at a whole line.
+ * Another way to see it, Didn't help, and the links on CeilingHit.
  */
 
 type Corner =
@@ -102,25 +93,21 @@ function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** The small number that ties a sentence in the card to its note on the paper. */
-function IssueNumber({ number }: { number: number }) {
-  return <span className="issue-number">{number}</span>;
-}
-
 export interface CompanionProps {
   questionId: string;
-  ink: OpenInkPage;
+  /** The working the companion looks at, and where its notes go. */
+  working: LookSource;
   /** Today's looks were already used up when the page opened. */
   ceilingReached: boolean;
-  /** Goes up whenever the ink or the typing changed, so the notes find their lines again. */
-  changes: number;
-  /** The page calls what is put here on every redraw, so the notes follow the paper. */
-  follow: RefObject<(() => void) | null>;
   /** Another card is using the bottom left corner. */
   cornerTaken: boolean;
-  /** Redraws the paper after the companion moved the page. */
-  redraw: () => void;
-  /** The part of the question the student is on, when it has parts: the companion is told. */
+  /**
+   * Goes up when the page wants a look without "Show my working" being
+   * pressed: photos of the working have just come in (docs/spec.md, "等待":
+   * "在纸上作答时，从按下快门开始读").
+   */
+  lookNow?: number;
+  /** The part of the question the student is on, when it has parts: its line of the mark scheme is the one shown. */
   currentPart?: string;
   /** The part after the one the student is on, when the question has one. */
   nextPart?: string;
@@ -151,12 +138,10 @@ export interface CompanionProps {
 
 export function Companion({
   questionId,
-  ink,
+  working,
   ceilingReached,
-  changes,
-  follow,
   cornerTaken,
-  redraw,
+  lookNow,
   currentPart,
   nextPart,
   onNextPart,
@@ -170,11 +155,7 @@ export function Companion({
   deskPath,
 }: CompanionProps) {
   const navigate = useNavigate();
-  const { page, typed, view, companion, changed } = ink;
   const [corner, setCorner] = useState<Corner>({ at: "idle" });
-  const [notes, setNotes] = useState<Note[]>(companion.notes);
-  /** Folded notes the student has opened to read again, by their place in `notes`. */
-  const [opened, setOpened] = useState<number[]>([]);
   const [reached, setReached] = useState(ceilingReached);
   /** "I don't have one", in the frame that says there is no mark scheme: it is put away. */
   const [ownPutAway, setOwnPutAway] = useState(false);
@@ -188,47 +169,16 @@ export function Companion({
    */
   const seenLines = useRef(new Map<string, number>());
   /**
-   * The page's change count when the companion last looked. A student often
-   * keeps the card and the notes open while changing the working; once the
-   * count has moved on, the card offers to look again from where it is,
-   * instead of "Back to it" and then "Show my working".
-   */
-  const changesNow = useRef(changes);
-  changesNow.current = changes;
-  const lookedAt = useRef(changes);
-  /**
    * The feedback card's length. "auto" until the answer is whole; "short"
    * when moving the page alone cannot bring every note out from under the
    * full card (PROGRESS.md, C10); "full" once the student opens it again.
    */
   const [cardSize, setCardSize] = useState<"auto" | "short" | "full">("auto");
-  const layer = useRef<HTMLDivElement>(null);
 
   // While the companion is reading or has just spoken, its notes are written
-  // out on the paper. Afterwards each folds into a "note" tag on its line.
+  // out on the working. Afterwards, on a page written on screen, each folds
+  // into a "note" tag on its line.
   const unfolded = corner.at === "reading" || corner.at === "answer" || corner.at === "same";
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` says the page, which is changed in place, is different now
-  const placed = useMemo(
-    () => placeNotes(notes, linesOf(page, measured(typed.lines)), typed.lines),
-    [notes, page, typed, changes],
-  );
-
-  /** Puts each note beside its line, wherever the paper has been moved or zoomed to. */
-  const place = useCallback(() => {
-    const elements = layer.current?.children;
-    if (!elements) return;
-    placed.forEach(({ rect }, index) => {
-      const element = elements[index] as HTMLElement | undefined;
-      if (!element) return;
-      const [right, middle] = view.toScreen(rect[2], (rect[1] + rect[3]) / 2) as unknown as [number, number];
-      const left = right + 14 * view.scale;
-      element.style.left = `${left}px`;
-      element.style.top = `${middle}px`;
-      // The notes are handwriting on the paper, so they grow and shrink with it.
-      element.style.setProperty("--note-size", `${26 * view.scale}px`);
-    });
-  }, [placed, view]);
 
   // What a screen reader hears. One region that is always on the page, so the
   // change is announced: "Reading…" while the companion reads, then the card's
@@ -242,7 +192,7 @@ export function Companion({
     if (corner.at === "idle") {
       setAnnouncement("");
     } else if (corner.at === "reading") {
-      setAnnouncement(fromBoards.reading);
+      setAnnouncement(working.reading);
     } else {
       const words = Array.from(element.querySelectorAll("p, h2"), (each) => each.textContent?.trim() ?? "");
       setAnnouncement(words.filter((each) => each !== "").join(" "));
@@ -266,14 +216,10 @@ export function Companion({
     } else {
       element.querySelector<HTMLElement>("button, a")?.focus();
     }
-  }, [corner.at]);
+  }, [corner.at, working.reading]);
 
-  // After every render, not only when the lines moved: folding a note into a
-  // tag, or opening one, puts a new element on the page that has no place yet.
-  useLayoutEffect(() => {
-    follow.current = place;
-    place();
-  });
+  // The notes the corner has just drawn find their places on the working.
+  useLayoutEffect(() => working.drawn?.());
 
   // Once the answer is whole (or said again), move the page up if the card
   // covers any of its notes (PROGRESS.md, C10). Only then: moving the page
@@ -285,43 +231,23 @@ export function Companion({
       return;
     }
     if (cardSize === "full") return;
-    const notesLayer = layer.current;
+    const paper = working.box();
     const card = cornerRef.current?.querySelector(".companion-card");
-    if (!notesLayer || !card) return;
-    const box = (rect: DOMRect): ScreenBox => [rect.left, rect.top, rect.right, rect.bottom];
-    const notes = Array.from(notesLayer.children, (note) => box(note.getBoundingClientRect()));
-    const { lift, clear } = liftClearOfCard(
-      notes,
-      box(card.getBoundingClientRect()),
-      box(notesLayer.getBoundingClientRect()),
-    );
+    if (!paper || !card) return;
+    const cardRect = card.getBoundingClientRect();
+    const cardBox: ScreenBox = [cardRect.left, cardRect.top, cardRect.right, cardRect.bottom];
+    const { lift, clear } = liftClearOfCard(working.noteBoxes(), cardBox, paper);
     // First try the card as it is. If the notes cannot all come out from
     // under it, make it short and try again (this effect runs once more).
     if (!clear && cardSize === "auto") {
       setCardSize("short");
       return;
     }
-    if (lift < 0) {
-      view.pan(0, lift);
-      redraw();
-    }
+    if (lift < 0) working.lift(lift);
   }, [corner.at, cardSize]);
-  useLayoutEffect(
-    () => () => {
-      follow.current = null;
-    },
-    [follow],
-  );
-
-  /** Replaces the notes, here and in what gets saved with the page. */
-  function keepNotes(next: Note[]) {
-    companion.notes = next;
-    setNotes(next);
-    setOpened([]);
-  }
 
   async function show() {
-    if (page.isEmpty() && typed.lines.length === 0) {
+    if (working.isEmpty()) {
       setCorner({ at: "empty" });
       return;
     }
@@ -329,103 +255,57 @@ export function Companion({
       setCorner({ at: "ceiling" });
       return;
     }
-    const typedNow = typed.lines;
-    lookedAt.current = changesNow.current;
-    const image = await renderPageImage(page, { typed: measured(typedNow) });
-    if (!image) {
+    const firstLook = !working.looked();
+    // As it stands now, when the working goes out: the backend sends the mark scheme along when it has it.
+    const ownReading = scheme === "without";
+
+    const begun = await working.begin();
+    if (begun === "empty") {
       setCorner({ at: "empty" });
       return;
     }
-    // The companion's line numbers mean the lines as they are in this image.
-    // The student may go on writing while it reads.
-    const sent = sentLines(image.lines, typedNow);
-    const firstLook = !companion.looked;
-    // As it stands now, when the page goes out: the backend sends the mark scheme along when it has it.
-    const ownReading = scheme === "without";
-
-    // A second look tells the companion what it said last time and which
-    // lines are new or changed, so it speaks about the change (docs/spec.md,
-    // "反馈"). With nothing changed it is not asked at all: "页面没有改动时再点，
-    // 伴侣复述上次的反馈".
-    const last = companion.last;
-    const changes = last ? changesSince(last.lines, sent) : null;
-    if (last && changes && changes.changed.length === 0 && !changes.removed) {
-      setCorner({ at: "same", answer: last.answer });
+    if ("same" in begun) {
+      setCorner({ at: "same", answer: begun.same });
       return;
     }
-    const sinceLast = last && changes ? { answer: last.answer, ...changes } : null;
-
-    const notesIn = (answer: string, whole: boolean): Note[] => {
-      const { lines } = readAnswer(answer, whole);
-      const arrow = !lines.some((line) => line.tag === "complete");
-      // A note belongs to the line it comes after. With several things to
-      // look at, a note takes the number of its own.
-      const several = lines.filter((line) => line.tag === "try").length > 1;
-      let direction = 0;
-      let afterTry = false;
-      return lines.flatMap((line) => {
-        if (line.tag !== "note") {
-          afterTry = line.tag === "try";
-          if (afterTry) direction += 1;
-          return [];
-        }
-        const beside = sent[line.line - 1];
-        if (!beside) return [];
-        const note: Note = { text: line.text, arrow, ...beside };
-        if (several && afterTry) note.number = direction;
-        return [note];
-      });
-    };
-
-    // The notes from the last look were about the page as it was then. They
-    // come off while the companion reads, and stay off once it has answered.
-    // A look that is cancelled or fails puts them back, since nothing replaced them.
-    const before = companion.notes;
-    keepNotes([]);
     const controller = new AbortController();
     cancel.current = controller;
     setCorner({ at: "reading", answer: "" });
 
     let latest = "";
-    let shown = "";
-    const result = await look(questionId, image.blob, sinceLast, currentPart, controller.signal, (answer) => {
+    const result = await begun.send(controller.signal, (answer) => {
       latest = answer;
       setCorner({ at: "reading", answer });
-      const arrived = notesIn(answer, false);
-      // A first note gets its number only once a second thing to look at has arrived.
-      const now = arrived.map((note) => note.number ?? 0).join();
-      if (now !== shown || arrived.length === 0) {
-        shown = now;
-        setNotes(arrived);
-      }
     });
     cancel.current = null;
 
-    if (result.kind === "done" && readAnswer(latest, true).shape) {
-      const { shape } = readAnswer(latest, true);
-      keepNotes(notesIn(latest, true));
-      if (shape === "direction" || shape === "complete") companion.looked = true;
-      // What the site said about safety is not something to say again, and a
-      // page read as empty has nothing to compare the next one with.
-      companion.last = shape === "safety" || shape === "empty" ? undefined : { answer: latest, lines: sent };
+    const answered = result.kind === "done" && readAnswer(latest, true).shape !== null;
+    // An answer the page shows leaves its notes on the working; anything else puts back what was there.
+    begun.end(answered ? latest : null);
+    if (result.kind === "done" && answered) {
       const near = result.near && !nearSaidToday();
       if (near) rememberNearSaid();
       if (result.reached) setReached(true);
       setCorner({ at: "answer", answer: latest, firstLook, near, ownReading });
     } else if (result.kind === "ceiling") {
-      keepNotes(before);
       setReached(true);
       setCorner({ at: "ceiling" });
     } else if (result.kind === "cancelled") {
-      keepNotes(before);
       setCorner({ at: "idle" });
     } else {
       // The companion could not finish, or what came back was not an answer it is allowed to give.
-      keepNotes(before);
       setCorner({ at: "failed" });
     }
-    changed();
   }
+
+  // The page asked for a look: the photos of the working have just come in.
+  const askedFor = useRef(lookNow);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of `lookNow` asks; `show` is new on every render
+  useEffect(() => {
+    if (askedFor.current === lookNow) return;
+    askedFor.current = lookNow;
+    void show();
+  }, [lookNow]);
 
   const backToIt = () => setCorner({ at: "idle" });
 
@@ -553,11 +433,6 @@ export function Companion({
     </div>
   );
 
-  function clearNotes() {
-    keepNotes([]);
-    changed();
-  }
-
   const backButton = (
     <button className="companion-primary" type="button" onClick={backToIt}>
       {fromBoards.backToIt}
@@ -565,7 +440,7 @@ export function Companion({
   );
 
   /** On a card that is still open after the working changed: look at the page as it is now. */
-  const lookAgain = changes !== lookedAt.current && !reached && (
+  const lookAgain = working.changedSinceLook && !reached && (
     <button className="companion-secondary" type="button" onClick={() => void show()}>
       {fromBoards.showWorking}
     </button>
@@ -667,7 +542,7 @@ export function Companion({
         return (
           <div className="reading-pill">
             <span className="corner-dot" aria-hidden="true" />
-            {fromBoards.reading}
+            {working.reading}
             <button className="reading-cancel" type="button" onClick={() => cancel.current?.abort()}>
               {fromBoards.cancel}
             </button>
@@ -858,41 +733,9 @@ export function Companion({
 
   return (
     <>
-      <div ref={layer} className="notes-layer">
-        {placed.map(({ note }, index) => {
-          const key = `${note.strokes.join(",")}|${note.typed.map((each) => each.id).join(",")}|${note.text}`;
-          const words = (
-            <>
-              {note.arrow ? "← " : ""}
-              {note.number !== undefined && <IssueNumber number={note.number} />}
-              {note.text}
-            </>
-          );
-          if (unfolded) {
-            return (
-              <span key={key} className="paper-note">
-                {words}
-              </span>
-            );
-          }
-          const isOpen = opened.includes(index);
-          return (
-            <button
-              key={key}
-              type="button"
-              className={isOpen ? "paper-note paper-note-open" : "note-tag"}
-              // Open, the note's own words are its name, so they are read out.
-              aria-label={isOpen ? undefined : fromBoards.noteTagLabel}
-              aria-expanded={isOpen}
-              onClick={() => setOpened(isOpen ? opened.filter((each) => each !== index) : [...opened, index])}
-            >
-              {isOpen ? words : fromBoards.noteTag}
-            </button>
-          );
-        })}
-      </div>
-      {corner.at === "idle" && placed.length > 0 && !cornerTaken && (
-        <button className="button-quiet clear-notes" type="button" onClick={clearNotes}>
+      {working.notes(unfolded)}
+      {corner.at === "idle" && working.clearNotes && !cornerTaken && (
+        <button className="button-quiet clear-notes" type="button" onClick={working.clearNotes}>
           {fromBoards.clearNotes}
         </button>
       )}

@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from "react-router";
 import type { InkViewport } from "../../../core/pkg/ink_core.js";
 import { api } from "../api";
 import { type SchemeView, useBringScheme } from "../bring/scheme";
+import type { WorkingView } from "../bring/working";
 import { InkSurface, type SurfaceMark, type Tool } from "../canvas/InkSurface";
 import { linesOf } from "../canvas/page-image";
 import {
@@ -21,9 +22,12 @@ import { drafts, firstMilestone, fromBoards } from "../copy/practice";
 import { usePageTitle } from "../page-title";
 import { dayOf, momentOf } from "../when";
 import { Companion } from "./Companion";
+import { useInkLook } from "./InkLook";
+import { PhotoWorking } from "./PhotoWorking";
 import { type Part, QuestionParts } from "./QuestionParts";
 import { SchemeLine, SchemeSaid } from "./SchemeLine";
 import type { SchemeReady } from "./Stuck";
+import { useSkip } from "./skip";
 import "./QuestionPage.css";
 
 /** The dots on the paper are this far apart at zoom 1 (docs/design.md). */
@@ -79,6 +83,12 @@ function leftHere(time: number): string {
  * scratch paper with its tools on the right. The companion's corner of the
  * paper is in Companion.tsx.
  *
+ * The header has the switch between working on screen and on paper (board:
+ * Paper), which the question remembers. On paper, the right side holds the
+ * photos of the student's working instead of the scratch paper
+ * (./PhotoWorking.tsx); what was written on screen is kept and comes back
+ * with the switch.
+ *
  * Under the photo is the strip that lists what was brought (board:
  * Practice): the question, and its mark scheme once there is one. The board
  * draws the strip as a link to the page that sorts a pile of pages, which is
@@ -94,9 +104,8 @@ function leftHere(time: number): string {
  * on here any more: it shows its working beside the mark scheme
  * (./MarkSchemePage.tsx).
  *
- * Left out because their features are not built yet: the On paper / On
- * screen switch, the formula sheet, "About this kind of question" and the
- * "=" tool.
+ * Left out because their features are not built yet: the formula sheet,
+ * "About this kind of question" and the "=" tool.
  */
 export function QuestionPage() {
   const { id = "" } = useParams();
@@ -130,6 +139,22 @@ export function QuestionPage() {
   const [skippedAt, setSkippedAt] = useState<number | null>(null);
   /** This try has ended with the whole mark scheme. */
   const [ended, setEnded] = useState(false);
+  /** Whether the student is working on this question on paper. */
+  const [onPaper, setOnPaper] = useState(false);
+  /**
+   * The photos of the working and what the companion said of them. Kept here
+   * as the page with the photos changes them, so that they are still there
+   * when the student switches to the screen and back.
+   */
+  const [working, setWorking] = useState<WorkingView>({ pages: [], look: null });
+
+  /** "On paper" or "On screen": shown at once, and kept with the question. */
+  function workOn(paper: boolean) {
+    if (paper === onPaper) return;
+    setOnPaper(paper);
+    // If it did not reach the backend the page still works; the question opens the old way next time.
+    api.questions[":id"]["on-paper"].$put({ param: { id }, json: { onPaper: paper } }).catch(() => undefined);
+  }
 
   /** Asks again for what is read in the background: the parts, and the mark scheme. */
   const refresh = useCallback(async () => {
@@ -202,6 +227,8 @@ export function QuestionPage() {
         setPaper(question.paper);
         setSkippedAt(question.skippedAt);
         setEnded(question.done?.by === "mark_scheme");
+        setOnPaper(question.onPaper);
+        setWorking(question.working);
         setState("found");
       })
       .catch(() => current && setState("failed"));
@@ -248,6 +275,17 @@ export function QuestionPage() {
         <Link className="question-back" to="/desk">
           {deskCopy.question.back}
         </Link>
+        {state === "found" && (
+          // biome-ignore lint/a11y/useSemanticElements: two buttons that are pressed or not; a fieldset would need a visible legend
+          <div className="working-on" role="group" aria-label={drafts.workingOnLabel}>
+            <button type="button" aria-pressed={onPaper} onClick={() => workOn(true)}>
+              {fromBoards.onPaper.paper}
+            </button>
+            <button type="button" aria-pressed={!onPaper} onClick={() => workOn(false)}>
+              {fromBoards.onPaper.screen}
+            </button>
+          </div>
+        )}
       </header>
       {state === "failed" && (
         <main className="question-failed">
@@ -314,33 +352,37 @@ export function QuestionPage() {
               />
             )}
           </aside>
-          {/* Keyed by question, so each one opens with its own ink and tools. */}
-          {state === "found" && (
-            <Paper
-              key={id}
-              questionId={id}
-              ceilingReached={ceilingReached}
-              parts={parts ?? NO_PARTS}
-              onCurrentPart={setCurrentPart}
-              onStartedParts={setStartedParts}
-              goToPart={goToPart}
-              scheme={
-                bring.phase.is === "read"
-                  ? "with"
-                  : bring.phase.is !== "absent" && bring.phase.is !== "none"
-                    ? "coming"
-                    : paper?.noScheme
-                      ? "said-none"
-                      : "without"
-              }
-              onAddScheme={bring.busy ? undefined : bring.add}
-              onNoSchemeForPaper={paper && !paper.noScheme ? () => void sayNoScheme(paper.id) : undefined}
-              schemeLines={schemeLines}
-              schemeWhole={schemeWhole}
-              skippedAt={skippedAt}
-              deskPath={paper ? `/papers/${paper.id}` : "/desk"}
-            />
-          )}
+          {/* Keyed by question, so each one opens with its own ink and tools, or its own photos. */}
+          {state === "found" &&
+            (() => {
+              const shared: PaperProps = {
+                questionId: id,
+                ceilingReached,
+                parts: parts ?? NO_PARTS,
+                onCurrentPart: setCurrentPart,
+                onStartedParts: setStartedParts,
+                goToPart,
+                scheme:
+                  bring.phase.is === "read"
+                    ? "with"
+                    : bring.phase.is !== "absent" && bring.phase.is !== "none"
+                      ? "coming"
+                      : paper?.noScheme
+                        ? "said-none"
+                        : "without",
+                onAddScheme: bring.busy ? undefined : bring.add,
+                onNoSchemeForPaper: paper && !paper.noScheme ? () => void sayNoScheme(paper.id) : undefined,
+                schemeLines,
+                schemeWhole,
+                skippedAt,
+                deskPath: paper ? `/papers/${paper.id}` : "/desk",
+              };
+              return onPaper ? (
+                <PhotoWorking key={`${id}:paper`} {...shared} working={working} onWorking={setWorking} />
+              ) : (
+                <Paper key={id} {...shared} />
+              );
+            })()}
         </div>
       )}
     </div>
@@ -349,7 +391,8 @@ export function QuestionPage() {
 
 const NO_PARTS: Part[] = [];
 
-interface PaperProps {
+/** What the right side of the page is given, whether the student works on screen or on paper. */
+export interface PaperProps {
   questionId: string;
   ceilingReached: boolean;
   /** The question's parts; empty while none have been read, and for a question without parts. */
@@ -415,29 +458,7 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
   // "Skip for now" (./Companion.tsx). The question is marked as skipped
   // until the student undoes that or writes on the page again.
   const { questionId } = props;
-  const [skippedAt, setSkippedAt] = useState(props.skippedAt);
-  const isSkipped = useRef(skippedAt !== null);
-  isSkipped.current = skippedAt !== null;
-  const skip = useCallback(
-    async (on: boolean) => {
-      try {
-        const route = api.questions[":id"].skip;
-        if (on) {
-          const response = await route.$post({ param: { id: questionId } });
-          if (!response.ok) return false;
-          setSkippedAt((await response.json()).skippedAt);
-        } else {
-          const response = await route.$delete({ param: { id: questionId } });
-          if (!response.ok) return false;
-          setSkippedAt(null);
-        }
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    [questionId],
-  );
+  const { skippedAt, skip, takeUp } = useSkip(questionId, props.skippedAt);
 
   /** The ink or the typing changed, here or on the surface: save it and refresh what depends on it. */
   const onChange = useCallback(() => {
@@ -445,14 +466,9 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
     setEmpty(page.isEmpty() && typed.lines.length === 0);
     setChanges((count) => count + 1);
     changed();
-    // Writing on a skipped question takes it up again. The page says so at
-    // once; if the backend did not hear, the question is still marked the
-    // next time it is opened, and the next stroke tells it again.
-    if (isSkipped.current) {
-      setSkippedAt(null);
-      void api.questions[":id"].skip.$delete({ param: { id: questionId } }).catch(() => undefined);
-    }
-  }, [page, typed, changed, questionId]);
+    // Writing on a skipped question takes it up again.
+    takeUp();
+  }, [page, typed, changed, takeUp]);
 
   const undo = useCallback(() => {
     if (!undoStep(page, typed)) return;
@@ -528,6 +544,16 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
 
   const index = parts.findIndex((part) => part.label === current);
   const nextPart = index >= 0 ? parts[index + 1]?.label : undefined;
+
+  // The page as the companion's corner looks at it, with its notes beside the lines.
+  const look = useInkLook({
+    questionId,
+    ink,
+    changes,
+    follow: followPaper,
+    redraw: redrawPaper,
+    currentPart: current,
+  });
 
   // What the surface draws. `changes` and `revision` are read so the hint goes once something is written.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page and the marks change in place; `changes` and `revision` say when
@@ -682,12 +708,9 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
       />
       <Companion
         questionId={props.questionId}
-        ink={ink}
+        working={look}
         ceilingReached={props.ceilingReached}
-        changes={changes}
-        follow={followPaper}
         cornerTaken={penCard}
-        redraw={redrawPaper}
         currentPart={current}
         nextPart={nextPart}
         onNextPart={nextPart ? () => goTo(nextPart) : undefined}

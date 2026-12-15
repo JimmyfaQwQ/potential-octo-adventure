@@ -15,9 +15,10 @@ export type LookResult =
   | { kind: "cancelled" };
 
 /**
- * Sends the page image and calls `onAnswer` with the whole answer so far
- * each time more of it arrives. Aborting `signal` is the student pressing
- * Cancel.
+ * Sends the page image, or for working on paper asks for a look at the
+ * photos that were brought, and calls `onAnswer` with the whole answer so
+ * far each time more of it arrives. Aborting `signal` is the student
+ * pressing Cancel.
  *
  * `before` goes along when the companion has looked at this page before:
  * what it said then and which lines changed since. `part` is the part of
@@ -25,7 +26,7 @@ export type LookResult =
  */
 export async function look(
   questionId: string,
-  image: Blob,
+  image: Blob | "paper",
   before: LookBefore | null,
   part: string | undefined,
   signal: AbortSignal,
@@ -33,7 +34,9 @@ export async function look(
 ): Promise<LookResult> {
   try {
     const body = new FormData();
-    body.set("page", image);
+    // Working on paper: the backend has the photos, and is asked to show the companion those.
+    if (image === "paper") body.set("paper", "1");
+    else body.set("page", image);
     if (before) body.set("before", JSON.stringify(before));
     if (part) body.set("part", part);
     const response = await fetch(`/api/questions/${questionId}/look`, { method: "POST", body, signal });

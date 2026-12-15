@@ -30,6 +30,15 @@
   --color-signed-rule: #b9892e;
   --color-signed-name: #6b4e0f;
 
+  /*
+   * Working on paper: the desk a photographed sheet lies on, and the sheet
+   * itself, which shows while the photo loads. Taken from the board
+   * PaperFeedback; design.md does not list them.
+   */
+  --color-desk: #e9e5db;
+  --color-sheet: #fbf9f3;
+  --color-sheet-border: #d9d4c7;
+
   /* Fonts: interface, the companion's sentences, handwriting */
   --font-ui: "Inter Variable", system-ui, sans-serif;
   --font-companion: "Source Serif 4 Variable", Georgia, serif;

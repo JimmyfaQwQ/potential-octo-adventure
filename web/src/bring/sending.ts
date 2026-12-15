@@ -1,7 +1,9 @@
 /**
  * Gets the pages of a paper ready and sends them, one at a time, and lets a
  * page watch how far that has got. The pages of a mark scheme go the same
- * way, to their own routes (worker/src/app/schemes.ts).
+ * way, to their own routes (worker/src/app/schemes.ts), and so do the photos
+ * of a question's working (worker/src/app/working.ts), which get their own
+ * kind of ruled copy.
  *
  * The desk starts a paper and moves on to the paper's own page at once, so
  * this work cannot belong to either page: it lives here, for as long as this
@@ -25,7 +27,18 @@
  */
 import { useSyncExternalStore } from "react";
 import { type Corners, fillsImage, flattened } from "./flatten";
-import { drawPage, isPhoto, readyPage, type Source, smallOf, type Turn, toJpeg, upright } from "./pages";
+import {
+  type BroughtPage,
+  drawPage,
+  isPhoto,
+  readyPage,
+  readyWorkingPage,
+  type Source,
+  smallOf,
+  type Turn,
+  toJpeg,
+  upright,
+} from "./pages";
 
 export interface Sending {
   total: number;
@@ -48,9 +61,18 @@ interface Kept {
   photo: boolean;
 }
 
+/** Where a set of pages goes, and how each is made ready. */
+interface Target {
+  /** Asked which way up the pages are and where their corners are. */
+  turns: string;
+  /** Where page `number` of the set, counted from 1, is put. */
+  page: (number: number) => string;
+  /** Makes an upright page ready to send, with the ruled copy its reader needs. */
+  ready: (page: HTMLCanvasElement) => Promise<BroughtPage>;
+}
+
 interface Entry {
-  /** Where the pages go: "/api/papers" or "/api/schemes". */
-  base: string;
+  target: Target;
   kept: Map<number, Kept>;
   state: Sending;
 }
@@ -66,7 +88,7 @@ function update(id: string, change: (state: Sending) => Sending) {
 }
 
 /** Draws every page once, and asks which way up each one is. */
-async function prepare(base: string, id: string, sources: Source[], total: number, kept: Map<number, Kept>) {
+async function prepare(target: Target, sources: Source[], total: number, kept: Map<number, Kept>) {
   const form = new FormData();
   for (let number = 1; number <= total; number++) {
     try {
@@ -85,7 +107,7 @@ async function prepare(base: string, id: string, sources: Source[], total: numbe
   if (kept.size === 0) return;
   try {
     // The body is a form with files, so this call does not go through the typed client.
-    const response = await fetch(`${base}/${id}/turns`, { method: "POST", body: form });
+    const response = await fetch(target.turns, { method: "POST", body: form });
     if (!response.ok) return;
     const { pages } = (await response.json()) as {
       pages: Record<string, { turn: Turn; corners: Corners | null }>;
@@ -102,7 +124,7 @@ async function prepare(base: string, id: string, sources: Source[], total: numbe
   }
 }
 
-async function sendOne(base: string, id: string, kept: Map<number, Kept>, number: number): Promise<boolean> {
+async function sendOne(target: Target, kept: Map<number, Kept>, number: number): Promise<boolean> {
   const from = kept.get(number);
   if (!from) return false;
   try {
@@ -114,14 +136,14 @@ async function sendOne(base: string, id: string, kept: Map<number, Kept>, number
     bitmap.close();
     // Flat first, by the corners as they lie in the photo; then upright.
     const flat = from.corners ? flattened(canvas, from.corners) : canvas;
-    const page = await readyPage(upright(flat, from.turn));
+    const page = await target.ready(upright(flat, from.turn));
     const form = new FormData();
     // A page that needed nothing goes as the JPEG already made, not encoded a second time.
     form.set("page", from.turn === 0 && !from.corners ? from.page : page.page, "page.jpg");
     form.set("ruled", page.ruled, "ruled.jpg");
     form.set("width", String(page.width));
     form.set("height", String(page.height));
-    const response = await fetch(`${base}/${id}/pages/${number}`, { method: "PUT", body: form });
+    const response = await fetch(target.page(number), { method: "PUT", body: form });
     return response.ok;
   } catch {
     return false;
@@ -137,7 +159,7 @@ async function run(id: string, numbers: number[]) {
       current: number,
       failed: state.failed.filter((page) => page !== number),
     }));
-    const ok = await sendOne(entry.base, id, entry.kept, number);
+    const ok = await sendOne(entry.target, entry.kept, number);
     update(id, (state) =>
       ok
         ? { ...state, arrived: [...state.arrived, number] }
@@ -149,22 +171,47 @@ async function run(id: string, numbers: number[]) {
   if (entry.state.arrived.length === entry.state.total) entry.kept.clear();
 }
 
-/**
- * Starts getting ready and sending every page of a paper that was just
- * created, or with `base` "/api/schemes" of a mark scheme.
- */
-export function startSending(id: string, sources: Source[], base = "/api/papers") {
+function start(id: string, sources: Source[], target: Target) {
   const total = sources.reduce((sum, source) => sum + source.pages, 0);
   const kept = new Map<number, Kept>();
-  papers.set(id, { base, kept, state: { total, preparing: true, arrived: [], failed: [], current: null } });
+  papers.set(id, { target, kept, state: { total, preparing: true, arrived: [], failed: [], current: null } });
   void (async () => {
-    await prepare(base, id, sources, total, kept);
+    await prepare(target, sources, total, kept);
     update(id, (state) => ({ ...state, preparing: false }));
     await run(
       id,
       Array.from({ length: total }, (_, index) => index + 1),
     );
   })();
+}
+
+/**
+ * Starts getting ready and sending every page of a paper that was just
+ * created, or with `base` "/api/schemes" of a mark scheme.
+ */
+export function startSending(id: string, sources: Source[], base = "/api/papers") {
+  start(id, sources, {
+    turns: `${base}/${id}/turns`,
+    page: (number) => `${base}/${id}/pages/${number}`,
+    ready: readyPage,
+  });
+}
+
+/** What `useSending` is asked for to watch the photos of a question's working go out. */
+export const workingSendingId = (questionId: string) => `working:${questionId}`;
+
+/**
+ * Starts getting ready and sending photos of a question's working. `first`
+ * is the place the first of them takes among the question's pages: 1 when
+ * they replace what was there, otherwise the place after the last.
+ */
+export function startSendingWorking(questionId: string, sources: Source[], first: number) {
+  const base = `/api/questions/${questionId}/working`;
+  start(workingSendingId(questionId), sources, {
+    turns: `${base}/turns`,
+    page: (number) => `${base}/pages/${first + number - 1}`,
+    ready: readyWorkingPage,
+  });
 }
 
 /** "Send them again": the pages that did not arrive, in order. */

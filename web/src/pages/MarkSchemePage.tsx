@@ -7,7 +7,7 @@ import { measured } from "../canvas/typed";
 import { useInkPage } from "../canvas/useInkPage";
 import { SiteNote } from "../components/SiteNote";
 import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
-import { fromBoards } from "../copy/practice";
+import { drafts, fromBoards } from "../copy/practice";
 import { usePageTitle } from "../page-title";
 import { momentOf } from "../when";
 import { FIRST_MARK_Y } from "./QuestionPage";
@@ -19,6 +19,7 @@ import "./MarkSchemePage.css";
  * 草稿与评分标准并排显示"). On the left their working as they left it, no longer
  * written on; on the right their mark scheme "as you uploaded it": the
  * stretches of their own pages that mark this question, not a copy of them.
+ * A question that was being worked on paper shows the photos of the working.
  *
  * A question whose try has not ended has no such page: it goes back to the
  * page where it is worked on, so the mark scheme is only laid open by the
@@ -38,6 +39,8 @@ export function MarkSchemePage() {
   /** The labels of the question's parts, to mark where each starts in the working. */
   const [parts, setParts] = useState<string[]>([]);
   const [strips, setStrips] = useState<ShownStrip[]>([]);
+  /** For a question that was worked on paper: the photos of the working, as page number and arrival time. */
+  const [photos, setPhotos] = useState<{ number: number; at: number }[]>([]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is how "Try again" asks once more
   useEffect(() => {
@@ -57,6 +60,7 @@ export function MarkSchemePage() {
       setStrips(shown.ok ? (await shown.json()).strips : []);
       setCreatedAt(question.createdAt);
       setParts((question.parts ?? []).map((part) => part.label));
+      setPhotos(question.onPaper ? question.working.pages : []);
       setState("found");
     })().catch(() => current && setState("failed"));
     return () => {
@@ -101,7 +105,18 @@ export function MarkSchemePage() {
             <h1 className="scheme-view-heading" id="scheme-view-working">
               {markSchemeView.working}
             </h1>
-            <Working questionId={id} parts={parts} />
+            {photos.length > 0 ? (
+              photos.map((photo) => (
+                <img
+                  key={photo.number}
+                  className="scheme-view-picture scheme-view-photo"
+                  src={`/api/questions/${id}/working/pages/${photo.number}?v=${photo.at}`}
+                  alt={drafts.photoAlt(photo.number)}
+                />
+              ))
+            ) : (
+              <Working questionId={id} parts={parts} />
+            )}
           </section>
           <section className="scheme-view-scheme" aria-label={markSchemeView.schemeLabel}>
             <h2 className="scheme-view-heading">{markSchemeView.scheme}</h2>

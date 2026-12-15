@@ -145,6 +145,23 @@ export const fromBoards = {
     text: "With it I can point at exact lines of the mark scheme. Without it I go by the physics.",
     add: "Add it",
   },
+  /**
+   * Boards: Paper, PaperPair, PaperReading and PaperFeedback: working on
+   * paper, with a phone as the camera. `write`, `uploadInstead`, `retake`
+   * and `addPage` are not shown as they are here while no phone can be
+   * paired: see `fourthStep`.
+   */
+  onPaper: {
+    paper: "On paper",
+    screen: "On screen",
+    write:
+      "Write on your paper. When you want me to look, photograph it with your phone. Unfinished is fine.",
+    uploadInstead: "Upload a photo from this laptop instead",
+    retake: "Retake on your phone",
+    addPage: "Add a page on your phone",
+    /** Board: PaperReading. */
+    reading: "Reading your page",
+  },
   /** Board: ReadFail. Its first sentence is replaced: see `changedFromBoards`. */
   readFail: {
     original: "I couldn't finish reading that.",
@@ -185,8 +202,32 @@ export const firstMilestone = {
   selectHint: "to move something",
 } as const;
 
+/**
+ * What the page says about working on paper while a phone cannot be paired
+ * as the camera. Step four brings the photos in from the question's own
+ * page; the phone was set aside (docs/milestones.md, PROGRESS.md). The
+ * boards' sentences all speak of the phone, so each is cut down to what can
+ * be done now (docs/decisions.md, "文案").
+ *
+ * TO REVERT: when a phone can be paired, delete this block and use
+ * `fromBoards.onPaper`. PROGRESS.md lists every sentence changed this way.
+ */
+export const fourthStep = {
+  write: "Write on your paper. When you want me to look, upload a photo of it. Unfinished is fine.",
+  upload: "Upload a photo",
+  retake: "Retake",
+  addPage: "Add a page",
+} as const;
+
 /** Not drawn on any board; a first draft waiting for review. */
 export const drafts = {
+  /** What a screen reader calls the switch between working on paper and on screen. Never shown. */
+  workingOnLabel: "Where you are working",
+  /** What a screen reader calls the photographed working, and each photo of it. Never shown. */
+  photosLabel: "Your working on paper",
+  photoAlt: (page: number) => `Page ${page} of your working`,
+  /** More photos than one question's working can hold (a number in the config). Said by the site. */
+  workingFull: (limit: number) => `A question's working can be up to ${limit} pages.`,
   /** The button beside selected ink. */
   deleteSelection: "Delete",
   /** What a screen reader calls the box a line is typed into. Never shown. */

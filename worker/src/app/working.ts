@@ -100,7 +100,13 @@ export function createWorkingRoutes(deps: WorkingDeps) {
 
           const kept = replace ? 0 : await pageCount(id);
           const room = limits.maxWorkingPages - kept;
-          if (pages > room) return c.json({ error: "too_many_pages" as const, max: room }, 413);
+          // `limit` is what a question may hold, for the site to say; `max` is how many more would fit now.
+          if (pages > room) {
+            return c.json(
+              { error: "too_many_pages" as const, max: room, limit: limits.maxWorkingPages },
+              413,
+            );
+          }
           const taken = await takePages(db, user, pages, limits, now);
           if (taken === "too_many_pages") {
             return c.json({ error: "too_many_pages" as const, max: limits.maxPagesPerUpload }, 413);
