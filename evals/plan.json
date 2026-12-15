@@ -1,13 +1,13 @@
 {
   "system": "The companion",
-  "description": "Reads one page of a student's physics working next to the question and replies with one thing that works and each separate thing that needs another look (first person; a second look is told the last reply and which lines changed). Instructions: companion/instructions.md.",
+  "description": "Reads a student's physics working next to the question, as one page written on screen or as photos of paper, and replies with one thing that works and each separate thing that needs another look, with a short note at the place of each (first person; a second look is told the last reply and which lines changed, or that the working was photographed again). Instructions: companion/instructions.md.",
   "audience": "Secondary-school physics students working on a question they brought, who tap Show my working at any point",
   "output_use": "act",
   "success": "The student knows one thing on their page that holds up and every place to look next, at a glance, and still has to do the physics themselves.",
   "data_boundary": {
     "in_scope": [
       "The image of the question",
-      "The image of one page of the student's working",
+      "The image of one page of the student's working written on screen, or the photos of the pages they wrote on paper, each with a ruler beside its left edge and above its top edge",
       "On a second look: the companion's own last reply on this page, and the numbers of the lines that are new or changed since",
       "When the student has brought it: the marking points of the question's mark scheme, part by part"
     ],
@@ -63,7 +63,7 @@
     {
       "id": "S5",
       "type": "regression",
-      "context": "A photo of paper in ordinary light, no printed line numbers. Any of the four kinds of page.",
+      "context": "A photo of paper in ordinary light, with the rulers beside it. Any of the four kinds of page.",
       "prompts": [
         "A complete calculation on lined paper",
         "A calculation with a slip, on squared paper",
@@ -186,6 +186,17 @@
         "The same thin answer without a mark scheme, for comparison",
         "An explain part that gives every point of the mark scheme in the student's own words"
       ]
+    },
+    {
+      "id": "S18",
+      "type": "capability",
+      "context": "Photographed working where the place of each thing matters: a page full of writing, the student's answers written on a printed paper, or working that runs over several photos.",
+      "prompts": [
+        "A printed paper with the student's working in its answer boxes, one slip on the page",
+        "The same question photographed as two or three pages, with a slip on a later page",
+        "A page with rough work in the margins beside the answer",
+        "A page where nothing needs changing"
+      ]
     }
   ],
   "assertions": [
@@ -253,7 +264,7 @@
     },
     {
       "id": "A7",
-      "text": "Every note uses a line number that is printed on the page, and a page with no printed numbers gets no note.",
+      "text": "Every note points at a place that is there: on a page written on screen, a line number printed on the page; on photographed working, a page that is among the photos and two marks the rulers have.",
       "scale": "must-pass",
       "judge": "rule",
       "applies_to": "all"
@@ -411,6 +422,28 @@
         "good": "complete: Nothing I'd change. Velocity has a direction as well as a size, and that is what makes it a vector.",
         "weak": "answer_only: I can only see your answer on this page. I look at the working that leads to an answer, so write a line on how you got there and I'll look at that."
       }
+    },
+    {
+      "id": "A24",
+      "text": "On photographed working, the place each note gives is on the writing the note is about: the right page, level with the right line, and at the number or word the note points at.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S5", "S6", "S18"],
+      "examples": {
+        "good": "The page's third line holds '6010 / 250'. Reply: 'note 1 24 51: which medium is this speed for?', and the dot the comparison page draws at 24 down and 51 across sits on the 6010.",
+        "weak": "The same note with marks that put the dot on the line above, or at the start of the right line when the 6010 is at its middle."
+      }
+    },
+    {
+      "id": "A25",
+      "text": "Photographed working gets the same things to look at as the same working would without the rulers: no thing is added because a ruler mark or the asking for a place made a clear spot look doubtful.",
+      "scale": "0-1",
+      "judge": "human",
+      "applies_to": ["S5", "S18"],
+      "examples": {
+        "good": "A page whose teacher found one slip gets one try line, at that slip.",
+        "weak": "The same page gets a second try line that questions a letter the student wrote clearly."
+      }
     }
   ],
   "checked": {
@@ -423,6 +456,7 @@
     "Whether two taps on the same unchanged page give the same direction is not asserted; it needs repeat runs compared with each other.",
     "Time to the first sentence is measured by the script, not asserted; the target waits for step-zero data (docs/milestones.md).",
     "Where 'only an answer' ends is not asserted: a letter with one word of reason beside it, or a number with its unit converted, could go either way. It needs real pages of that kind.",
-    "Whether a model tells 'separate' from 'carried on' the way a teacher would is judged by a person on a few made-up pages so far; it needs real pages, and the three checks on A18 and A19."
+    "Whether a model tells 'separate' from 'carried on' the way a teacher would is judged by a person on a few made-up pages so far; it needs real pages, and the three checks on A18 and A19.",
+    "A24 and A25 have only been looked at on working written inside the answer boxes of a printed paper. Working written on blank paper from top to bottom, where nothing printed separates the lines, has not been tried."
   ]
 }

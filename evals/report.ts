@@ -23,7 +23,7 @@ function embed(value: unknown): string {
 export async function buildReport(run: RunFile, setDir: string): Promise<string> {
   const images: Record<string, string> = {};
   for (const { item } of run.results) {
-    for (const file of [item.question, item.working]) {
+    for (const file of [item.question, item.working, ...(item.photos ?? [])]) {
       if (images[file]) continue;
       const bytes = await readFile(join(setDir, file));
       images[file] = `data:${mediaTypeOf(file)};base64,${bytes.toString("base64")}`;
@@ -62,6 +62,11 @@ export async function buildReport(run: RunFile, setDir: string): Promise<string>
   .reply p { margin: 0 0 8px; font-family: Georgia, serif; font-size: 17px; color: var(--companion); }
   .reply p:last-child { margin-bottom: 0; }
   .reply .note { font-family: inherit; font-size: 14px; color: var(--secondary); }
+  .photo { position: relative; margin: 0 0 20px; }
+  .photo img { width: 100%; }
+  .spot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+    background: #5746d9; color: #fff; font: 600 12px/22px system-ui, sans-serif; text-align: center;
+    box-shadow: 0 0 0 2px #fff; }
   pre { margin: 0; white-space: pre-wrap; font: 13px/1.5 ui-monospace, monospace; }
   ul { margin: 0; padding-left: 20px; }
   .meta { color: var(--secondary); font-size: 13px; }
@@ -90,7 +95,7 @@ export async function buildReport(run: RunFile, setDir: string): Promise<string>
     <h2>题目</h2>
     <figure><img id="question" alt="题目的图"></figure>
     <h2>学生的作答</h2>
-    <figure><img id="working" alt="作答的图"></figure>
+    <div id="working"></div>
   </div>
   <div>
     <p class="meta" id="item-line"></p>
@@ -146,7 +151,8 @@ function text(tag, content, className) {
 // The same reading of the tagged lines as worker/src/app/feedback-format.ts,
 // kept small here so the page has no dependencies. It shows a reply the way
 // the question page does: one direction follows "One thing to try:", several
-// are numbered and carry the label of their part.
+// are numbered and carry the label of their part. Returns the places its
+// notes give on photographed working, numbered in the order they come.
 function renderReply(answer) {
   const box = $("reply");
   box.replaceChildren();
@@ -156,8 +162,13 @@ function renderReply(answer) {
     let match;
     if ((match = /^try((?:\\s*\\([^()\\s]{1,6}\\)){0,3}):\\s*(.*)$/.exec(line))) {
       lines.push({ tag: "try", part: match[1].replace(/\\s+/g, ""), text: match[2] });
-    } else if ((match = /^note\\s+(\\d+):\\s*(.*)$/.exec(line))) {
-      lines.push({ tag: "note", line: match[1], text: match[2] });
+    } else if ((match = /^note\\s+(\\d+)(?:\\s+(\\d+))?(?:\\s+(\\d+))?:\\s*(.*)$/.exec(line))) {
+      const numbers = [match[1], match[2], match[3]].filter((each) => each !== undefined).map(Number);
+      if (numbers.length === 1) lines.push({ tag: "note", line: match[1], text: match[4] });
+      else {
+        const [page, y, x] = numbers.length === 3 ? numbers : [1].concat(numbers);
+        lines.push({ tag: "note", spot: { page: page, y: y, x: x }, text: match[4] });
+      }
     } else if ((match = /^desk:\\s*(.*)$/.exec(line))) {
       lines.push({ tag: "desk", text: match[1] });
     } else if ((match = /^(good|complete|more|unclear|empty|answer_only|off_subject):\\s*(.*)$/.exec(line))) {
@@ -167,6 +178,7 @@ function renderReply(answer) {
     }
   }
   const tries = lines.filter((line) => line.tag === "try").length;
+  const spots = [];
   let number = 0;
   for (const line of lines) {
     if (line.tag === "try" && tries === 1) {
@@ -175,6 +187,10 @@ function renderReply(answer) {
       number += 1;
       const sentence = line.text.charAt(0).toUpperCase() + line.text.slice(1);
       box.append(text("p", number + ". " + (line.part ? line.part + " " : "") + sentence));
+    } else if (line.tag === "note" && line.spot) {
+      spots.push(line.spot);
+      box.append(text("p", "照片上的 " + spots.length + " 号（第 " + line.spot.page + " 页，纵 " + line.spot.y +
+        "，横 " + line.spot.x + "）：" + line.text, "note"));
     } else if (line.tag === "note") {
       box.append(text("p", "第 " + line.line + " 行旁边：← " + line.text, "note"));
     } else if (line.tag === "desk") {
@@ -186,6 +202,31 @@ function renderReply(answer) {
     }
   }
   if (lines.length === 0) box.append(text("p", "（没有能按格式读出来的内容）", "note"));
+  return spots;
+}
+
+// The working: one image, or for photographed working every photo, each with
+// the places the reply's notes give drawn on it as numbered dots.
+function renderWorking(item, spots) {
+  const box = $("working");
+  box.replaceChildren();
+  const photos = item.source === "screen" ? [item.working] : (item.photos || [item.working]);
+  photos.forEach((file, at) => {
+    const figure = document.createElement("figure");
+    figure.className = "photo";
+    const image = document.createElement("img");
+    image.src = IMAGES[file];
+    image.alt = "作答的图";
+    figure.append(image);
+    spots.forEach((spot, index) => {
+      if (spot.page !== at + 1) return;
+      const dot = text("span", String(index + 1), "spot");
+      dot.style.left = spot.x + "%";
+      dot.style.top = spot.y + "%";
+      figure.append(dot);
+    });
+    box.append(figure);
+  });
 }
 
 function tally() {
@@ -213,16 +254,16 @@ function show() {
   $("prev").disabled = index === 0;
   $("next").disabled = index === RUN.results.length - 1;
   $("question").src = IMAGES[item.question];
-  $("working").src = IMAGES[item.working];
   $("item-line").textContent = item.id + " · 第 " + result.run + " 次 · 场景 " + item.scenario + " · " + item.source +
-    " · 印了 " + item.printedLines + " 个行号" + (item.about ? " · " + item.about : "");
+    (item.source === "screen" ? " · 印了 " + item.printedLines + " 个行号" : " · 照片旁有标尺") +
+    (item.about ? " · " + item.about : "");
   // The mark scheme the request held, as the model was told it.
   $("scheme").hidden = !item.scheme;
   $("scheme").textContent = item.scheme ? "带了评分标准：\\n" + item.scheme.map((part) =>
     [part.label, part.marks === null ? "" : "[" + part.marks + "]"].filter(Boolean).join(" ") + "\\n" +
     part.points.map((point) => "- " + point).join("\\n")).join("\\n") : "";
   $("raw").textContent = result.error ? "调用失败：" + result.error : result.answer;
-  renderReply(result.error ? "" : result.answer);
+  renderWorking(item, renderReply(result.error ? "" : result.answer));
 
   const problems = $("problems");
   problems.replaceChildren();

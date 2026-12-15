@@ -15,20 +15,31 @@ export interface ManifestItem {
   scenario: string;
   /** File name of the question image, relative to the set folder. */
   question: string;
-  /** File name of the image of one page of working. */
+  /** File name of the image of one page of working. For working of several photos, the first. */
   working: string;
+  /**
+   * For working that was photographed on more than one page: the photos, in
+   * order. Left out, the one photo is `working`.
+   */
+  photos?: string[];
   /** Where the page came from. */
   source: "photo" | "tablet" | "screen";
   /**
    * How many numbered lines are printed in the margin of the working image.
-   * 0 for photos and for tablet exports, which have none.
+   * 0 for photos and for tablet exports, which have none: the website draws
+   * rulers beside those, and the scripts send the copy with the rulers
+   * (evals/photos/rule.py).
    */
   printedLines: number;
   /**
    * For a second look: the companion's last reply on this page and what
    * changed since, as the website would send them (worker/src/app/look.ts).
+   * For photographed working the website only knows that it was photographed
+   * again.
    */
-  before?: { answer: string; changed: number[]; removed: boolean };
+  before?:
+    | { answer: string; changed: number[]; removed: boolean }
+    | { answer: string; photographedAgain: true };
   /**
    * The question's parts as the website would have read them, and the part
    * the student is on (worker/src/app/look.ts). Left out for a question whose
@@ -67,6 +78,19 @@ export function mediaTypeOf(file: string): MediaType {
   return type;
 }
 
+/**
+ * The photos of an item's working, in order; none for a page written on
+ * screen. An export from a note-taking app is brought the way a photo is.
+ */
+export function photosOf(item: ManifestItem): string[] {
+  return item.source === "screen" ? [] : (item.photos ?? [item.working]);
+}
+
+/** The copy of a photo the companion is shown, with the rulers beside it (evals/photos/rule.py). */
+export function ruledOf(file: string): string {
+  return `${file.slice(0, file.length - extname(file).length)}-ruled.jpg`;
+}
+
 export async function readManifest(setDir: string): Promise<Manifest> {
   const path = join(setDir, "manifest.json");
   const manifest = JSON.parse(await readFile(path, "utf8")) as Manifest;
@@ -88,7 +112,11 @@ export async function readManifest(setDir: string): Promise<Manifest> {
     seen.add(item.id);
     mediaTypeOf(item.question);
     mediaTypeOf(item.working);
-    if (item.before !== undefined && readLookBefore(item.before) === null) {
+    for (const photo of item.photos ?? []) mediaTypeOf(photo);
+    // What the companion said last time is checked the same way for both kinds of second look.
+    const said = item.before && "photographedAgain" in item.before;
+    const before = said ? { answer: item.before?.answer, changed: [], removed: false } : item.before;
+    if (item.before !== undefined && readLookBefore(before) === null) {
       throw new Error(`${path}: "${item.id}" has a "before" the website would not accept.`);
     }
   }

@@ -17,7 +17,7 @@ import { DEFAULT_REASONING, selectModel } from "worker/src/adapters/model/index"
 import { checkFeedback, parseFeedback, shapeOf } from "worker/src/app/feedback-format";
 import { lookRequest, readLookBefore } from "worker/src/app/look";
 import { loadConfig } from "worker/src/config";
-import { type ManifestItem, mediaTypeOf, readManifest } from "./manifest";
+import { type ManifestItem, mediaTypeOf, photosOf, readManifest, ruledOf } from "./manifest";
 import { buildReport } from "./report";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -99,11 +99,31 @@ async function main() {
 
   for (const item of items) {
     // Built by the same function the website uses, so the evals measure what students get.
+    // Photographed working goes as the website sends it: every photo, each with its rulers.
+    const photos = photosOf(item);
+    for (const photo of photos) {
+      if (!existsSync(join(setDir, ruledOf(photo)))) {
+        throw new Error(
+          `${ruledOf(photo)} is missing. Make it with evals/photos/rule.py (see evals/README.md).`,
+        );
+      }
+    }
+    const working =
+      photos.length > 0
+        ? {
+            photos: await Promise.all(
+              photos.map(async (photo) => ({
+                mediaType: "image/jpeg" as const,
+                data: await readFile(join(setDir, ruledOf(photo))),
+              })),
+            ),
+          }
+        : { mediaType: mediaTypeOf(item.working), data: await readFile(join(setDir, item.working)) };
     const request = lookRequest(
       system,
       { mediaType: mediaTypeOf(item.question), data: await readFile(join(setDir, item.question)) },
-      { mediaType: mediaTypeOf(item.working), data: await readFile(join(setDir, item.working)) },
-      readLookBefore(item.before),
+      working,
+      item.before && "photographedAgain" in item.before ? item.before : readLookBefore(item.before),
       item.parts ? { parts: item.parts, current: item.current ?? null } : null,
       item.scheme ?? null,
     );
@@ -144,7 +164,10 @@ async function main() {
           }
         }
         result.shape = shapeOf(parseFeedback(result.answer));
-        result.problems = checkFeedback(result.answer, item.printedLines);
+        result.problems = checkFeedback(
+          result.answer,
+          photos.length > 0 ? { photos: photos.length } : item.printedLines,
+        );
       } catch (error) {
         result.error = error instanceof Error ? error.message : String(error);
       }
