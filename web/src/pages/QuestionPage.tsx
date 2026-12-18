@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import type { InkViewport } from "../../../core/pkg/ink_core.js";
 import { api } from "../api";
@@ -33,6 +33,8 @@ import type { SchemeReady } from "./Stuck";
 import { useSkip } from "./skip";
 import "./QuestionPage.css";
 
+/** The space above the first thing in the question's column (QuestionPage.css, `.question-aside`). */
+const COLUMN_PADDING = 24;
 /** The dots on the paper are this far apart at zoom 1 (docs/design.md). */
 const DOT_GRID = 24;
 const HINT_SEEN = "tools-hint-seen";
@@ -114,7 +116,9 @@ function leftHere(time: number): string {
  * when the student first writes on it, brings a photo for it or asks the
  * companion or the Stuck menu for something, and not before. The try before
  * the one on the page is put away under the question, one press from being
- * laid beside the paper (./PutAwayTry.tsx).
+ * shown there, beside the paper (./PutAwayTry.tsx). The board lays it over
+ * the top right of the paper; it is in the question's column so that
+ * nothing the student is writing is covered (docs/decisions.md, 2026-12-18).
  *
  * Left out because their features are not built yet: the formula sheet,
  * "About this kind of question" and the "=" tool.
@@ -164,6 +168,29 @@ export function QuestionPage() {
   const [earlier, setEarlier] = useState<PutAwayTry | null>(null);
   /** The student has asked to see it ("Show"). */
   const [peeking, setPeeking] = useState(false);
+  // Shown, it comes into view: under a tall question it is below what the column
+  // shows. Its picture is drawn a moment after the card itself, so the column
+  // follows the card while it grows to its height, and then lets go.
+  const peek = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const card = peek.current;
+    if (!peeking || !card) return;
+    // Only the question's column moves: asking the card itself to come into view would move the whole page too.
+    const bring = () => {
+      const column = aside.current;
+      if (!column) return;
+      const down = card.getBoundingClientRect().top - column.getBoundingClientRect().top;
+      column.scrollTo({ top: column.scrollTop + down - COLUMN_PADDING, behavior: "smooth" });
+    };
+    bring();
+    const observer = new ResizeObserver(bring);
+    observer.observe(card);
+    const settled = window.setTimeout(() => observer.disconnect(), 800);
+    return () => {
+      window.clearTimeout(settled);
+      observer.disconnect();
+    };
+  }, [peeking]);
   /** Reading the whole mark scheme on this try would bring the question back to the desk in a few days. */
   const [wouldComeBack, setWouldComeBack] = useState(false);
   /** "On paper" or "On screen" as chosen on a clean page, to be kept with the try once it is started. */
@@ -438,6 +465,18 @@ export function QuestionPage() {
                   </button>
                 </div>
               )}
+              {/* Board: PracticeRedoPeek. Shown, it takes the place of the line that said it was hidden. */}
+              {state === "found" && !finished && earlier && peeking && (
+                <section className="try-peek" aria-label={tryName(earlier.endedAt)} ref={peek}>
+                  <div className="try-peek-head">
+                    <h2 className="try-peek-title">{tryName(earlier.endedAt)}</h2>
+                    <button className="try-toggle" type="button" onClick={() => setPeeking(false)}>
+                      {fromBoards.again.hide}
+                    </button>
+                  </div>
+                  <TryShown shown={earlier} picture={earlierPicture} layout="card" />
+                </section>
+              )}
               {state === "found" && (
                 <div className="question-brought">
                   <span className="question-brought-title">{fromBoards.brought.title}</span>
@@ -517,20 +556,8 @@ export function QuestionPage() {
                     earlier && !earlier.onPaper && typeof earlierPicture === "object"
                       ? { page: earlierPicture.blob, said: earlierPicture.said }
                       : undefined,
-                  // With the earlier try already laid beside the working, there is nothing more to open.
+                  // With the earlier try already shown beside the working, there is nothing more to open.
                   onSeeBoth: earlier && !peeking ? () => setPeeking(true) : undefined,
-                  peek:
-                    earlier && peeking ? (
-                      <aside className="try-peek" aria-label={tryName(earlier.endedAt)}>
-                        <div className="try-peek-head">
-                          <h2 className="try-peek-title">{tryName(earlier.endedAt)}</h2>
-                          <button className="try-toggle" type="button" onClick={() => setPeeking(false)}>
-                            {fromBoards.again.hide}
-                          </button>
-                        </div>
-                        <TryShown shown={earlier} picture={earlierPicture} layout="card" />
-                      </aside>
-                    ) : undefined,
                 };
                 const key = `${id}:${tryOnPage.number}`;
                 return onPaper ? (
@@ -613,8 +640,6 @@ export interface PaperProps {
   begin?: () => Promise<boolean>;
   /** Where "Start on a clean page instead" goes. */
   cleanPagePath: string;
-  /** The try before this one, when the student has asked to see it: a card that lies over the working. */
-  peek?: ReactNode;
   /** The try before this one, when it was written on screen: its page, for the companion to set this try against. */
   earlierForLook?: EarlierForLook;
   /** Lays the try before this one beside the working ("See both tries"), when there is one. */
@@ -910,7 +935,6 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
           </button>
         }
       />
-      {props.peek}
       <Companion
         questionId={props.questionId}
         working={look}

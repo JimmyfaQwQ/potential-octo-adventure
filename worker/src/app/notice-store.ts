@@ -156,15 +156,31 @@ const lastSeen = (stored: Stored) =>
   Math.max(0, ...stored.evidence.filter((entry) => entry.kind === "seen").map((entry) => entry.at));
 
 /**
- * The observations the student is shown: those seen in enough questions and
- * seen recently enough, each with whether it is fading.
+ * The observations seen in enough questions to be called a habit, and seen
+ * recently enough, each with whether it is fading. These head the student's
+ * page, and they are what the companion is told of on a new try
+ * (./questions.ts).
  */
 export function shownOf(stored: Stored[], noticing: Config["noticing"], now: Date): Observation[] {
+  return listed(stored, noticing, now).filter((each) => each.questions >= noticing.shownFromQuestions);
+}
+
+/**
+ * The observations seen in fewer questions than that. The student reads
+ * these too, in a part of the page that says so: everything that is kept
+ * can be read, called wrong and deleted (docs/decisions.md, 2026-12-18).
+ */
+export function earlyOf(stored: Stored[], noticing: Config["noticing"], now: Date): Observation[] {
+  return listed(stored, noticing, now).filter((each) => each.questions < noticing.shownFromQuestions);
+}
+
+/** Every observation that has been seen somewhere and not run out, with whether it is fading. */
+function listed(stored: Stored[], noticing: Config["noticing"], now: Date): Observation[] {
   const time = now.getTime();
   return stored.flatMap((observation) => {
     const questions = seenIn(observation).size;
     const since = time - lastSeen(observation);
-    if (questions < noticing.shownFromQuestions || since >= noticing.goesAfterDays * DAY_MS) return [];
+    if (questions === 0 || since >= noticing.goesAfterDays * DAY_MS) return [];
     return [{ ...observation, questions, fading: since >= noticing.fadesAfterDays * DAY_MS }];
   });
 }

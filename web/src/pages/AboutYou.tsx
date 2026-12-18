@@ -15,9 +15,12 @@ import "./You.css";
  * say it is wrong ("Not right"), and a way to delete the lot (docs/spec.md,
  * "Profile").
  *
- * An observation is listed once it has been seen in two questions. "Not
- * right" takes it down at once, with its evidence; seen again later, it is
- * gathered from nothing (docs/decisions.md, "伴侣对学生的了解").
+ * What it has seen in two questions or more is under "Things I've noticed".
+ * What it has seen in one question only is kept too, and so it is listed
+ * too, in a quieter part of its own that says it is early: the page says
+ * "All of it", and the student can call any line wrong (docs/decisions.md,
+ * 2026-12-18). "Not right" takes a line down at once, with its evidence;
+ * seen again later, it is gathered from nothing.
  *
  * The board does not draw what "Why?" opens. Here it opens, under the line,
  * the tries the line comes from: the question, the day, and the few words
@@ -49,12 +52,84 @@ interface Observation {
 type Known =
   | { state: "loading" }
   | { state: "failed" }
-  | { state: "open"; remembers: boolean | null; observations: Observation[] };
+  | { state: "open"; remembers: boolean | null; observations: Observation[]; early: Observation[] };
 
 /** The month an observation was last seen in, for a line that is fading: "October". */
 function lastSeenMonth(observation: Observation): string {
   const seen = observation.evidence.filter((entry) => entry.kind === "seen").map((entry) => entry.at);
   return new Date(Math.max(...seen)).toLocaleDateString("en-GB", { month: "long" });
+}
+
+/** The lines of one part of the page, each with "Why?" and "Not right". */
+function Lines({
+  lines,
+  early,
+  open,
+  onToggle,
+  onNotRight,
+}: {
+  lines: Observation[];
+  /** These have been seen in fewer questions than make a habit: they are drawn quieter and say so. */
+  early: boolean;
+  /** The lines whose "Why?" is open. */
+  open: readonly string[];
+  onToggle: (id: string) => void;
+  onNotRight: (id: string) => void;
+}) {
+  const { about } = fromBoards;
+  return (
+    <ul className="you-list">
+      {lines.map((observation) => {
+        const shown = open.includes(observation.id);
+        return (
+          <li className="you-row" key={observation.id}>
+            <div className="you-row-words">
+              <p className={early || observation.fading ? "you-line you-line-fading" : "you-line"}>
+                {observation.text}
+              </p>
+              <p className="you-from">
+                {early
+                  ? about.early(observation.questions)
+                  : observation.fading
+                    ? about.fading(observation.questions, lastSeenMonth(observation))
+                    : about.from(observation.questions)}
+              </p>
+            </div>
+            <div className="you-row-actions">
+              <button
+                className="you-why"
+                type="button"
+                aria-expanded={shown}
+                aria-controls={`why-${observation.id}`}
+                onClick={() => onToggle(observation.id)}
+              >
+                {about.why}
+              </button>
+              <button className="you-not-right" type="button" onClick={() => onNotRight(observation.id)}>
+                {about.notRight}
+              </button>
+            </div>
+            {shown && (
+              <ul className="you-evidence" id={`why-${observation.id}`}>
+                {observation.evidence.map((entry) => (
+                  <li key={`${entry.questionId}:${entry.try}`}>
+                    <span className="you-evidence-where">
+                      <Link to={`/questions/${entry.questionId}`}>{entry.title ?? drafts.untitled}</Link>
+                      {" · "}
+                      {dayOf(entry.at) ?? drafts.today}
+                    </span>
+                    <span className="you-evidence-what">
+                      {entry.kind === "gone" ? `${drafts.notThisTime} ${entry.what}` : entry.what}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export function AboutYou() {
@@ -74,7 +149,7 @@ export function AboutYou() {
       const response = await api.you.$get();
       if (!response.ok) throw new Error(String(response.status));
       const you = await response.json();
-      setKnown({ state: "open", remembers: you.remembers, observations: you.observations });
+      setKnown({ state: "open", remembers: you.remembers, observations: you.observations, early: you.early });
     } catch {
       setKnown({ state: "failed" });
     }
@@ -86,7 +161,11 @@ export function AboutYou() {
     if (known.state !== "open") return;
     const before = known;
     setNote(undefined);
-    setKnown({ ...known, observations: known.observations.filter((each) => each.id !== id) });
+    setKnown({
+      ...known,
+      observations: known.observations.filter((each) => each.id !== id),
+      early: known.early.filter((each) => each.id !== id),
+    });
     try {
       const response = await api.you.observations[":id"].$delete({ param: { id } });
       if (!response.ok && response.status !== 404) throw new Error(String(response.status));
@@ -103,7 +182,7 @@ export function AboutYou() {
     try {
       const response = await api.you.observations.$delete();
       if (!response.ok) throw new Error(String(response.status));
-      setKnown({ ...known, observations: [] });
+      setKnown({ ...known, observations: [], early: [] });
     } catch {
       setNote(drafts.notSaved);
     } finally {
@@ -114,6 +193,10 @@ export function AboutYou() {
 
   const toggle = (id: string) =>
     setOpen((current) => (current.includes(id) ? current.filter((each) => each !== id) : [...current, id]));
+
+  /** Something is kept, whether or not it has been seen often enough to head the page. */
+  const kept =
+    known.state === "open" && known.remembers && known.observations.length + known.early.length > 0;
 
   return (
     <div className="you-page">
@@ -173,68 +256,36 @@ export function AboutYou() {
               <p className="you-says">{about.gettingToKnow}</p>
             )}
             {known.remembers && known.observations.length > 0 && (
-              <ul className="you-list">
-                {known.observations.map((observation) => {
-                  const shown = open.includes(observation.id);
-                  return (
-                    <li className="you-row" key={observation.id}>
-                      <div className="you-row-words">
-                        <p className={observation.fading ? "you-line you-line-fading" : "you-line"}>
-                          {observation.text}
-                        </p>
-                        <p className="you-from">
-                          {observation.fading
-                            ? about.fading(observation.questions, lastSeenMonth(observation))
-                            : about.from(observation.questions)}
-                        </p>
-                      </div>
-                      <div className="you-row-actions">
-                        <button
-                          className="you-why"
-                          type="button"
-                          aria-expanded={shown}
-                          aria-controls={`why-${observation.id}`}
-                          onClick={() => toggle(observation.id)}
-                        >
-                          {about.why}
-                        </button>
-                        <button
-                          className="you-not-right"
-                          type="button"
-                          onClick={() => void notRight(observation.id)}
-                        >
-                          {about.notRight}
-                        </button>
-                      </div>
-                      {shown && (
-                        <ul className="you-evidence" id={`why-${observation.id}`}>
-                          {observation.evidence.map((entry) => (
-                            <li key={`${entry.questionId}:${entry.try}`}>
-                              <span className="you-evidence-where">
-                                <Link to={`/questions/${entry.questionId}`}>
-                                  {entry.title ?? drafts.untitled}
-                                </Link>
-                                {" · "}
-                                {dayOf(entry.at) ?? drafts.today}
-                              </span>
-                              <span className="you-evidence-what">
-                                {entry.kind === "gone" ? `${drafts.notThisTime} ${entry.what}` : entry.what}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <Lines
+                lines={known.observations}
+                early={false}
+                open={open}
+                onToggle={toggle}
+                onNotRight={(id) => void notRight(id)}
+              />
             )}
           </section>
         )}
 
-        {known.state === "open" &&
-          known.remembers &&
-          known.observations.length > 0 &&
+        {known.state === "open" && known.remembers && known.early.length > 0 && (
+          <section className="you-card" aria-labelledby="you-early">
+            <div>
+              <h2 className="you-card-title" id="you-early">
+                {drafts.earlyTitle}
+              </h2>
+              <p className="you-card-sub">{drafts.earlySub}</p>
+            </div>
+            <Lines
+              lines={known.early}
+              early={true}
+              open={open}
+              onToggle={toggle}
+              onNotRight={(id) => void notRight(id)}
+            />
+          </section>
+        )}
+
+        {kept &&
           (confirming ? (
             // A question asked in place, as on the desk. Escape keeps everything, like "Keep it".
             // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a visible frame

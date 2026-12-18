@@ -87,7 +87,7 @@
 | T8 | Show my working 整条链路 | 做完 |
 | T9 | 实测和收尾 | 耗时量完了；另外两项实测挂着，等数据和设备 |
 
-staging 上是提交 `68eeef5` 的代码（2026-12-18 部署），里面有第二步的 U1 到 U8、第三步的 V1 到 V7、第四步的 W2 到 W5、第五步的 X2 到 X6 和第六步的 Y2 到 Y5。模型分两档：伴侣看作答用 `openai:gpt-6.2-sol`，读卷子、读小问、读评分标准（切题、摆正页）和攒观察用 `openai:gpt-6.1-terra`。每次登录后的走查用的都是临时测试账号，走完账号和它带的东西都删了：第二步在 `ba48a6b` 和 `48734d0` 上各走过一次（2026-12-09，你各授权了一次）；第三步在 `368cd08` 上走过（2026-12-14）；第四步在 `8d4be22` 上走过（2026-12-16，你当场点的“部署并走查”）；第五步在 `7183c4b` 上走过（2026-12-18，你当场点的“部署并走查”）；第六步在 `68eeef5` 上走过（2026-12-18，也是你当场点的“部署并走查”）。未登录首页的重做（2026-12-08 的支线）已经结束。
+staging 上是提交 `68eeef5` 的代码（2026-12-18 部署）；之后在 main 上的两处改动（只见过一次的观察另列一段、上次的作答挪到题目下面）还没部署。staging 上的这一版，里面有第二步的 U1 到 U8、第三步的 V1 到 V7、第四步的 W2 到 W5、第五步的 X2 到 X6 和第六步的 Y2 到 Y5。模型分两档：伴侣看作答用 `openai:gpt-6.2-sol`，读卷子、读小问、读评分标准（切题、摆正页）和攒观察用 `openai:gpt-6.1-terra`。每次登录后的走查用的都是临时测试账号，走完账号和它带的东西都删了：第二步在 `ba48a6b` 和 `48734d0` 上各走过一次（2026-12-09，你各授权了一次）；第三步在 `368cd08` 上走过（2026-12-14）；第四步在 `8d4be22` 上走过（2026-12-16，你当场点的“部署并走查”）；第五步在 `7183c4b` 上走过（2026-12-18，你当场点的“部署并走查”）；第六步在 `68eeef5` 上走过（2026-12-18，也是你当场点的“部署并走查”）。未登录首页的重做（2026-12-08 的支线）已经结束。
 
 第一步“做完的标准”（`docs/milestones.md`）现在的样子：
 
@@ -106,8 +106,6 @@ staging 上是提交 `68eeef5` 的代码（2026-12-18 部署），里面有第�
 ## 等你定的
 
 1. **第六步之后做什么。** `docs/milestones.md` 里第六步后面是空的。`docs/decisions.md` 记着按 profile 调伴侣的回应排在第六步后面，建议第七步就做它，先只做一件：学生有一条攒够次数的观察时，伴侣看他下一道题时知道这一条。范围和开工前的问题等你说开始我再列。
-2. **只在一道题里见过的观察，给不给学生看。** 现在的做法：一条观察在两道题里见到才上“关于你”页，只见过一次的存着、学生看不到。staging 上走查的那个学生就有一条这样的：他在一道题里把减速度写成了带负号的加速度，库里存着 "You sometimes leave the sign of acceleration uninterpreted when giving deceleration."，“关于你”页上没有。可是问他要不要记住的那张卡片说的是 "You can read all of it"，页面副标题也是 "All of it"。而且页面上一条都没显示的时候，"Delete everything you know about me" 那个链接也不显示，这种只见过一次的他只能靠在 Settings 里关掉来清。两种做法：照旧不给看；或者在页面下面另列一小段，写明只见过一次（画板 `HomeLearning` 上有 "early · from 2 questions" 这种写法可以照着来），照样能点 Not right。建议后一种：存了的就该读得到，和卡片上说的对得上。
-3. **并排看上次的那张卡片放哪。** 学生在 1280 宽的笔记本上做第二次，点了 Show：卡片盖住纸右边四成多，写得长的行有一截在卡片下面，要点 Hide 才看得到（staging 上就是这样）。现在的做法照画板，放在纸的右上角；另一种是放进左边题目那一栏、排在题目下面，纸不被盖，但题目高的时候要往下滚才看得到它。建议先留着现在这样，你在 staging 上看过再定。
 
 ## 以后再说
 
@@ -172,9 +170,9 @@ staging 上是提交 `68eeef5` 的代码（2026-12-18 部署），里面有第�
   - “关于你”页只有画板的右半边，所以做成了一栏，宽 680；画板是两栏、1100 宽。"What these words mean"、"About the companion" 的链接都还没有。
   - Settings 上登录的邮箱下面，画板还有一句 "Signed in on this laptop."，没放：页面不知道这是不是笔记本。
   - 2026-12-18 之前给伴侣看过的作答没有存每次的回应（那时只留最后一次），不会被攒。
-  - agent 起草的 9 句，都在 `web/src/copy/you.ts` 的 `drafts` 里：还没被问过时伴侣说的 "Nothing yet. I'll ask before I keep anything."、"Why?" 里的 "Not this time:"、没读出名字的题 "A question you brought"、"today"、网站说的 "This page could not be opened. Try again." 和 "That did not go through. Try again."、全部清空前问的 "Delete everything the companion knows about you?"、"Every line on this page goes."、"Delete everything"。
+  - agent 起草的 11 句，都在 `web/src/copy/you.ts` 的 `drafts` 里：还没被问过时伴侣说的 "Nothing yet. I'll ask before I keep anything."、"Why?" 里的 "Not this time:"、没读出名字的题 "A question you brought"、"today"、网站说的 "This page could not be opened. Try again." 和 "That did not go through. Try again."、全部清空前问的 "Delete everything the companion knows about you?"、"Every line on this page goes."、"Delete everything"、只见过一次的那一段的名字 "Seen once so far" 和说明 "Too early to call these a habit."（你在示意图上见过这两句，当时说了不是定稿）。那一段每条下面写的 "early · from 1 question" 是照画板 `HomeLearning` 的 "early · from 2 questions" 写的。
 - 第五步做出来之后剩下的：
-  - 并排看的卡片盖着纸的右上角：画板上纸有 940 宽，产品里题目那一栏放宽之后纸只有 670 左右，卡片占掉右边四成多，写得长的行会被盖住，要点 Hide。在纸上做时它盖住照片的右半边。
+  - 上次的作答现在排在题目下面（2026-12-18 你定的，原来盖在纸的右上角）。手机和平板竖屏上题目那一块只有屏幕高度的四成多，上次的作答要在这一小块里滚着看，浮着的小问控件还会压住它底下一条；这个宽度我只看了截图。
   - 只读的那一页没有画板上的 On paper / On screen 切换（做完的一次没有什么可切的）；手机上批注会伸出纸的右边，要横着滚。
   - 伴侣卡片底部的按钮沿用原来那几个，加了 "See both tries"；画板 `PracticeRedoFeedback` 上是 "Back to the desk" 和 "See both tries" 两个。卡片上讲伴侣对学生的了解的那一句等 profile。
   - 做第三次时，并排看的和伴侣拿来比的都只有上一次；更早的几次存着，界面上看不到。

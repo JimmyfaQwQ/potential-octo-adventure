@@ -14,9 +14,19 @@ const DAY = 24 * HOUR;
 
 type App = ReturnType<typeof setupApp>;
 
+interface Line {
+  id: string;
+  text: string;
+  questions: number;
+  fading: boolean;
+  evidence: { questionId: string; try: number; title: string | null; kind: string; what: string }[];
+}
+
 interface You {
   remembers: boolean | null;
   ask: boolean;
+  /** Seen in one question so far: listed apart on the page. */
+  early: Line[];
   observations: {
     id: string;
     text: string;
@@ -82,14 +92,14 @@ describe("what the companion notices", () => {
 
     expect(await count("looks")).toBe(2);
     expect(await count("observations")).toBe(0);
-    expect(await you(t, cookie)).toEqual({ remembers: null, ask: true, observations: [] });
+    expect(await you(t, cookie)).toEqual({ remembers: null, ask: true, observations: [], early: [] });
   });
 
   it("is not due to ask before the companion has replied to anything", async () => {
     const t = setupApp();
     const cookie = await t.signIn("ada@example.com");
     await bring(t, cookie);
-    expect(await you(t, cookie)).toEqual({ remembers: null, ask: false, observations: [] });
+    expect(await you(t, cookie)).toEqual({ remembers: null, ask: false, observations: [], early: [] });
   });
 
   it("goes through the question the student was asked on once they say yes", async () => {
@@ -99,8 +109,13 @@ describe("what the companion notices", () => {
 
     expect((await remember(t, cookie, true)).status).toBe(200);
     expect(await count("observations")).toBe(1);
-    // One question is something that happened. The student is shown a line from two.
-    expect(await you(t, cookie)).toEqual({ remembers: true, ask: false, observations: [] });
+    // One question is something that happened, not yet a habit: the line is listed apart, as early.
+    expect(await you(t, cookie)).toEqual({
+      remembers: true,
+      ask: false,
+      observations: [],
+      early: [expect.objectContaining({ text: FAKE_OBSERVATION, questions: 1, fading: false })],
+    });
   });
 
   it("shows a line once it has been seen in two questions, with where it came from", async () => {
@@ -174,9 +189,11 @@ describe("what the companion notices", () => {
     expect((await you(t, cookie)).observations).toEqual([]);
     expect(await count("observation_evidence")).toBe(0);
 
-    // Seen again: one question is not enough, as for any new line.
+    // Seen again: one question is not enough to call it a habit, as for any new line.
     await slipped(t, cookie);
-    expect((await you(t, cookie)).observations).toEqual([]);
+    const again = await you(t, cookie);
+    expect(again.observations).toEqual([]);
+    expect(again.early).toEqual([expect.objectContaining({ text: FAKE_OBSERVATION, questions: 1 })]);
     await slipped(t, cookie);
     expect((await you(t, cookie)).observations).toEqual([
       expect.objectContaining({ text: FAKE_OBSERVATION, questions: 2 }),
@@ -207,7 +224,7 @@ describe("what the companion notices", () => {
 
     t.advance(1000);
     expect((await send(t, cookie, "DELETE", "/you/observations")).status).toBe(200);
-    expect(await you(t, cookie)).toEqual({ remembers: true, ask: false, observations: [] });
+    expect(await you(t, cookie)).toEqual({ remembers: true, ask: false, observations: [], early: [] });
 
     // The try that was open when the list was cleared is over now. It was looked at before, so it stays out.
     t.advance(1000);
@@ -227,7 +244,7 @@ describe("what the companion notices", () => {
     await slipped(t, cookie);
 
     await remember(t, cookie, false);
-    expect(await you(t, cookie)).toEqual({ remembers: false, ask: false, observations: [] });
+    expect(await you(t, cookie)).toEqual({ remembers: false, ask: false, observations: [], early: [] });
     expect(await count("observations")).toBe(0);
 
     // Working goes on as before; nothing is gathered from it.

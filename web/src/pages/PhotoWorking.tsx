@@ -190,7 +190,6 @@ export function PhotoWorking(props: PhotoWorkingProps) {
             />
           ))}
         </div>
-        {props.peek}
         <Companion
           questionId={questionId}
           working={source}

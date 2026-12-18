@@ -38,6 +38,8 @@ export const fromBoards = {
     why: "Why?",
     notRight: "Not right",
     from: (questions: number) => `from ${questions} questions`,
+    /** Board: HomeLearning, "early · from 2 questions". Under a line seen in fewer questions than make a habit. */
+    early: (questions: number) => `early · from ${questions} ${questions === 1 ? "question" : "questions"}`,
     /** "from 2 questions in October · fading unless I see it again" */
     fading: (questions: number, month: string) =>
       `from ${questions} questions in ${month} · fading unless I see it again`,
@@ -76,6 +78,9 @@ export const drafts = {
   /** Said by the site when the page could not be opened, or a change did not arrive. */
   failed: "This page could not be opened. Try again.",
   notSaved: "That did not go through. Try again.",
+  /** The part of the page for what has been seen in one question only. */
+  earlyTitle: "Seen once so far",
+  earlySub: "Too early to call these a habit.",
   /** "Delete everything you know about me", asked in place before it happens. */
   deleteTitle: "Delete everything the companion knows about you?",
   deleteWhat: "Every line on this page goes.",

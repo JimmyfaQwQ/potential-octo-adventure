@@ -4,7 +4,16 @@ import { z } from "zod";
 import type { Config } from "../config";
 import type { Database, JobQueue } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
-import { forgetAll, remembersOf, setRemembers, shownOf, storedOf, takeDown } from "./notice-store";
+import {
+  earlyOf,
+  forgetAll,
+  type Observation,
+  remembersOf,
+  setRemembers,
+  shownOf,
+  storedOf,
+  takeDown,
+} from "./notice-store";
 
 /**
  * What the companion knows about a student, as the student reads and
@@ -29,12 +38,23 @@ export function createYouRoutes({ db, jobs, config, now }: YouDeps) {
     new Hono<SessionEnv>()
       .use(requireSession({ db, now }))
 
-      // Whether the companion remembers, and the observations it would show:
-      // those seen in enough questions, each with the tries it comes from.
+      // Whether the companion remembers, and everything it has noticed, each
+      // line with the tries it comes from: first what it has seen in enough
+      // questions to call a habit, then what it has seen in fewer.
       .get("/", async (c) => {
         const userId = c.var.user.userId;
         const remembers = await remembersOf(db, userId);
-        const observations = remembers ? shownOf(await storedOf(db, userId), config.noticing, now()) : [];
+        const stored = remembers ? await storedOf(db, userId) : [];
+        const told = (observation: Observation) => ({
+          id: observation.id,
+          text: observation.text,
+          /** In how many questions it has been seen. */
+          questions: observation.questions,
+          /** Not seen for a while: it is taken down unless it is seen again. */
+          fading: observation.fading,
+          /** The tries it comes from, oldest first: where it was seen, and where it had its chance and did not show. */
+          evidence: observation.evidence,
+        });
         // The question is due once the companion has replied to some working of theirs (board: ProfileAsk).
         const replied =
           remembers === null
@@ -49,16 +69,10 @@ export function createYouRoutes({ db, jobs, config, now }: YouDeps) {
           remembers,
           /** The student has not been asked yet, and it is time to: the page asks when they leave a question. */
           ask: (replied?.rows.length ?? 0) > 0,
-          observations: observations.map((observation) => ({
-            id: observation.id,
-            text: observation.text,
-            /** In how many questions it has been seen. */
-            questions: observation.questions,
-            /** Not seen for a while: it is taken down unless it is seen again. */
-            fading: observation.fading,
-            /** The tries it comes from, oldest first: where it was seen, and where it had its chance and did not show. */
-            evidence: observation.evidence,
-          })),
+          /** What the companion has noticed in enough questions to call it a habit. */
+          observations: shownOf(stored, config.noticing, now()).map(told),
+          /** What it has seen in fewer questions than that. The page lists these apart. */
+          early: earlyOf(stored, config.noticing, now()).map(told),
         });
       })
 

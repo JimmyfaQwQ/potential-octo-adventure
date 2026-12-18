@@ -113,39 +113,21 @@
 }
 
 /*
- * Board: PracticeRedoPeek. The earlier try as a card over the top right of
- * the new try's paper. It ends above the companion's corner, and scrolls by
- * itself when the try is longer than that.
+ * Board: PracticeRedoPeek. The earlier try, once the student asks to see it.
+ * The board lays it as a card over the top right of the new try's paper.
+ * Here the paper is narrower than the board's (docs/decisions.md,
+ * 2026-12-09), and the card covered the ends of the lines being written, so
+ * it is in the question's column, under the question, where the line that
+ * said it was hidden stood (docs/decisions.md, 2026-12-18). It is as tall as
+ * the try; the column scrolls.
  */
 .try-peek {
-  position: absolute;
-  top: 40px;
-  right: 24px;
-  /*
-   * The board's 382px, on a paper 940px wide. Here the question's column is
-   * wider and the paper narrower (docs/decisions.md, 2026-12-09), so the card
-   * takes under half of the paper and the earlier try is drawn smaller in it.
-   */
-  width: clamp(260px, 46%, 382px);
-  max-width: calc(100% - 48px);
-  max-height: calc(100% - 150px);
+  flex-shrink: 0;
   box-sizing: border-box;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   padding: 8px 18px 18px;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid var(--color-divider);
   background: var(--color-surface-sunken);
-}
-
-/*
- * On paper, before any photo: the companion's strip stands beside the card
- * and not under it.
- */
-.photo-surface:has(.try-peek) .on-paper-ask {
-  align-self: flex-start;
-  max-width: calc(100% - clamp(260px, 46%, 382px) - 24px);
-  box-sizing: border-box;
 }
 
 .try-peek-head {
