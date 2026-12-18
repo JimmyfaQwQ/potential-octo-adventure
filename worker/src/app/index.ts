@@ -7,6 +7,7 @@ import { createPaperRoutes } from "./papers";
 import { createQuestionRoutes } from "./questions";
 import { createSchemeRoutes } from "./schemes";
 import { createWorkingRoutes } from "./working";
+import { createYouRoutes } from "./you";
 
 /**
  * The backend application: routes and business logic.
@@ -100,6 +101,8 @@ export function createApp({
           now,
         }),
       )
+      // What the companion knows about the student, and whether it remembers.
+      .route("/you", createYouRoutes({ db: ports.db, jobs: ports.jobs, config, now }))
       .notFound((c) => c.json({ error: "not_found" as const }, 404))
   );
 }

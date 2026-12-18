@@ -3,6 +3,8 @@
 // So is the file that tells the model how to cut a paper into questions.
 import cutting from "../../companion/cutting.md?raw";
 import instructions from "../../companion/instructions.md?raw";
+// And the file that tells it how to keep what it notices about a student.
+import noticing from "../../companion/noticing.md?raw";
 // And the file that tells it how to read a question's parts and marks.
 import parts from "../../companion/parts.md?raw";
 // And the two that tell it how to read a mark scheme: where each question's
@@ -90,6 +92,8 @@ function build(env: WorkerEnv) {
     parts,
     schemeCutting,
     schemePoints,
+    noticing,
+    config,
     now: () => new Date(),
   };
   return { ports, jobDeps, app: createApp({ ports, config, instructions, turning, clientAddress }) };

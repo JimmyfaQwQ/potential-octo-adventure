@@ -36,6 +36,8 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
     parts: "The instructions for reading parts, as the tests know them.",
     schemeCutting: "The instructions for finding questions in a mark scheme, as the tests know them.",
     schemePoints: "The instructions for reading marking points, as the tests know them.",
+    noticing: "The instructions for noticing, as the tests know them.",
+    config,
     now,
   };
 
@@ -114,6 +116,10 @@ export const cookieOf = (response: Response) =>
 export async function emptyDatabase() {
   await testEnv.DB.batch(
     [
+      "observation_evidence",
+      "observations",
+      "noticed_tries",
+      "looks",
       "working_pages",
       "question_tries",
       "question_schemes",

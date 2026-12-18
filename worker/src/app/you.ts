@@ -1,0 +1,89 @@
+import { zValidator } from "@hono/zod-validator";
+import { Hono } from "hono";
+import { z } from "zod";
+import type { Config } from "../config";
+import type { Database, JobQueue } from "../ports";
+import { requireSession, type SessionEnv } from "./auth";
+import { forgetAll, remembersOf, setRemembers, shownOf, storedOf, takeDown } from "./notice-store";
+
+/**
+ * What the companion knows about a student, as the student reads and
+ * changes it (docs/spec.md, "Profile": "每条观察附带证据次数、“Why?”和“Not right”，
+ * 学生可以查看和否定"; "profile 只有本人可见，可以清空"; boards: AboutYou,
+ * ProfileAsk, Settings).
+ *
+ * Everything here is the signed-in student's own: no route takes a user id.
+ */
+
+export interface YouDeps {
+  db: Database;
+  jobs: JobQueue;
+  config: Config;
+  now: () => Date;
+}
+
+const remembersRequest = z.object({ remembers: z.boolean() });
+
+export function createYouRoutes({ db, jobs, config, now }: YouDeps) {
+  return (
+    new Hono<SessionEnv>()
+      .use(requireSession({ db, now }))
+
+      // Whether the companion remembers, and the observations it would show:
+      // those seen in enough questions, each with the tries it comes from.
+      .get("/", async (c) => {
+        const userId = c.var.user.userId;
+        const remembers = await remembersOf(db, userId);
+        const observations = remembers ? shownOf(await storedOf(db, userId), config.noticing, now()) : [];
+        return c.json({
+          /** Null while the student has not been asked. */
+          remembers,
+          observations: observations.map((observation) => ({
+            id: observation.id,
+            text: observation.text,
+            /** In how many questions it has been seen. */
+            questions: observation.questions,
+            /** Not seen for a while: it is taken down unless it is seen again. */
+            fading: observation.fading,
+            /** The tries it comes from, oldest first: where it was seen, and where it had its chance and did not show. */
+            evidence: observation.evidence,
+          })),
+        });
+      })
+
+      // The student's answer to "shall I remember how you work?" (ProfileAsk),
+      // and the same switch in Settings. Yes has the tries that are over gone
+      // through; no deletes what is known.
+      .put(
+        "/remembers",
+        zValidator("json", remembersRequest, (result, c) => {
+          if (!result.success) return c.json({ error: "bad_request" as const }, 400);
+        }),
+        async (c) => {
+          const userId = c.var.user.userId;
+          const { remembers } = c.req.valid("json");
+          await setRemembers(db, userId, remembers, now().getTime());
+          if (remembers) {
+            await jobs.send({ kind: "notice", userId }).catch((error) => {
+              console.error("could not queue going through a student's tries", userId, error);
+            });
+          }
+          return c.json({ remembers });
+        },
+      )
+
+      // "Not right": the line is taken down with its evidence. Seen again
+      // later, it is gathered from nothing (docs/decisions.md).
+      .delete("/observations/:id", async (c) => {
+        const gone = await takeDown(db, c.var.user.userId, c.req.param("id"));
+        if (!gone) return c.json({ error: "not_found" as const }, 404);
+        return c.json({ ok: true as const });
+      })
+
+      // "Delete everything you know about me".
+      .delete("/observations", async (c) => {
+        await forgetAll(db, c.var.user.userId, now().getTime());
+        return c.json({ ok: true as const });
+      })
+  );
+}

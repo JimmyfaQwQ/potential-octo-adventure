@@ -15,6 +15,7 @@ import {
   readLookBefore,
 } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
+import { keepLook } from "./notice-store";
 import { type QuestionPart, readLabel } from "./parts";
 import {
   schemeKeysOf,
@@ -110,6 +111,21 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       [id, userId],
     );
     return rows[0]?.try_number ?? null;
+  }
+
+  /**
+   * Has the student's tries that are over gone through for what the
+   * companion noticed in them (./notice.ts), when they asked it to
+   * remember. With `later` the job comes once the try just looked at has
+   * been left alone for a while. Queueing that fails leaves the try for the
+   * next time: nothing the student is doing waits on it.
+   */
+  async function notice(user: { userId: string; remembers: boolean | null }, later = false) {
+    if (user.remembers !== true) return;
+    const delaySeconds = later ? config.noticing.leftAfterHours * 60 * 60 + 60 : undefined;
+    await jobs.send({ kind: "notice", userId: user.userId }, { delaySeconds }).catch((error) => {
+      console.error("could not queue going through a student's tries", user.userId, error);
+    });
   }
 
   async function owns(userId: string, id: string): Promise<boolean> {
@@ -332,6 +348,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
             },
           ]);
           const started = (moved?.changes ?? 0) > 0;
+          // The try that was put away is over.
+          if (started) await notice(c.var.user);
           return c.json(
             { try: started ? after + 1 : ((await currentTry(userId, id)) ?? after), started },
             201,
@@ -400,6 +418,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
            WHERE id = ? AND user_id = ? AND done_at IS NULL`,
           [now().getTime(), id, c.var.user.userId],
         );
+        await notice(c.var.user);
         return c.json({ ok: true as const });
       })
 
@@ -415,6 +434,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
            WHERE id = ? AND user_id = ? AND done_at IS NULL`,
           [now().getTime(), id, c.var.user.userId],
         );
+        await notice(c.var.user);
         return c.json({ ok: true as const });
       })
 
@@ -594,6 +614,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         const line = (event: LookEvent) => encoder.encode(`${JSON.stringify(event)}\n`);
         const user = c.var.user;
         const questionId = c.req.param("id");
+        const tryNumber = rows[0]?.try_number ?? 1;
         /** The answer as it arrives, kept to tell the desk what is left to look at. */
         let said = "";
 
@@ -632,6 +653,13 @@ export function createQuestionRoutes(deps: QuestionDeps) {
                       user.userId,
                     ])
                     .catch((error) => console.error("could not keep what is left to look at", error));
+                  // Every reply about the working is kept with its try: what the
+                  // companion notices about the student is gathered from them
+                  // (migrations/0014_noticing.sql). A try the student walks away
+                  // from is gone through once it has been left alone for a while.
+                  await keepLook(db, { questionId, tryNumber, answer: said.trim(), at: now().getTime() })
+                    .then(() => notice(user, true))
+                    .catch((error) => console.error("could not keep a reply with its try", error));
                 }
                 // What the companion said about the photos is kept with the
                 // question, with which photos they were: the page shows its

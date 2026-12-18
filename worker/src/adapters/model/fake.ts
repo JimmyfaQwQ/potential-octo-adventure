@@ -1,4 +1,5 @@
 import { EARLIER_OPENING, PHOTOGRAPHED } from "../../app/look";
+import { LIST_OPENING } from "../../app/noticing";
 import { TURN_OPENING } from "../../app/turn";
 import type { Model, ModelEvent } from "../../ports";
 
@@ -143,6 +144,27 @@ export function fakeComparison(when: string): string {
   return `last_time: ${said} the 85 went in as centimetres. This time you turned it into metres before anything else.`;
 }
 
+/** The one thing the fake model ever notices about a student: the line on the AboutYou board. */
+export const FAKE_OBSERVATION = "Units tend to slip when the numbers go in.";
+
+/**
+ * What the fake model says when it is asked what a try adds to the list
+ * (worker/src/app/noticing.ts). A try in which the companion gave something
+ * to look at shows the one observation it knows, as a new line or as one
+ * more question for the line already there; a try in which it would change
+ * nothing is that line's chance not to show.
+ */
+export function fakeNoticed(words: string): string {
+  const [list = "", aTry = ""] = words.split("\n\nThe try:");
+  const line = new RegExp(`^(\\d+)\\. ${FAKE_OBSERVATION.replace(/\./g, "\\.")}`, "m").exec(list)?.[1];
+  if (/^try\b/m.test(aTry)) {
+    return line
+      ? `seen ${line}: the 85 went in as centimetres`
+      : `new: ${FAKE_OBSERVATION}\nhere: the 85 went in as centimetres`;
+  }
+  return line ? `gone ${line}: the height went in as metres` : "nothing:";
+}
+
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
 export function isFakeScript(name: string): name is FakeScript {
@@ -168,6 +190,8 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       const cutting = first?.type === "text" && first.text === "Page 1:";
       const turning = first?.type === "text" && first.text === TURN_OPENING;
       const points = first?.type === "text" && first.text.startsWith("Question ");
+      // One that opens with the list of what is known about a student asks what a try adds to it.
+      const noticing = first?.type === "text" && first.text.startsWith(LIST_OPENING);
       const pages = request.content.filter((part) => part.type === "image").length;
       // One picture and nothing else is a question whose parts are to be read (worker/src/app/parts.ts).
       const parts = request.content.length === 1 && first?.type === "image";
@@ -183,37 +207,39 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       })[0];
       const look = (lines: readonly string[]) =>
         (earlier === undefined ? lines : [fakeComparison(earlier), ...lines]).join("\n");
-      const reply = turning
-        ? // Every page is the right way up and fills its image, as far as the fake model can tell.
-          JSON.stringify({
-            pages: Array.from({ length: pages }, () => ({
-              top: "up",
-              corners: [
-                [0, 0],
-                [100, 0],
-                [100, 100],
-                [0, 100],
-              ],
-            })),
-          })
-        : parts
-          ? // The question on the boards: two parts of three marks. "unsure_parts" has the student asked to check.
+      const reply = noticing
+        ? fakeNoticed(first.text)
+        : turning
+          ? // Every page is the right way up and fills its image, as far as the fake model can tell.
             JSON.stringify({
-              number: "4",
-              title: "Block on a rough incline",
-              parts: [
-                { label: "(a)", marks: 3 },
-                { label: "(b)", marks: 3 },
-              ],
-              ...(script === "unsure_parts" ? { unsure: true } : {}),
+              pages: Array.from({ length: pages }, () => ({
+                top: "up",
+                corners: [
+                  [0, 0],
+                  [100, 0],
+                  [100, 100],
+                  [0, 100],
+                ],
+              })),
             })
-          : points
-            ? FAKE_POINTS
-            : !cutting
-              ? look(photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script])
-              : script === "no_questions"
-                ? '{"questions":[]}'
-                : fakeCut(pages);
+          : parts
+            ? // The question on the boards: two parts of three marks. "unsure_parts" has the student asked to check.
+              JSON.stringify({
+                number: "4",
+                title: "Block on a rough incline",
+                parts: [
+                  { label: "(a)", marks: 3 },
+                  { label: "(b)", marks: 3 },
+                ],
+                ...(script === "unsure_parts" ? { unsure: true } : {}),
+              })
+            : points
+              ? FAKE_POINTS
+              : !cutting
+                ? look(photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script])
+                : script === "no_questions"
+                  ? '{"questions":[]}'
+                  : fakeCut(pages);
       const words = reply.split(/(?<=\s)/);
       for (const word of words) {
         signal?.throwIfAborted();

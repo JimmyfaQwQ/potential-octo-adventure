@@ -79,8 +79,11 @@ function repliedLines(reply: string): string {
     .join("\n");
 }
 
+/** How a request opens, whatever the list holds. The fake model knows the call by it. */
+export const LIST_OPENING = "The list ";
+
 function describeList(known: readonly KnownObservation[]): string {
-  if (known.length === 0) return "The list is empty: you have noticed nothing about this student yet.";
+  if (known.length === 0) return `${LIST_OPENING}is empty: you have noticed nothing about this student yet.`;
   const lines = known.map((observation, index) => {
     const questions = observation.seen.length === 1 ? "1 question" : `${observation.seen.length} questions`;
     const shown = observation.seen.slice(-SEEN_SHOWN).join("; ");
@@ -90,7 +93,7 @@ function describeList(known: readonly KnownObservation[]): string {
         : ` Had its chance and did not show in ${observation.gone === 1 ? "1 question" : `${observation.gone} questions`}.`;
     return `${index + 1}. ${observation.text} Seen in ${questions}: ${shown}.${gone}`;
   });
-  return ["The list as it stands:", ...lines].join("\n");
+  return [`${LIST_OPENING}as it stands:`, ...lines].join("\n");
 }
 
 function describeTry(noticed: NoticedTry): string {

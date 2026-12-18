@@ -24,6 +24,8 @@ export interface SessionUser {
   email: string;
   /** IANA zone name from the browser. Decides when their day starts. */
   timezone: string;
+  /** Whether they asked the companion to remember how they work; null while they have not been asked. */
+  remembers: boolean | null;
 }
 
 export type SessionEnv = { Variables: { user: SessionUser } };
@@ -85,14 +87,26 @@ export async function readSession(
   token: string | undefined,
 ): Promise<SessionUser | null> {
   if (!token) return null;
-  const { rows } = await deps.db.query<{ id: string; email: string; timezone: string }>(
-    `SELECT users.id, users.email, users.timezone
+  const { rows } = await deps.db.query<{
+    id: string;
+    email: string;
+    timezone: string;
+    remembers: number | null;
+  }>(
+    `SELECT users.id, users.email, users.timezone, users.remembers
      FROM sessions JOIN users ON users.id = sessions.user_id
      WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
     [await sha256(token), deps.now().getTime()],
   );
   const user = rows[0];
-  return user ? { userId: user.id, email: user.email, timezone: user.timezone } : null;
+  return user
+    ? {
+        userId: user.id,
+        email: user.email,
+        timezone: user.timezone,
+        remembers: user.remembers === null ? null : user.remembers === 1,
+      }
+    : null;
 }
 
 /** For routes that need a student. Answers 401 when there is no live session. */

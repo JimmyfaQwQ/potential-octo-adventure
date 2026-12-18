@@ -57,7 +57,9 @@ export interface Config {
    * The model for the plain reading that goes on before the companion
    * speaks: cutting a paper into questions, finding which way up a page is.
    * A middle-tier model did both as well as the top one when they were
-   * measured, at half the price (evals/cut/, evals/orient/). When it is not
+   * measured, at half the price (evals/cut/, evals/orient/). It also goes
+   * through a finished try for what the companion noticed in it: measured
+   * the same way, with the same result (evals/noticing/). When it is not
    * set, `model` does this work too.
    */
   readingModel: string;
@@ -141,6 +143,30 @@ export interface Config {
      */
     staysBackDays: number;
   };
+
+  /** What the companion notices about a student (docs/milestones.md, step six). */
+  noticing: {
+    /**
+     * Placeholder (docs/open.md). An observation is shown to the student
+     * once it has been seen in this many questions (docs/decisions.md,
+     * 2026-12-18). One question is something that happened; two is the
+     * start of a habit.
+     */
+    shownFromQuestions: number;
+    /**
+     * Placeholder (docs/open.md). A try the student neither finished nor
+     * came back to is gone through this many hours after the companion last
+     * looked at it ("学生带着回应离开题目一阵之后").
+     */
+    leftAfterHours: number;
+    /**
+     * Placeholders (docs/open.md). An observation not seen again for the
+     * first number of days is shown as fading; after the second it is taken
+     * down (docs/spec.md, "Profile": "一段时间没有新证据的观察自动淡出").
+     */
+    fadesAfterDays: number;
+    goesAfterDays: number;
+  };
 }
 
 /** The settings that come from the environment (wrangler vars and secrets). */
@@ -203,5 +229,6 @@ export function loadConfig(vars: ConfigVars): Config {
       maxWorkingPages: 6,
     },
     tries: { comesBackAfterDays: 3, staysBackDays: 14 },
+    noticing: { shownFromQuestions: 2, leftAfterHours: 3, fadesAfterDays: 42, goesAfterDays: 84 },
   };
 }

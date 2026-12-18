@@ -1,10 +1,11 @@
 import type { Job } from "../ports";
+import { type NoticeDeps, noticeTries } from "./notice";
 import { type ReadPaperDeps, readPaper } from "./read-paper";
 import { type ReadQuestionDeps, readQuestion } from "./read-question";
 import { type ReadSchemeDeps, readScheme, readSchemePoints } from "./read-scheme";
 
 /** What a background job is given. */
-export type JobDeps = ReadPaperDeps & ReadQuestionDeps & ReadSchemeDeps;
+export type JobDeps = ReadPaperDeps & ReadQuestionDeps & ReadSchemeDeps & NoticeDeps;
 
 /**
  * Runs one background job. The queue delivers a job at least once and
@@ -27,6 +28,9 @@ export async function handleJob(job: Job, deps: JobDeps): Promise<void> {
       return;
     case "read_scheme_points":
       await readSchemePoints(job.schemeId, job.questionId, deps);
+      return;
+    case "notice":
+      await noticeTries(job.userId, deps);
       return;
   }
 }
