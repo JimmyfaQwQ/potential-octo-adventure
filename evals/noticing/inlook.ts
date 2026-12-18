@@ -13,8 +13,9 @@
  * that showed a thing stays a try that showed it.
  *
  * It answers two questions. The list at the end is set against the planted
- * habits, with the same scoring as gather.ts, so the numbers stand beside
- * the ones the second call had. And each reply to the student is set beside
+ * habits (score.ts), with the scoring that was used on the second call
+ * that kept the list in step six, so the numbers stand beside the ones
+ * that call had. And each reply to the student is set beside
  * the reply the same page got without a list (looks.json): its shape and how
  * many things it points at.
  *
@@ -37,6 +38,8 @@ import { lookRequest, readEarlierReply, readLookBefore } from "worker/src/app/lo
 import { type ListedObservation, listForLook, splitLookAnswer } from "worker/src/app/noticing";
 import { loadConfig } from "worker/src/config";
 import { stamp } from "../read/parts";
+import { type LooksFile, looksPath } from "./looks";
+import { buildNoticingReport } from "./report";
 import {
   type Evidence,
   type Gathered,
@@ -46,9 +49,7 @@ import {
   type Step,
   type StudentRun,
   score,
-} from "./gather";
-import { type LooksFile, looksPath } from "./looks";
-import { buildNoticingReport } from "./report";
+} from "./score";
 import { picture, questionOf, readStudents, type Student } from "./students";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -163,7 +164,6 @@ async function main() {
           null,
           null,
           earlier,
-          null,
           { instructions: listSystem, lines: told },
         );
         const last = request.content.at(-1);
@@ -262,8 +262,6 @@ async function main() {
     id: runId,
     model: model.id,
     reasoning,
-    pictures: true,
-    looksModel: model.id,
     startedAt: startedAt.toISOString(),
     instructionsSha256: Array.from(
       new Uint8Array(

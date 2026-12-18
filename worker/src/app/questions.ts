@@ -10,13 +10,14 @@ import {
   type LookBeforePhotos,
   type LookEarlier,
   type LookEvent,
-  type LookKnown,
+  type LookList,
   lookRequest,
   readEarlierReply,
   readLookBefore,
 } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
-import { keepLook, shownOf, storedOf } from "./notice-store";
+import { dropFaded, enterNoticed, keepLook, listOf, type Stored, storedOf } from "./notice-store";
+import { listLineFilter, splitLookAnswer } from "./noticing";
 import { type QuestionPart, readLabel } from "./parts";
 import {
   schemeKeysOf,
@@ -53,6 +54,8 @@ export interface QuestionDeps {
   entry: ModelEntry;
   /** companion/instructions.md, whole. */
   instructions: string;
+  /** companion/list.md, whole: how the companion keeps its list about a student who asked it to remember. */
+  listInstructions: string;
   config: Config;
   now: () => Date;
 }
@@ -73,9 +76,6 @@ export function storedParts(json: string | null): QuestionPart[] | null {
 
 /** How long a direction kept for the desk may be: its row shows one line of it. */
 const TO_LOOK_AT_MAX = 200;
-
-/** How many lines of what the companion has noticed about the student go along with one look. */
-const MAX_KNOWN = 3;
 
 /** The try the browser saw as the current one when the student started on a clean page. */
 const tryRequest = z.object({ after: z.number().int().min(1) });
@@ -102,7 +102,7 @@ export function sniff(bytes: Uint8Array): ImageType | null {
 }
 
 export function createQuestionRoutes(deps: QuestionDeps) {
-  const { db, files, jobs, entry, instructions, config, now } = deps;
+  const { db, files, jobs, entry, instructions, listInstructions, config, now } = deps;
   const maxBytes = config.upload.maxImageBytes;
 
   /** How long after its mark scheme was read a question is back on the desk, and how long it stays there. */
@@ -115,21 +115,6 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       [id, userId],
     );
     return rows[0]?.try_number ?? null;
-  }
-
-  /**
-   * Has the student's tries that are over gone through for what the
-   * companion noticed in them (./notice.ts), when they asked it to
-   * remember. With `later` the job comes once the try just looked at has
-   * been left alone for a while. Queueing that fails leaves the try for the
-   * next time: nothing the student is doing waits on it.
-   */
-  async function notice(user: { userId: string; remembers: boolean | null }, later = false) {
-    if (user.remembers !== true) return;
-    const delaySeconds = later ? config.noticing.leftAfterHours * 60 * 60 + 60 : undefined;
-    await jobs.send({ kind: "notice", userId: user.userId }, { delaySeconds }).catch((error) => {
-      console.error("could not queue going through a student's tries", user.userId, error);
-    });
   }
 
   async function owns(userId: string, id: string): Promise<boolean> {
@@ -353,7 +338,6 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           ]);
           const started = (moved?.changes ?? 0) > 0;
           // The try that was put away is over.
-          if (started) await notice(c.var.user);
           return c.json(
             { try: started ? after + 1 : ((await currentTry(userId, id)) ?? after), started },
             201,
@@ -422,7 +406,6 @@ export function createQuestionRoutes(deps: QuestionDeps) {
            WHERE id = ? AND user_id = ? AND done_at IS NULL`,
           [now().getTime(), id, c.var.user.userId],
         );
-        await notice(c.var.user);
         return c.json({ ok: true as const });
       })
 
@@ -438,7 +421,6 @@ export function createQuestionRoutes(deps: QuestionDeps) {
            WHERE id = ? AND user_id = ? AND done_at IS NULL`,
           [now().getTime(), id, c.var.user.userId],
         );
-        await notice(c.var.user);
         return c.json({ ok: true as const });
       })
 
@@ -484,8 +466,11 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       // also shown the try before it, until it has said how the two differ:
       // that try's photos are kept here; a page written on screen is drawn
       // by the browser, which sends it as `earlier`, with what the companion
-      // last said about it as `earlierSaid`. Its answer streams back as one
-      // LookEvent per line.
+      // last said about it as `earlierSaid`. For a student who asked it to
+      // remember how they work, the companion is shown its list about them
+      // too, and ends its answer with what this working adds to it; those
+      // lines are kept here and are not passed on (./noticing.ts). The
+      // reply streams back as one LookEvent per line.
       .post("/:id/look", async (c) => {
         const { rows } = await db.query<{ image_key: string; parts: string | null; try_number: number }>(
           `SELECT image_key, parts, try_number FROM questions WHERE id = ? AND user_id = ?`,
@@ -582,24 +567,27 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           }
         }
 
-        // What the companion has noticed about the student that an earlier
-        // try at this question showed (board: PracticeRedoFeedback): on a
-        // new try, until it has said how the try bears on it. Only lines
-        // the student can read on "What I know about you" go along.
-        let known: LookKnown[] | null = null;
+        // The companion's list about the student, for one who asked it to
+        // remember how they work (docs/decisions.md, "伴侣对学生的了解"): the
+        // whole of it, from the first look after they said yes. `stored` is
+        // kept as it was sent, because the answer names lines by number.
         const onTry = rows[0]?.try_number ?? 1;
-        if (c.var.user.remembers === true && onTry > 1 && !(before && /^about_you:/m.test(before.answer))) {
-          const shown = shownOf(await storedOf(db, c.var.user.userId), config.noticing, now());
-          known = shown
-            .flatMap((observation) => {
-              const here = observation.evidence.findLast(
-                (entry) =>
-                  entry.questionId === c.req.param("id") && entry.kind === "seen" && entry.try < onTry,
-              );
-              return here ? [{ text: observation.text, here: here.what }] : [];
-            })
-            .slice(0, MAX_KNOWN);
+        let stored: Stored[] | null = null;
+        let list: LookList | null = null;
+        if (c.var.user.remembers === true) {
+          await dropFaded(db, c.var.user.userId, config.noticing, now());
+          stored = await storedOf(db, c.var.user.userId);
+          list = {
+            instructions: listInstructions,
+            lines: listOf(
+              stored,
+              { questionId: c.req.param("id"), tryNumber: onTry },
+              config.noticing,
+              now(),
+            ),
+          };
         }
+        const listed = stored?.length ?? 0;
 
         const events = entry.stream(c.var.user, {
           purpose: "look",
@@ -615,12 +603,12 @@ export function createQuestionRoutes(deps: QuestionDeps) {
             { parts, current },
             scheme,
             earlier,
-            known,
+            list,
           ),
           // The student pressing Cancel closes the request, which stops the model.
           signal: c.req.raw.signal,
           // The same test the page uses before it shows a reply (web/src/look.ts).
-          accept: (answer) => shapeOf(parseFeedback(answer)) !== null,
+          accept: (answer) => shapeOf(parseFeedback(splitLookAnswer(answer, listed).reply)) !== null,
         });
 
         // The first event is awaited before anything is sent, so that the two
@@ -638,21 +626,39 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         const line = (event: LookEvent) => encoder.encode(`${JSON.stringify(event)}\n`);
         const user = c.var.user;
         const questionId = c.req.param("id");
-        const tryNumber = rows[0]?.try_number ?? 1;
-        /** The answer as it arrives, kept to tell the desk what is left to look at. */
-        let said = "";
+        const tryNumber = onTry;
+        /** The answer as it arrives: the reply to the student, and after it the lines for the list. */
+        let answered = "";
+        /** Holds the lines for the list back from the page. Without a list every line is the student's. */
+        const shown = stored ? listLineFilter() : null;
 
         const body = new ReadableStream<Uint8Array>({
           async pull(controller) {
             try {
-              const next = waiting ?? (await events.next());
+              let next = waiting ?? (await events.next());
               waiting = null;
+              // A piece of the answer can be all held back: the start of a
+              // line that may be one for the list. A pull that passes
+              // nothing on is not asked again, so it reads on until it has
+              // something for the page.
+              while (!next.done && next.value.type === "text") {
+                answered += next.value.text;
+                const text = shown ? shown.push(next.value.text) : next.value.text;
+                if (text !== "") {
+                  controller.enqueue(line({ type: "text", text }));
+                  return;
+                }
+                next = await events.next();
+              }
               if (next.done) {
                 controller.close();
-              } else if (next.value.type === "text") {
-                said += next.value.text;
-                controller.enqueue(line({ type: "text", text: next.value.text }));
               } else {
+                const rest = shown?.end() ?? "";
+                if (rest !== "") controller.enqueue(line({ type: "text", text: rest }));
+                // What the student was shown, and what the answer says the working adds to the list.
+                const { reply: said, noticed } = stored
+                  ? splitLookAnswer(answered, stored.length)
+                  : { reply: answered, noticed: null };
                 // The answer is whole. Let the entry point write it to the
                 // accounts before asking how many looks are left.
                 await events.next();
@@ -677,13 +683,23 @@ export function createQuestionRoutes(deps: QuestionDeps) {
                       user.userId,
                     ])
                     .catch((error) => console.error("could not keep what is left to look at", error));
-                  // Every reply about the working is kept with its try: what the
-                  // companion notices about the student is gathered from them
-                  // (migrations/0014_noticing.sql). A try the student walks away
-                  // from is gone through once it has been left alone for a while.
-                  await keepLook(db, { questionId, tryNumber, answer: said.trim(), at: now().getTime() })
-                    .then(() => notice(user, true))
-                    .catch((error) => console.error("could not keep a reply with its try", error));
+                  // Every reply about the working is kept with its try: the page that
+                  // asks whether to remember waits for the first one, and a try that
+                  // is put away is read again with what was said about it.
+                  const at = now().getTime();
+                  await keepLook(db, { questionId, tryNumber, answer: said.trim(), at }).catch((error) =>
+                    console.error("could not keep a reply with its try", error),
+                  );
+                  // What the working adds to the list is kept with the same look. A
+                  // reply that is not about the working adds nothing.
+                  if (stored && noticed) {
+                    if (noticed.unknown.length > 0) {
+                      console.error("lines for the list could not be used", questionId, noticed.unknown);
+                    }
+                    await enterNoticed(db, user.userId, stored, noticed, { questionId, tryNumber, at }).catch(
+                      (error) => console.error("could not keep what a look adds to the list", error),
+                    );
+                  }
                 }
                 // What the companion said about the photos is kept with the
                 // question, with which photos they were: the page shows its

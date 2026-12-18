@@ -1,13 +1,13 @@
 import type { Config } from "../config";
-import type { Database } from "../ports";
-import type { KnownObservation } from "./noticing";
+import type { Database, SqlStatement } from "../ports";
+import { type ListedObservation, listForLook, MAX_FRESH, type Noticed } from "./noticing";
 
 /**
  * What is kept of what the companion notices about a student
  * (migrations/0014_noticing.sql): whether the student asked it to remember,
- * its replies to each try, and the observations with their evidence. This
- * file is what the routes (./you.ts, ./questions.ts) and the background job
- * (./notice.ts) share about them.
+ * its replies to each try, and the observations with their evidence. The
+ * look keeps the list (./questions.ts, ./noticing.ts) and the student reads
+ * and corrects it (./you.ts); this file is what the two share.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,19 +52,14 @@ export async function remembersOf(db: Database, userId: string): Promise<boolean
 /**
  * Keeps the student's answer to "shall I remember how you work?".
  *
- * Yes the first time they are asked counts everything so far, which is the
- * question they were asked on. Yes after a no counts from now: what they
- * did while the companion was told to start fresh each time stays out. No
- * deletes what is known (docs/spec.md, "设置": "关闭即清空").
+ * Yes counts from the next look on: only a look that carries the list adds
+ * to it, so everything the companion writes down about a student is written
+ * after they said yes (docs/decisions.md, 2026-12-18). No deletes what is
+ * known (docs/spec.md, "设置": "关闭即清空").
  */
-export async function setRemembers(db: Database, userId: string, remembers: boolean, at: number) {
+export async function setRemembers(db: Database, userId: string, remembers: boolean) {
   if (remembers) {
-    await db.query(
-      `UPDATE users
-       SET remembers_from = CASE WHEN remembers IS NULL THEN remembers_from ELSE ? END, remembers = 1
-       WHERE id = ? AND (remembers IS NULL OR remembers = 0)`,
-      [at, userId],
-    );
+    await db.query(`UPDATE users SET remembers = 1 WHERE id = ?`, [userId]);
     return;
   }
   await db.batch([
@@ -74,14 +69,11 @@ export async function setRemembers(db: Database, userId: string, remembers: bool
 }
 
 /**
- * "Delete everything you know about me": the list goes, and the tries so far
- * are not gone through again. The companion goes on remembering from now.
+ * "Delete everything you know about me": the list goes. The companion goes
+ * on remembering, and the list starts again with the next look.
  */
-export async function forgetAll(db: Database, userId: string, at: number) {
-  await db.batch([
-    { sql: `DELETE FROM observations WHERE user_id = ?`, params: [userId] },
-    { sql: `UPDATE users SET remembers_from = ? WHERE id = ?`, params: [at, userId] },
-  ]);
+export async function forgetAll(db: Database, userId: string) {
+  await db.query(`DELETE FROM observations WHERE user_id = ?`, [userId]);
 }
 
 /** "Not right": the line is taken down and its evidence with it. True when there was such a line. */
@@ -158,8 +150,8 @@ const lastSeen = (stored: Stored) =>
 /**
  * The observations seen in enough questions to be called a habit, and seen
  * recently enough, each with whether it is fading. These head the student's
- * page, and they are what the companion is told of on a new try
- * (./questions.ts).
+ * page, and those of them that are not fading are the ones the companion
+ * may speak of (`listOf`).
  */
 export function shownOf(stored: Stored[], noticing: Config["noticing"], now: Date): Observation[] {
   return listed(stored, noticing, now).filter((each) => each.questions >= noticing.shownFromQuestions);
@@ -186,21 +178,99 @@ function listed(stored: Stored[], noticing: Config["noticing"], now: Date): Obse
 }
 
 /**
- * The list as the model is told of it (./noticing.ts): for each observation,
- * what showed it in each question, the latest try of a question standing
- * for the question, and in how many questions it had its chance and did not
- * show.
+ * The list as a look at one try is told of it (./noticing.ts): every line
+ * that is kept, with which ones the companion may speak of. Call `dropFaded`
+ * first, so that a line that has run out is not on it.
  */
-export function knownOf(stored: Stored[]): KnownObservation[] {
-  return stored.map((observation) => {
-    const seen = new Map<string, string>();
-    const gone = new Set<string>();
-    for (const entry of observation.evidence) {
-      if (entry.kind === "seen") seen.set(entry.questionId, entry.what);
-      else gone.add(entry.questionId);
-    }
-    return { text: observation.text, seen: [...seen.values()], gone: gone.size };
+export function listOf(
+  stored: Stored[],
+  look: { questionId: string; tryNumber: number },
+  noticing: Config["noticing"],
+  now: Date,
+): ListedObservation[] {
+  const time = now.getTime();
+  return listForLook(
+    stored.map((observation) => ({
+      text: observation.text,
+      fading: time - lastSeen(observation) >= noticing.fadesAfterDays * DAY_MS,
+      entries: observation.evidence.map((entry) => ({
+        question: entry.questionId,
+        thisTry: entry.questionId === look.questionId && entry.try === look.tryNumber,
+        kind: entry.kind,
+        what: entry.what,
+        at: entry.at,
+      })),
+    })),
+    { spokenFromQuestions: noticing.shownFromQuestions, spokenAtMost: noticing.spokenAtMost },
+  );
+}
+
+/**
+ * Keeps what a look's answer says its working adds to the list. `stored` is
+ * the list the look was told of, in the same order, so that "line 2" is the
+ * line the companion meant.
+ *
+ * - A line has one entry for a try, however often the try is looked at. A
+ *   try that showed a thing stays a try that showed it: what the student
+ *   did before the companion pointed at it is how they work on their own.
+ *   An entry of "not shown" becomes "seen" when a later look sees it.
+ * - A try adds `MAX_FRESH` new lines at most over all its looks.
+ * - Nothing is kept unless the student still has the companion remember: a
+ *   look that was under way when they switched it off, or took a line down,
+ *   leaves nothing behind.
+ */
+export async function enterNoticed(
+  db: Database,
+  userId: string,
+  stored: Stored[],
+  noticed: Noticed,
+  look: { questionId: string; tryNumber: number; at: number },
+) {
+  const asked = `EXISTS (SELECT 1 FROM users WHERE id = ? AND remembers = 1)`;
+  const evidence = (observationId: string, kind: "seen" | "gone", what: string): SqlStatement => ({
+    sql: `INSERT INTO observation_evidence (observation_id, question_id, try_number, kind, what, at)
+          SELECT ?, ?, ?, ?, ?, ?
+          WHERE ${asked}
+            AND EXISTS (SELECT 1 FROM observations WHERE id = ? AND user_id = ?)
+            AND EXISTS (SELECT 1 FROM questions WHERE id = ? AND user_id = ?)
+          ON CONFLICT (observation_id, question_id, try_number) DO UPDATE
+            SET kind = excluded.kind, what = excluded.what, at = excluded.at
+            WHERE observation_evidence.kind = 'gone' AND excluded.kind = 'seen'`,
+    params: [
+      observationId,
+      look.questionId,
+      look.tryNumber,
+      kind,
+      what,
+      look.at,
+      userId,
+      observationId,
+      userId,
+      look.questionId,
+      userId,
+    ],
   });
+
+  const statements: SqlStatement[] = [];
+  for (const again of noticed.again) {
+    const observation = stored[again.index];
+    if (observation) statements.push(evidence(observation.id, again.kind, again.what));
+  }
+  // The lines this try has already added: those whose first entry is from it.
+  const added = stored.filter((observation) => {
+    const first = observation.evidence[0];
+    return first?.questionId === look.questionId && first.try === look.tryNumber;
+  }).length;
+  noticed.fresh.slice(0, Math.max(0, MAX_FRESH - added)).forEach((fresh, index) => {
+    const id = crypto.randomUUID();
+    statements.push({
+      sql: `INSERT INTO observations (id, user_id, text, created_at) SELECT ?, ?, ?, ? WHERE ${asked}`,
+      // Two lines from one look keep the order the companion gave them.
+      params: [id, userId, fresh.text, look.at + index, userId],
+    });
+    statements.push(evidence(id, "seen", fresh.what));
+  });
+  if (statements.length > 0) await db.batch(statements);
 }
 
 /**

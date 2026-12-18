@@ -1,5 +1,5 @@
-import { EARLIER_OPENING, KNOWN_OPENING, PHOTOGRAPHED } from "../../app/look";
-import { LIST_OPENING } from "../../app/noticing";
+import { EARLIER_OPENING, PHOTOGRAPHED } from "../../app/look";
+import { ENTERED_MARK, LOOK_LIST_OPENING, SHOWED_LAST_MARK, SPOKEN_MARK } from "../../app/noticing";
 import { TURN_OPENING } from "../../app/turn";
 import type { Model, ModelEvent } from "../../ports";
 
@@ -148,29 +148,38 @@ export function fakeComparison(when: string): string {
 export const FAKE_OBSERVATION = "Units tend to slip when the numbers go in.";
 
 /**
- * What the fake model says when it is asked what a try adds to the list
- * (worker/src/app/noticing.ts). A try in which the companion gave something
- * to look at shows the one observation it knows, as a new line or as one
- * more question for the line already there; a try in which it would change
- * nothing is that line's chance not to show.
- */
-export function fakeNoticed(words: string): string {
-  const [list = "", aTry = ""] = words.split("\n\nThe try:");
-  const line = new RegExp(`^(\\d+)\\. ${FAKE_OBSERVATION.replace(/\./g, "\\.")}`, "m").exec(list)?.[1];
-  if (/^try\b/m.test(aTry)) {
-    return line
-      ? `seen ${line}: the 85 went in as centimetres`
-      : `new: ${FAKE_OBSERVATION}\nhere: the 85 went in as centimetres`;
-  }
-  return line ? `gone ${line}: the height went in as metres` : "nothing:";
-}
-
-/**
- * What the fake model says about the student when the request holds what
- * the companion has noticed and it would change nothing on the page: the
- * sentence on the PracticeRedoFeedback board.
+ * What the fake model says about the student when its list has the one line
+ * it knows, marked as one to speak of that showed the last time, and it
+ * would change nothing on the page: the sentence on the PracticeRedoFeedback
+ * board.
  */
 export const FAKE_ABOUT_YOU = "about_you: Units used to go wrong for you. Not lately.";
+
+/**
+ * What the fake model ends a look's answer with when the request carries
+ * its list (worker/src/app/noticing.ts). `list` is that part of the request
+ * and `points` says whether the reply gave something to look at. Working it
+ * gave something to look at in shows the one observation it knows, as a new
+ * line or as one more question for the line already there. Working it would
+ * change nothing in is that line's chance not to show, and when the line is
+ * marked as one to speak of that showed the last time, the reply says so to
+ * the student first. A try that already has its entry adds nothing, except
+ * that "not shown" gives way to "seen".
+ */
+export function fakeForList(list: string, points: boolean): string[] {
+  const found = new RegExp(`^(\\d+)\\. ${FAKE_OBSERVATION.replace(/\./g, "\\.")}(.*)$`, "m").exec(list);
+  const number = found?.[1];
+  const marks = found?.[2] ?? "";
+  if (points) {
+    if (!number) return [`new: ${FAKE_OBSERVATION}`, "here: the 85 went in as centimetres"];
+    return marks.includes(ENTERED_MARK.seen) ? [] : [`seen ${number}: the 85 went in as centimetres`];
+  }
+  if (!number || marks.includes(ENTERED_MARK.seen) || marks.includes(ENTERED_MARK.gone)) return [];
+  return [
+    ...(marks.includes(SPOKEN_MARK) && marks.includes(SHOWED_LAST_MARK) ? [FAKE_ABOUT_YOU] : []),
+    `gone ${number}: the height went in as metres`,
+  ];
+}
 
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
@@ -197,8 +206,6 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       const cutting = first?.type === "text" && first.text === "Page 1:";
       const turning = first?.type === "text" && first.text === TURN_OPENING;
       const points = first?.type === "text" && first.text.startsWith("Question ");
-      // One that opens with the list of what is known about a student asks what a try adds to it.
-      const noticing = first?.type === "text" && first.text.startsWith(LIST_OPENING);
       const pages = request.content.filter((part) => part.type === "image").length;
       // One picture and nothing else is a question whose parts are to be read (worker/src/app/parts.ts).
       const parts = request.content.length === 1 && first?.type === "image";
@@ -212,49 +219,52 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
         if (part.type !== "text" || at < 0) return [];
         return [part.text.slice(at + EARLIER_OPENING.length).split(".")[0] ?? ""];
       })[0];
-      // What the companion has noticed about the student came along, and nothing on the page needs changing.
-      const known =
-        script === "complete" &&
-        request.content.some((part) => part.type === "text" && part.text.startsWith(KNOWN_OPENING));
+      // A look for a student who asked to be remembered ends with the companion's list about them.
+      const list = request.content.flatMap((part) =>
+        part.type === "text" && part.text.startsWith(LOOK_LIST_OPENING) ? [part.text] : [],
+      )[0];
       const look = (lines: readonly string[]) =>
         [
           ...(earlier === undefined ? [] : [fakeComparison(earlier)]),
           ...lines,
-          ...(known ? [FAKE_ABOUT_YOU] : []),
+          ...(list === undefined || script === "fail"
+            ? []
+            : fakeForList(
+                list,
+                lines.some((line) => line.startsWith("try")),
+              )),
         ].join("\n");
-      const reply = noticing
-        ? fakeNoticed(first.text)
-        : turning
-          ? // Every page is the right way up and fills its image, as far as the fake model can tell.
+      const reply = turning
+        ? // Every page is the right way up and fills its image, as far as the fake model can tell.
+          JSON.stringify({
+            pages: Array.from({ length: pages }, () => ({
+              top: "up",
+              corners: [
+                [0, 0],
+                [100, 0],
+                [100, 100],
+                [0, 100],
+              ],
+            })),
+          })
+        : parts
+          ? // The question on the boards: two parts of three marks. "unsure_parts" has the student asked to check.
             JSON.stringify({
-              pages: Array.from({ length: pages }, () => ({
-                top: "up",
-                corners: [
-                  [0, 0],
-                  [100, 0],
-                  [100, 100],
-                  [0, 100],
-                ],
-              })),
+              number: "4",
+              title: "Block on a rough incline",
+              parts: [
+                { label: "(a)", marks: 3 },
+                { label: "(b)", marks: 3 },
+              ],
+              ...(script === "unsure_parts" ? { unsure: true } : {}),
             })
-          : parts
-            ? // The question on the boards: two parts of three marks. "unsure_parts" has the student asked to check.
-              JSON.stringify({
-                number: "4",
-                title: "Block on a rough incline",
-                parts: [
-                  { label: "(a)", marks: 3 },
-                  { label: "(b)", marks: 3 },
-                ],
-                ...(script === "unsure_parts" ? { unsure: true } : {}),
-              })
-            : points
-              ? FAKE_POINTS
-              : !cutting
-                ? look(photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script])
-                : script === "no_questions"
-                  ? '{"questions":[]}'
-                  : fakeCut(pages);
+          : points
+            ? FAKE_POINTS
+            : !cutting
+              ? look(photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script])
+              : script === "no_questions"
+                ? '{"questions":[]}'
+                : fakeCut(pages);
       const words = reply.split(/(?<=\s)/);
       for (const word of words) {
         signal?.throwIfAborted();

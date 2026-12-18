@@ -2,7 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Config } from "../config";
-import type { Database, JobQueue } from "../ports";
+import type { Database } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
 import {
   earlyOf,
@@ -26,14 +26,13 @@ import {
 
 export interface YouDeps {
   db: Database;
-  jobs: JobQueue;
   config: Config;
   now: () => Date;
 }
 
 const remembersRequest = z.object({ remembers: z.boolean() });
 
-export function createYouRoutes({ db, jobs, config, now }: YouDeps) {
+export function createYouRoutes({ db, config, now }: YouDeps) {
   return (
     new Hono<SessionEnv>()
       .use(requireSession({ db, now }))
@@ -77,8 +76,8 @@ export function createYouRoutes({ db, jobs, config, now }: YouDeps) {
       })
 
       // The student's answer to "shall I remember how you work?" (ProfileAsk),
-      // and the same switch in Settings. Yes has the tries that are over gone
-      // through; no deletes what is known.
+      // and the same switch in Settings. Yes counts from the next look on; no
+      // deletes what is known.
       .put(
         "/remembers",
         zValidator("json", remembersRequest, (result, c) => {
@@ -87,12 +86,7 @@ export function createYouRoutes({ db, jobs, config, now }: YouDeps) {
         async (c) => {
           const userId = c.var.user.userId;
           const { remembers } = c.req.valid("json");
-          await setRemembers(db, userId, remembers, now().getTime());
-          if (remembers) {
-            await jobs.send({ kind: "notice", userId }).catch((error) => {
-              console.error("could not queue going through a student's tries", userId, error);
-            });
-          }
+          await setRemembers(db, userId, remembers);
           return c.json({ remembers });
         },
       )
@@ -107,7 +101,7 @@ export function createYouRoutes({ db, jobs, config, now }: YouDeps) {
 
       // "Delete everything you know about me".
       .delete("/observations", async (c) => {
-        await forgetAll(db, c.var.user.userId, now().getTime());
+        await forgetAll(db, c.var.user.userId);
         return c.json({ ok: true as const });
       })
   );

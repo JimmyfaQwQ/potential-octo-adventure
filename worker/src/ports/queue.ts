@@ -24,19 +24,13 @@
  * `read_scheme`: show the pages of a mark scheme to the model and keep
  * where it says each question's marking is. `read_scheme_points`: copy out
  * the marking points of one question found in it.
- *
- * `notice`: go through the tries of one student that are over and have not
- * been gone through, and keep what the companion noticed in them
- * (app/notice.ts). It is sent when a try ends, and again, delayed, after
- * every look, for the try a student walks away from.
  */
 export type Job =
   | { kind: "delete_files"; keys: string[] }
   | { kind: "read_paper"; paperId: string }
   | { kind: "read_question"; questionId: string }
   | { kind: "read_scheme"; schemeId: string }
-  | { kind: "read_scheme_points"; schemeId: string; questionId: string }
-  | { kind: "notice"; userId: string };
+  | { kind: "read_scheme_points"; schemeId: string; questionId: string };
 
 export interface JobQueue {
   send(job: Job, options?: { delaySeconds?: number }): Promise<void>;

@@ -13,7 +13,6 @@
     "eval:parts": "tsx read/parts.ts",
     "eval:scheme": "tsx read/scheme.ts",
     "eval:looks": "tsx noticing/looks.ts",
-    "eval:noticing": "tsx noticing/gather.ts",
     "eval:inlook": "tsx noticing/inlook.ts",
     "eval:speak": "tsx noticing/speak.ts"
   },

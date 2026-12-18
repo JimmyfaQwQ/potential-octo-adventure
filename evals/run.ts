@@ -145,7 +145,6 @@ async function main() {
             reply: item.earlier.reply ?? null,
           }
         : null,
-      null,
       item.list
         ? {
             instructions: listSystem,

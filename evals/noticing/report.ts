@@ -1,12 +1,13 @@
-import type { Gathered, NoticingRun, StudentRun } from "./gather";
 import type { LooksFile } from "./looks";
+import type { Gathered, NoticingRun, StudentRun } from "./score";
 import type { Student } from "./students";
 
 /**
- * The page a person reads after a run of gather.ts: for each made-up
- * student, the habits planted in their tries, the list that was gathered,
- * which tries each line has as its evidence, and under that every try with
- * what the companion said about it and what the model made of it.
+ * The page a person reads after a run of inlook.ts: for each made-up
+ * student, the habits planted in their tries, the list the companion ended
+ * with, which tries each line has as its evidence, and under that every
+ * look with what the companion said to the student and what it added to
+ * the list.
  */
 
 const asText = (text: string) =>
@@ -132,7 +133,6 @@ export function buildNoticingReport(file: NoticingRun, students: Student[], look
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${asText(file.id)}</title>` +
     `<style>${STYLE}</style></head><body><h1>What was noticed</h1>` +
     `<p class="meta">${asText(file.model)} · reasoning ${asText(file.reasoning)} · ` +
-    `${file.pictures ? "words and pictures" : "words only"} · replies by ${asText(file.looksModel)} · ` +
     `${steps.length} calls · $${cost.toFixed(4)} · ${asText(file.startedAt)}</p>` +
     `<p>A line is shown to the student once it has been seen in two questions. "Found as" is the line that shares ` +
     `the most tries with a planted habit; read its sentence to see whether it says the habit.</p>` +

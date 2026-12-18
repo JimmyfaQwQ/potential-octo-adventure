@@ -193,7 +193,7 @@ uv run --no-project --with pillow --with numpy python -I evals/corners/check.py 
 
 ## 攒观察的实验
 
-第六步让伴侣记下它对一个学生的观察。观察是从伴侣自己对作答的回应里攒出来的：一次 try 结束后另问一次模型，给它这次 try 里伴侣说过的话和现有的观察，它说这次添了什么（`worker/src/app/noticing.ts`、`companion/noticing.md`）。`noticing/` 里的实验量的是攒出来的观察和埋在作答里的习惯对不对得上。
+伴侣对一个答了 Yes 的学生留着一份清单：它注意到的每件事一行，带着是哪几次作答让它看出来的。清单是在 Show my working 那一次调用里记的：请求的末尾带着编了号的清单，伴侣在回答的末尾写这一页给清单添了什么（`companion/list.md`、`worker/src/app/noticing.ts`）。`noticing/` 里的实验量两件事：记下来的清单和埋在作答里的习惯对不对得上；带着清单时它对学生说的话对不对。
 
 ```bash
 uv run --no-project --with playwright==1.65.2 python evals/noticing/make_pages.py
@@ -204,18 +204,14 @@ npm run eval:looks -- --model "openai:<model id>"
 ```
 
 ```bash
-npm run eval:noticing -- --model "openai:<model id>" --runs 2
-```
-
-`noticing/students.json` 里是三个编出来的学生，一共 28 次作答：两个各埋了两种习惯、外加一处只出现一次的疏漏，一个没有固定的习惯。第一条把每次作答画成页（存在 `evals/data/noticing/pages/`）。第二条照产品的样子把每一页给伴侣看，记下它的回应（`evals/data/noticing/looks.json`），已经有回应的 try 会跳过，加 `--fresh` 重来。第三条按顺序把每个学生的 try 一次一次喂给攒观察的那次调用，最后把攒出来的每条观察和埋的习惯按“证据是哪几次 try”对上，写一张对照页；加 `--pictures` 会把题目和作答那一页的图也发过去。
-
-一条观察在两道题里见到才会显示给学生，对照页上标着每条会不会显示。句子说的是不是那个习惯要人读。
-
-第七步把记观察这件事放进了 Show my working 那一次调用：请求的末尾带着编了号的清单，伴侣在回答的末尾写这一页给清单添了什么（`companion/list.md`、`worker/src/app/noticing.ts`）。量它用的是同一批学生和同一套计分：
-
-```bash
 npm run eval:inlook -- --model "openai:<model id>" --runs 2
 ```
+
+`noticing/students.json` 里是三个编出来的学生，一共 28 次作答：两个各埋了两种习惯、外加一处只出现一次的疏漏，一个没有固定的习惯。第一条把每次作答画成页（存在 `evals/data/noticing/pages/`）。第二条把每一页照没答 Yes 的学生那样给伴侣看，记下它的回应（`evals/data/noticing/looks.json`），用来比带清单和不带清单时说的处数；已经有回应的 try 会跳过，加 `--fresh` 重来。第三条量记得对不对。
+
+一条观察在两道题里见到才会列在学生那一页的 "Things I've noticed" 下面，伴侣也才会对学生说到它；对照页上标着每条到没到。句子说的是不是那个习惯要人读。
+
+第六步里清单是另一次模型调用在作答结束后读伴侣说过的话攒的，第七步撤掉了；量它的脚本和当时的数在 git 历史里（提交 `59fe50b`）。
 
 它按顺序把每个学生的每次看照产品的样子发给伴侣，清单从一次看带到下一次，最后和埋的习惯对上，并把每次对学生说的话和 `looks.json` 里同一页不带清单时的回应比形态和处数。
 

@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { TryEnding } from "worker/src/app/noticing";
 
 /**
  * The made-up students of the noticing test (students.json): each is a run
@@ -32,7 +31,8 @@ export interface StudentTry {
   /** The id of an earlier try at the same question, when this is a new try at it. */
   again?: string;
   looks: StudentLook[];
-  ending: TryEnding;
+  /** How the student left the try. Nothing reads it now; it says how the try was imagined. */
+  ending: "nothing_to_change" | "mark_scheme" | "set_aside" | "skipped" | "left";
 }
 
 export interface Habit {

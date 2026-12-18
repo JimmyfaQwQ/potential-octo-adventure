@@ -28,10 +28,9 @@ export interface EntryCall {
    * which way up its pages are; 'parts' is reading a question's name, parts
    * and marks off its picture; 'scheme' is finding each question's marking
    * in a mark scheme, and 'points' is copying out one question's marking
-   * points; 'notice' is going through a finished try for what the companion
-   * noticed in it.
+   * points.
    */
-  purpose: "look" | "cut" | "turn" | "parts" | "scheme" | "points" | "notice";
+  purpose: "look" | "cut" | "turn" | "parts" | "scheme" | "points";
   /** True when the call is made ahead of a tap, to have feedback ready. */
   prepared: boolean;
   request: ModelRequest;

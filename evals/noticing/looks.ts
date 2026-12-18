@@ -1,13 +1,13 @@
 /**
- * The noticing test, first half: what the companion says about each try of
- * the made-up students.
+ * The noticing test, the replies without a list: what the companion says
+ * about each look of the made-up students when it is shown the working and
+ * nothing about the student.
  *
- * What the companion notices about a student is gathered from its own
- * replies to their working (worker/src/app/noticing.ts). So before the
- * gathering can be measured, every look of every made-up try is sent to the
- * companion exactly as the website sends a look (worker/src/app/look.ts,
- * companion/instructions.md), and the replies are kept. gather.ts then reads
- * them, so every way of gathering is measured on the same replies.
+ * Every look of every made-up try is sent exactly as the website sends a
+ * look for a student who has not asked to be remembered (worker/src/app/
+ * look.ts, companion/instructions.md), and the replies are kept. inlook.ts
+ * and speak.ts set their replies beside these: with the list in the
+ * request, the student should be told of as many things as without it.
  *
  * First draw the pages with make_pages.py (see its header). Then:
  *

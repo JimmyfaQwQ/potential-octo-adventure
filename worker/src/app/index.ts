@@ -28,6 +28,8 @@ export interface AppDeps {
    * own way.
    */
   instructions: string;
+  /** companion/list.md, whole: it follows the instruction file for a student who asked to be remembered. */
+  listInstructions: string;
   /** companion/turning.md, whole: how the model says which way up a page is. */
   turning: string;
   /** The clock. Tests replace it to move between days. */
@@ -43,6 +45,7 @@ export function createApp({
   ports,
   config,
   instructions,
+  listInstructions,
   turning,
   now = () => new Date(),
   clientAddress = () => null,
@@ -68,6 +71,7 @@ export function createApp({
           jobs: ports.jobs,
           entry,
           instructions,
+          listInstructions,
           config,
           now,
         }),
@@ -102,7 +106,7 @@ export function createApp({
         }),
       )
       // What the companion knows about the student, and whether it remembers.
-      .route("/you", createYouRoutes({ db: ports.db, jobs: ports.jobs, config, now }))
+      .route("/you", createYouRoutes({ db: ports.db, config, now }))
       .notFound((c) => c.json({ error: "not_found" as const }, 404))
   );
 }

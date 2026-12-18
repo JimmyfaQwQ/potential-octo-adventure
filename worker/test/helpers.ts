@@ -36,7 +36,6 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
     parts: "The instructions for reading parts, as the tests know them.",
     schemeCutting: "The instructions for finding questions in a mark scheme, as the tests know them.",
     schemePoints: "The instructions for reading marking points, as the tests know them.",
-    noticing: "The instructions for noticing, as the tests know them.",
     config,
     now,
   };
@@ -53,6 +52,7 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
   const app = createApp({
     config,
     instructions: "The instruction file, as the tests know it.",
+    listInstructions: "The instructions for the list, as the tests know them.",
     turning: "The turning instructions, as the tests know them.",
     now,
     clientAddress: (request) => request.headers.get("x-test-address"),
@@ -118,7 +118,6 @@ export async function emptyDatabase() {
     [
       "observation_evidence",
       "observations",
-      "noticed_tries",
       "looks",
       "working_pages",
       "question_tries",

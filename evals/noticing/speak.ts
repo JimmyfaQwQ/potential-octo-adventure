@@ -143,7 +143,6 @@ async function main() {
       null,
       null,
       null,
-      null,
       { instructions: listSystem, lines },
     );
     const last = request.content.at(-1);
