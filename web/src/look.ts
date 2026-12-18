@@ -22,8 +22,17 @@ export type LookResult =
  *
  * `before` goes along when the companion has looked at this page before:
  * what it said then and which lines changed since. `part` is the part of
- * the question the student is on, when the question has parts.
+ * the question the student is on, when the question has parts. `earlier`
+ * goes along on a new try at the question, when the try before it was
+ * written on screen: the backend shows it to the companion too.
  */
+export interface EarlierForLook {
+  /** That try's page, drawn without line numbers. */
+  page: Blob;
+  /** What the companion last said about it, or null when it never looked. */
+  said: string | null;
+}
+
 export async function look(
   questionId: string,
   image: Blob | "paper",
@@ -31,6 +40,7 @@ export async function look(
   part: string | undefined,
   signal: AbortSignal,
   onAnswer: (answerSoFar: string) => void,
+  earlier?: EarlierForLook | null,
 ): Promise<LookResult> {
   try {
     const body = new FormData();
@@ -39,6 +49,10 @@ export async function look(
     else body.set("page", image);
     if (before) body.set("before", JSON.stringify(before));
     if (part) body.set("part", part);
+    if (earlier) {
+      body.set("earlier", earlier.page);
+      if (earlier.said) body.set("earlierSaid", earlier.said);
+    }
     const response = await fetch(`/api/questions/${questionId}/look`, { method: "POST", body, signal });
     if (response.status === 429) return { kind: "ceiling" };
     if (!response.ok || !response.body) return { kind: "failed" };

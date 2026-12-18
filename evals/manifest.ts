@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { readLookBefore } from "worker/src/app/look";
+import { readEarlierReply, readLookBefore } from "worker/src/app/look";
 
 /**
  * A test set is a folder with a `manifest.json` and the images it names.
@@ -53,6 +53,14 @@ export interface ManifestItem {
    * (worker/src/app/scheme.ts). Left out for a question without one.
    */
   scheme?: { label: string; marks: number | null; points: string[] }[];
+  /**
+   * For a new try at a question: the try before it, as the website would
+   * send it (worker/src/app/look.ts, `LookEarlier`). `when` follows a comma
+   * ("on Tuesday"); `pages` are the images of that try, a page written on
+   * screen drawn without line numbers or photos without rulers; `reply` is
+   * what the companion last said about it, left out when it never looked.
+   */
+  earlier?: { when: string; pages: string[]; reply?: string };
   /** What a reviewer should know about the page. Never sent to the model. */
   about?: string;
 }
@@ -113,6 +121,13 @@ export async function readManifest(setDir: string): Promise<Manifest> {
     mediaTypeOf(item.question);
     mediaTypeOf(item.working);
     for (const photo of item.photos ?? []) mediaTypeOf(photo);
+    for (const page of item.earlier?.pages ?? []) mediaTypeOf(page);
+    if (item.earlier && (typeof item.earlier.when !== "string" || item.earlier.pages.length === 0)) {
+      throw new Error(`${path}: "${item.id}" has an "earlier" without "when" or without pages.`);
+    }
+    if (item.earlier?.reply !== undefined && readEarlierReply(item.earlier.reply) === null) {
+      throw new Error(`${path}: "${item.id}" has an "earlier.reply" the website would not accept.`);
+    }
     // What the companion said last time is checked the same way for both kinds of second look.
     const said = item.before && "photographedAgain" in item.before;
     const before = said ? { answer: item.before?.answer, changed: [], removed: false } : item.before;

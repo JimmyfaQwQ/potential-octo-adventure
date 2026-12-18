@@ -126,6 +126,18 @@ async function main() {
       item.before && "photographedAgain" in item.before ? item.before : readLookBefore(item.before),
       item.parts ? { parts: item.parts, current: item.current ?? null } : null,
       item.scheme ?? null,
+      item.earlier
+        ? {
+            when: item.earlier.when,
+            pages: await Promise.all(
+              item.earlier.pages.map(async (page) => ({
+                mediaType: mediaTypeOf(page),
+                data: await readFile(join(setDir, page)),
+              })),
+            ),
+            reply: item.earlier.reply ?? null,
+          }
+        : null,
     );
 
     for (let run = 1; run <= runs; run++) {
@@ -167,6 +179,7 @@ async function main() {
         result.problems = checkFeedback(
           result.answer,
           photos.length > 0 ? { photos: photos.length } : item.printedLines,
+          item.earlier !== undefined,
         );
       } catch (error) {
         result.error = error instanceof Error ? error.message : String(error);

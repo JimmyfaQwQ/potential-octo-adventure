@@ -1,5 +1,5 @@
 import type { ModelPart, ModelRequest } from "../ports";
-import { parseFeedback, shapeOf } from "./feedback-format";
+import { parseFeedback, sentencesOf, shapeOf } from "./feedback-format";
 import type { QuestionPart } from "./parts";
 import type { SchemePart } from "./scheme";
 
@@ -48,6 +48,44 @@ export interface LookBeforePhotos {
 
 /** The words before a page of working. The fake model knows photographed working by them. */
 export const PHOTOGRAPHED = "photographed on paper";
+
+/**
+ * The try before this one, for a question the student is trying again
+ * (migrations/0013_tries.sql; docs/spec.md, "我的题": "重做的反馈拿两次做一次对比").
+ * The companion is shown what stood on it, so that it can say one true
+ * thing about how the two tries differ. Its own last reply alone was
+ * measured too: it has nothing to go by for a try it never looked at
+ * (PROGRESS.md, X1).
+ */
+export interface LookEarlier {
+  /** When that try was, in words that follow a comma: "on Tuesday" (./tries-store.ts, `dayPhrase`). */
+  when: string;
+  /**
+   * Its working: the page written on screen, drawn without line numbers, or
+   * its photos as they were brought, without rulers. Nothing in a reply
+   * points at a place on it.
+   */
+  pages: readonly Omit<Image, "type">[];
+  /** What the companion last said about it, or null when it was never shown it. */
+  reply: string | null;
+}
+
+/** How the part of a request about an earlier try opens. The fake model knows a new try by it. */
+export const EARLIER_OPENING = "The student has tried this question before, ";
+
+/**
+ * Reads what the page sent as the companion's last reply to the earlier
+ * try, or returns null when it is not usable. Like `before`, it comes from
+ * the student's own browser, and has to be a reply the companion is allowed
+ * to give before it is handed back to the model.
+ */
+export function readEarlierReply(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > MAX_ANSWER_LENGTH) return null;
+  const parsed = parseFeedback(value);
+  const shape = shapeOf(parsed);
+  if (parsed.unknown.length > 0 || (shape !== "direction" && shape !== "complete")) return null;
+  return value.trim();
+}
 
 const MAX_ANSWER_LENGTH = 1500;
 const MAX_CHANGED_LINES = 200;
@@ -133,7 +171,8 @@ function describeScheme(scheme: readonly SchemePart[]): string {
  * `parts` when the question's parts have been read and it has any; `scheme`
  * when the student has brought the question's mark scheme and its marking
  * points have been read (docs/spec.md, "反馈": "学生附了评分标准时，伴侣对照它来看
- * 思路是否完整").
+ * 思路是否完整"); `earlier` when this is a new try and the try before it has
+ * something to show.
  */
 export function lookRequest(
   instructions: string,
@@ -142,6 +181,7 @@ export function lookRequest(
   before?: LookBefore | LookBeforePhotos | null,
   parts?: LookParts | null,
   scheme?: readonly SchemePart[] | null,
+  earlier?: LookEarlier | null,
 ): ModelRequest {
   const content: ModelPart[] = [
     { type: "text", text: "The question:" },
@@ -183,6 +223,22 @@ export function lookRequest(
         before.answer,
         describeChanges(before),
       ].join("\n"),
+    });
+  }
+  if (earlier && earlier.pages.length > 0) {
+    const opening = `${EARLIER_OPENING}${earlier.when}. That try is put away; the working above is a new try on a clean page.`;
+    const total = earlier.pages.length;
+    earlier.pages.forEach((page, index) => {
+      const which =
+        total === 1 ? "The page of the earlier try:" : `Page ${index + 1} of ${total} of the earlier try:`;
+      content.push({ type: "text", text: index === 0 ? `${opening}\n${which}` : which });
+      content.push({ type: "image", ...page });
+    });
+    content.push({
+      type: "text",
+      text: earlier.reply
+        ? `Your last reply to the earlier try was:\n${sentencesOf(earlier.reply)}`
+        : "You were not shown the earlier try.",
     });
   }
   return { system: instructions, content, maxOutputTokens: LOOK_MAX_OUTPUT_TOKENS };

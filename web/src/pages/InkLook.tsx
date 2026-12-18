@@ -4,7 +4,7 @@ import { linesOf, renderPageImage } from "../canvas/page-image";
 import { measured } from "../canvas/typed";
 import type { OpenInkPage } from "../canvas/useInkPage";
 import { fromBoards } from "../copy/practice";
-import { look, readAnswer } from "../look";
+import { type EarlierForLook, look, readAnswer } from "../look";
 import { IssueNumber } from "./IssueNumber";
 import type { LookSource } from "./look-source";
 
@@ -33,6 +33,8 @@ export interface InkLookProps {
   redraw: () => void;
   /** The part of the question the student is on, when it has parts: the companion is told. */
   currentPart?: string;
+  /** On a new try: the try before it, for the companion to set this one against. */
+  earlier?: EarlierForLook | null;
 }
 
 export function useInkLook({
@@ -42,6 +44,7 @@ export function useInkLook({
   follow,
   redraw,
   currentPart,
+  earlier,
 }: InkLookProps): LookSource {
   const { page, typed, view, companion, changed } = ink;
   const [notes, setNotes] = useState<Note[]>(companion.notes);
@@ -105,7 +108,8 @@ export function useInkLook({
   return {
     reading: fromBoards.reading,
     isEmpty: () => page.isEmpty() && typed.lines.length === 0,
-    looked: () => companion.looked,
+    // On a new try, feedback on the try before it counts: the question is not new to the companion.
+    looked: () => companion.looked || Boolean(earlier?.said),
 
     async begin() {
       const typedNow = typed.lines;
@@ -124,6 +128,8 @@ export function useInkLook({
       const since = last ? changesSince(last.lines, sent) : null;
       if (last && since && since.changed.length === 0 && !since.removed) return { same: last.answer };
       const sinceLast = last && since ? { answer: last.answer, ...since } : null;
+      // "The companion may make one comparison with last time": once it has, the earlier try stays put away.
+      const compared = last !== undefined && /^last_time:/m.test(last.answer);
 
       const notesIn = (answer: string, whole: boolean): Note[] => {
         const { lines } = readAnswer(answer, whole);
@@ -155,16 +161,24 @@ export function useInkLook({
       let shown = "";
       return {
         send: (signal, onAnswer) =>
-          look(questionId, image.blob, sinceLast, currentPart, signal, (answer) => {
-            onAnswer(answer);
-            const arrived = notesIn(answer, false);
-            // A first note gets its number only once a second thing to look at has arrived.
-            const now = arrived.map((note) => note.number ?? 0).join();
-            if (now !== shown || arrived.length === 0) {
-              shown = now;
-              setNotes(arrived);
-            }
-          }),
+          look(
+            questionId,
+            image.blob,
+            sinceLast,
+            currentPart,
+            signal,
+            (answer) => {
+              onAnswer(answer);
+              const arrived = notesIn(answer, false);
+              // A first note gets its number only once a second thing to look at has arrived.
+              const now = arrived.map((note) => note.number ?? 0).join();
+              if (now !== shown || arrived.length === 0) {
+                shown = now;
+                setNotes(arrived);
+              }
+            },
+            compared ? null : earlier,
+          ),
         end(answer) {
           if (answer === null) {
             keepNotes(before);

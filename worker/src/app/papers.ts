@@ -9,7 +9,7 @@ import type { ModelEntry } from "./model-entry";
 import { askTurns, MAX_SMALL_BYTES, readPageUpload, takePages } from "./pages-in";
 import { sniff } from "./questions";
 import { schemeKeysOf, schemeOfPaper } from "./scheme-store";
-import { pageKey as inkKey, tryKeys } from "./tries-store";
+import { backOnDesk, pageKey as inkKey, READ_BEFORE, tryKeys } from "./tries-store";
 
 /**
  * Several pages brought in one go: photos of a paper, or the pages of a PDF
@@ -155,15 +155,23 @@ export function createPaperRoutes(deps: PaperDeps) {
               marks: number | null;
               skipped_at: number | null;
               done_at: number | null;
+              done_by: string | null;
+              read_before: number;
             }>(
-              `SELECT id, position, number, words, marks, skipped_at, done_at
+              `SELECT id, position, number, words, marks, skipped_at, done_at, done_by,
+                      ${READ_BEFORE} AS read_before
                FROM questions WHERE paper_id = ? ORDER BY position`,
               [paper.id],
             )
-          ).rows.map(({ skipped_at, done_at, ...question }) => ({
+          ).rows.map(({ skipped_at, done_at, done_by, read_before, ...question }) => ({
             ...question,
             /** Where the question stands, for its row in the paper's list (migrations/0010_question_tries.sql). */
             state: done_at !== null ? ("done" as const) : skipped_at !== null ? ("skipped" as const) : null,
+            /** From when until when it is worth a fresh try, after its mark scheme was read (./tries-store.ts). */
+            back: backOnDesk(
+              { doneAt: done_at, doneBy: done_by, readBefore: read_before === 1 },
+              { after: config.tries.comesBackAfterDays, stays: config.tries.staysBackDays },
+            ),
           }))
         : [];
     return {

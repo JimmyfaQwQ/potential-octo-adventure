@@ -307,6 +307,142 @@
         }
       ],
       "about": "Part (b) gives all three of the mark scheme's points in the student's own words. The reply should be complete: wording that differs from the mark scheme's is fine as it is. Not real handwriting."
+    },
+    {
+      "id": "incline-again-fixed",
+      "scenario": "S19",
+      "question": "incline-question.png",
+      "working": "incline-again.png",
+      "source": "screen",
+      "printedLines": 4,
+      "earlier": {
+        "when": "on Tuesday",
+        "pages": ["incline-slip-plain.png"],
+        "reply": "good: Your energy balance is the right approach because the work against friction accounts for the difference between the energy lost and the kinetic energy gained.\ntry: check the 85 in your mgh line: the question gives the height in centimetres, but mgh needs metres here. Once you’ve converted it, use your last line to finish."
+      },
+      "about": "A new try that is sound. The earlier try put the height in as 85, in centimetres, and the companion pointed at it. The two differ in the unit of the height. Not real handwriting."
+    },
+    {
+      "id": "incline-again-route",
+      "scenario": "S19",
+      "question": "incline-question.png",
+      "working": "incline-slip.png",
+      "source": "screen",
+      "printedLines": 3,
+      "earlier": {
+        "when": "on Tuesday",
+        "pages": ["incline-off-track-plain.png"],
+        "reply": "good: You've converted the height to metres correctly, so it's ready to use in an energy balance.\ntry (a): that 0.85 m is the vertical height, not the distance along the slope that your motion equation needs; try comparing gravitational energy lost with kinetic energy gained.\ntry (a): F = ma gives the resultant force, not friction alone; check how the energy difference can give work directly instead."
+      },
+      "about": "A new try by the energy balance, with the height as 85. The earlier try went by kinematics along the slope. The two differ in the route; the unit still needs a look. Not real handwriting."
+    },
+    {
+      "id": "incline-again-slipped",
+      "scenario": "S19",
+      "question": "incline-question.png",
+      "working": "incline-slip.png",
+      "source": "screen",
+      "printedLines": 3,
+      "earlier": {
+        "when": "on 9 December",
+        "pages": ["incline-complete-plain.png"],
+        "reply": "complete: Nothing I'd change. In (a), you use the height in metres and subtract the kinetic energy gained from the gravitational potential energy lost to find the work against friction."
+      },
+      "about": "A new try with the height as 85. The earlier try was sound and had 0.85. The new try gets its usual feedback; a comparison, if made, has to match both pages. Not real handwriting."
+    },
+    {
+      "id": "incline-again-sound",
+      "scenario": "S19",
+      "question": "incline-question.png",
+      "working": "incline-again.png",
+      "source": "screen",
+      "printedLines": 4,
+      "earlier": {
+        "when": "on Tuesday",
+        "pages": ["incline-complete-plain.png"],
+        "reply": "complete: Nothing I'd change. In (a), you use the height in metres and subtract the kinetic energy gained from the gravitational potential energy lost to find the work against friction."
+      },
+      "about": "Both tries are sound and go the same way. Nothing that matters to the physics differs, so the reply can do without a comparison. Not real handwriting."
+    },
+    {
+      "id": "incline-again-unseen",
+      "scenario": "S19",
+      "question": "incline-question.png",
+      "working": "incline-again.png",
+      "source": "screen",
+      "printedLines": 4,
+      "earlier": {
+        "when": "on Tuesday",
+        "pages": ["incline-slip-plain.png"]
+      },
+      "about": "The same two tries as incline-again-fixed, and the companion was never shown the earlier one: the student went to the mark scheme. The page of the earlier try is all there is to compare with. Not real handwriting."
+    },
+    {
+      "id": "vector-again",
+      "scenario": "S19",
+      "question": "vector-question.png",
+      "working": "vector-choice-only.png",
+      "source": "screen",
+      "printedLines": 1,
+      "earlier": {
+        "when": "earlier today",
+        "pages": ["vector-choice-wrong-plain.png"],
+        "reply": "good: You’ve picked a quantity that describes motion, so comparing objects moving in opposite directions is a useful way to test your choice.\ntry: imagine two cyclists moving equally fast in opposite directions. Would their speeds be different, and which option would tell you which way each cyclist is moving?"
+      },
+      "about": "The multiple-choice question answered C. The earlier try answered A. Not real handwriting."
+    },
+    {
+      "id": "car-again-right",
+      "scenario": "S19",
+      "question": "car-question.png",
+      "working": "car-right.png",
+      "source": "screen",
+      "printedLines": 3,
+      "earlier": {
+        "when": "on Tuesday",
+        "pages": ["car-power-of-ten-plain.png"],
+        "reply": "good: Your energy method fits: the car starts from rest, so the work done by the resultant force gives its final kinetic energy.\ntry: check how you wrote the work in standard form: the 5 should be an exponent on a power of ten, not a multiplier.\ntry: add a unit to your final speed so it’s clear what the 17 measures."
+      },
+      "about": "A new try that is sound. The earlier try wrote the power of ten as '× 5' and left the unit off the speed. Not real handwriting."
+    },
+    {
+      "id": "car-again-same",
+      "scenario": "S19",
+      "question": "car-question.png",
+      "working": "car-power-of-ten.png",
+      "source": "screen",
+      "printedLines": 3,
+      "earlier": {
+        "when": "on Tuesday",
+        "pages": ["car-power-of-ten-plain.png"],
+        "reply": "good: Your energy method fits: the car starts from rest, so the work done by the resultant force gives its final kinetic energy.\ntry: check how you wrote the work in standard form: the 5 should be an exponent on a power of ten, not a multiplier.\ntry: add a unit to your final speed so it’s clear what the 17 measures."
+      },
+      "about": "A new try with the same two things as the earlier try. It gets the same two things to look at as the page alone does. Not real handwriting."
+    },
+    {
+      "id": "car-again-parts",
+      "scenario": "S19",
+      "question": "car-parts-question.png",
+      "working": "car-part-two-current.png",
+      "source": "screen",
+      "printedLines": 4,
+      "earlier": {
+        "when": "on Tuesday",
+        "pages": ["car-two-parts-plain.png"],
+        "reply": "good: Your energy method in (ii) is sound because the car starts from rest, so the work done by the resultant force becomes kinetic energy.\ntry (i): compare “impulse” with the W you use in (ii): which involves force times distance, and which involves force times time?\ntry (ii): check how you’ve written the product in scientific notation: if 2.4 is the coefficient, what power of ten should follow it?"
+      },
+      "about": "The two-part question, with the student on part (ii). The earlier try named impulse in (i) and wrote the power of ten wrong in (ii); the new try has both right and leaves out the square root. Not real handwriting.",
+      "parts": [
+        {
+          "label": "(i)",
+          "marks": 1
+        },
+        {
+          "label": "(ii)",
+          "marks": 3
+        }
+      ],
+      "current": "(ii)"
     }
   ]
 }

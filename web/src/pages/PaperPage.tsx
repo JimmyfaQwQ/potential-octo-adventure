@@ -33,6 +33,8 @@ interface Paper {
     marks: number | null;
     /** Where the question stands, for its row. */
     state: "done" | "skipped" | null;
+    /** From when until when it is worth a fresh try, after its mark scheme was read. */
+    back: { from: number; until: number } | null;
   }[];
   /** How the mark scheme brought for a kept paper stands, or null when none was. */
   scheme: SchemeView | null;
@@ -210,21 +212,35 @@ export function PaperPage() {
               <SchemeSaid bring={bring} notFound={practiceDrafts.schemeNotFoundPaper} />
             </div>
             <div className="paper-kept-list">
-              {paper.kept.map((question) => (
-                <Link className="paper-kept-row" to={`/questions/${question.id}`} key={question.id}>
-                  <span className="paper-kept-number">{question.number}</span>
-                  <span className="paper-kept-words">{question.words}…</span>
-                  {/* The paper's list is where its questions sit, so it says what the desk says of a question brought alone. */}
-                  {question.state && (
-                    <span className="paper-kept-state">
-                      {question.state === "done" ? drafts.questionDone : fromBoards.desk.skipped}
-                    </span>
-                  )}
-                  {question.marks !== null && (
-                    <span className="paper-kept-marks">{fromBoards.cut.marks(question.marks)}</span>
-                  )}
-                </Link>
-              ))}
+              {paper.kept.map((question) => {
+                // A question of a paper comes back in the paper's list, which is where it sits: its row opens a clean page.
+                const now = Date.now();
+                const isBack =
+                  question.back !== null && question.back.from <= now && now < question.back.until;
+                return (
+                  <Link
+                    className="paper-kept-row"
+                    to={isBack ? `/questions/${question.id}?again` : `/questions/${question.id}`}
+                    key={question.id}
+                  >
+                    <span className="paper-kept-number">{question.number}</span>
+                    <span className="paper-kept-words">{question.words}…</span>
+                    {/* The paper's list is where its questions sit, so it says what the desk says of a question brought alone. */}
+                    {question.state && (
+                      <span className="paper-kept-state">
+                        {isBack
+                          ? fromBoards.desk.freshTryShort
+                          : question.state === "done"
+                            ? drafts.questionDone
+                            : fromBoards.desk.skipped}
+                      </span>
+                    )}
+                    {question.marks !== null && (
+                      <span className="paper-kept-marks">{fromBoards.cut.marks(question.marks)}</span>
+                    )}
+                  </Link>
+                );
+              })}
             </div>
           </section>
         </main>

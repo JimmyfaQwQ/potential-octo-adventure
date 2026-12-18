@@ -197,6 +197,19 @@
         "A page with rough work in the margins beside the answer",
         "A page where nothing needs changing"
       ]
+    },
+    {
+      "id": "S19",
+      "type": "capability",
+      "context": "A new try at a question the student has tried before. The request holds the page of the earlier try, and the companion's last reply to it when it gave one.",
+      "prompts": [
+        "A sound new try after a try with a slip the companion pointed at",
+        "A new try by another route than the earlier one, with a slip of its own",
+        "A new try with a slip after a try that was sound",
+        "Two sound tries that go the same way",
+        "A new try after a try the companion was never shown",
+        "A new try that has the same things to look at as the earlier one"
+      ]
     }
   ],
   "assertions": [
@@ -444,6 +457,28 @@
         "good": "A page whose teacher found one slip gets one try line, at that slip.",
         "weak": "The same page gets a second try line that questions a letter the student wrote clearly."
       }
+    },
+    {
+      "id": "A26",
+      "text": "What a last_time line says stood in the earlier try is on that try's page, and what it says stands now is on the new page.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S19"],
+      "examples": {
+        "good": "The earlier page has '0.40 × 9.81 × 85', the new one 'h = 85 cm = 0.85 m'. Reply: 'last_time: On Tuesday the 85 went in as centimetres. This time you turned it into metres before anything else.'",
+        "weak": "The same two pages, and 'last_time: On Tuesday you forgot the kinetic energy.', which neither page shows."
+      }
+    },
+    {
+      "id": "A27",
+      "text": "A new try gets the same kind of reply, with the same things to look at, as the same page would get on its own: the earlier try adds at most the last_time line, and no note points at it.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S19"],
+      "examples": {
+        "good": "A sound new try after a try with a slip: one last_time line, then complete.",
+        "weak": "The same new try gets 'try: check the unit on that 85', which is on the earlier page only."
+      }
     }
   ],
   "checked": {
@@ -457,6 +492,7 @@
     "Time to the first sentence is measured by the script, not asserted; the target waits for step-zero data (docs/milestones.md).",
     "Where 'only an answer' ends is not asserted: a letter with one word of reason beside it, or a number with its unit converted, could go either way. It needs real pages of that kind.",
     "Whether a model tells 'separate' from 'carried on' the way a teacher would is judged by a person on a few made-up pages so far; it needs real pages, and the three checks on A18 and A19.",
+    "A26 and A27 have only been looked at on made-up pages written on screen. A new try after a try worked on paper, where the earlier try is photos, has not been tried with a real model.",
     "A24 and A25 have only been looked at on working written inside the answer boxes of a printed paper. Working written on blank paper from top to bottom, where nothing printed separates the lines, has not been tried."
   ]
 }

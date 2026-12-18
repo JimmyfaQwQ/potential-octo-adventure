@@ -91,6 +91,7 @@ export async function loadTryPicture(
       ...noteWords(note),
       box: [rect[0] - left, rect[1] - top, rect[2] - left, rect[3] - top],
     })),
+    said: saved.companion.last?.answer ?? null,
     inset: Math.min(...image.lines.map((line) => line.rect[0])) - left,
     rows: [
       ...image.lines.map((line): [number, number] => [line.rect[1] - top, line.rect[3] - top]),

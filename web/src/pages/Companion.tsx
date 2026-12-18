@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { directionsOf } from "worker/src/app/feedback-format";
+import { comparisonOf, directionsOf } from "worker/src/app/feedback-format";
 import { api } from "../api";
 import { liftClearOfCard, type ScreenBox } from "../canvas/notes";
 import { PRODUCT_NAME } from "../config";
@@ -140,6 +140,14 @@ export interface CompanionProps {
    * now. Whatever here changes how the question stands waits for it.
    */
   begin?: () => Promise<boolean>;
+  /**
+   * On a new try: lays the try before it beside the working (board:
+   * PracticeRedoFeedback, "See both tries"). Offered on the card in which the
+   * companion sets the two tries side by side.
+   */
+  onSeeBoth?: () => void;
+  /** Reading the whole mark scheme now would bring the question back to the desk in a few days. */
+  comesBack: boolean;
 }
 
 export function Companion({
@@ -160,6 +168,8 @@ export function Companion({
   onSkip,
   deskPath,
   begin,
+  onSeeBoth,
+  comesBack,
 }: CompanionProps) {
   /** The try on the page is started, or has just been. */
   const started = async () => !begin || (await begin());
@@ -531,7 +541,9 @@ export function Companion({
     }
 
     if (corner.at === "end") {
-      return <EndAttempt busy={ending} onShow={() => void showWhole()} onKeep={backToIt} />;
+      return (
+        <EndAttempt busy={ending} comesBack={comesBack} onShow={() => void showWhole()} onKeep={backToIt} />
+      );
     }
 
     if (corner.at === "skipped") {
@@ -609,7 +621,9 @@ export function Companion({
       // reply without one is quoted whole.
       const { lines: last, shape: lastShape } = readAnswer(corner.answer, true);
       const directions = directionsOf(last);
-      const whole = last.find((line) => line.tag !== "note" && line.tag !== "desk");
+      const whole = last.find(
+        (line) => line.tag !== "note" && line.tag !== "desk" && line.tag !== "last_time",
+      );
       return (
         <section className="companion-card" aria-label={fromBoards.companionLabel}>
           <div className="companion-said">
@@ -650,6 +664,8 @@ export function Companion({
     const ownReading =
       corner.firstLook && corner.ownReading && (shape === "direction" || shape === "complete");
     const directions = directionsOf(lines);
+    // Board: PracticeRedoFeedback. On a new try, what the companion says of the try before it comes first, beside its dot.
+    const compared = comparisonOf(lines);
     const short = cardSize === "short";
     return (
       <>
@@ -683,8 +699,9 @@ export function Companion({
           )}
           <div className="companion-said">
             <span className="corner-dot" aria-hidden="true" />
-            <p>{said}</p>
+            <p>{compared ?? said}</p>
           </div>
+          {compared && <p className="companion-sentence">{said}</p>}
           {/* One thing to look at reads as on the boards: "One thing to try: …".
               Several each get a number, which the note beside that line on the
               paper carries too, then the part and the sentence itself. They do
@@ -732,6 +749,11 @@ export function Companion({
               </button>
             )}
             {shape === "complete" && thatsItButton}
+            {compared && onSeeBoth && (
+              <button className="companion-secondary" type="button" onClick={onSeeBoth}>
+                {fromBoards.again.seeBoth}
+              </button>
+            )}
             {shape === "complete" && compare}
           </div>
         </section>

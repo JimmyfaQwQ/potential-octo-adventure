@@ -136,15 +136,26 @@ export function RevealPoint(props: {
   );
 }
 
-/** Board: EndAttempt. Asked before the whole mark scheme is shown, since that ends the try. */
-export function EndAttempt(props: { busy: boolean; onShow: () => void; onKeep: () => void }) {
+/**
+ * Board: EndAttempt. Asked before the whole mark scheme is shown, since that
+ * ends the try. `comesBack`: the question will be back on the desk in a few
+ * days, which it is once (docs/decisions.md, 2026-12-18), and the card says so.
+ */
+export function EndAttempt(props: {
+  busy: boolean;
+  comesBack: boolean;
+  onShow: () => void;
+  onKeep: () => void;
+}) {
   const { endAttempt } = fromBoards;
   return (
     <section className="stuck-card" aria-labelledby="end-attempt-title">
       <h2 className="stuck-card-title" id="end-attempt-title">
         {endAttempt.title}
       </h2>
-      <p className="stuck-card-body">{endAttempt.body}</p>
+      <p className="stuck-card-body">
+        {props.comesBack ? `${endAttempt.body} ${endAttempt.comesBack}` : endAttempt.body}
+      </p>
       <div className="companion-actions">
         <button className="site-card-primary" type="button" disabled={props.busy} onClick={props.onShow}>
           {endAttempt.show}

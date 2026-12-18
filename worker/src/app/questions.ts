@@ -5,7 +5,15 @@ import type { Config } from "../config";
 import type { Database, FileStore, JobQueue, ModelEvent } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
 import { deskOf, directionsOf, parseFeedback, shapeOf } from "./feedback-format";
-import { type LookBefore, type LookBeforePhotos, type LookEvent, lookRequest, readLookBefore } from "./look";
+import {
+  type LookBefore,
+  type LookBeforePhotos,
+  type LookEarlier,
+  type LookEvent,
+  lookRequest,
+  readEarlierReply,
+  readLookBefore,
+} from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
 import { type QuestionPart, readLabel } from "./parts";
 import {
@@ -15,7 +23,7 @@ import {
   schemePointsOf,
   schemeShownOf,
 } from "./scheme-store";
-import { backOnDesk, earlierTryOf, namedTry, pageKey, READ_BEFORE, tryKeys } from "./tries-store";
+import { backOnDesk, dayPhrase, earlierTryOf, namedTry, pageKey, READ_BEFORE, tryKeys } from "./tries-store";
 import { workingOf } from "./working-store";
 
 /**
@@ -263,6 +271,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
             { doneAt: row.done_at, doneBy: row.done_by, readBefore: row.read_before === 1 },
             back,
           ),
+          /** Reading the whole mark scheme on this try would bring the question back in a few days: it has not come back before. */
+          wouldComeBack: row.read_before !== 1,
         });
       })
 
@@ -446,11 +456,15 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       // the companion is shown the photos that were brought, and told what
       // it said about them last time, which is kept here. The companion is
       // also told the question's parts and, when the student brought its
-      // mark scheme, the marking points. Its answer streams back as one
+      // mark scheme, the marking points. On a new try at the question it is
+      // also shown the try before it, until it has said how the two differ:
+      // that try's photos are kept here; a page written on screen is drawn
+      // by the browser, which sends it as `earlier`, with what the companion
+      // last said about it as `earlierSaid`. Its answer streams back as one
       // LookEvent per line.
       .post("/:id/look", async (c) => {
-        const { rows } = await db.query<{ image_key: string; parts: string | null }>(
-          `SELECT image_key, parts FROM questions WHERE id = ? AND user_id = ?`,
+        const { rows } = await db.query<{ image_key: string; parts: string | null; try_number: number }>(
+          `SELECT image_key, parts, try_number FROM questions WHERE id = ? AND user_id = ?`,
           [c.req.param("id"), c.var.user.userId],
         );
         const photo = rows[0] ? await files.get(rows[0].image_key) : null;
@@ -464,8 +478,17 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         // The question's parts as they are kept, and the one the page says the student is on.
         const parts = storedParts(rows[0]?.parts ?? null) ?? [];
         let current: string | null = null;
+        /** What the browser sent of the try before this one. */
+        let earlierPage: Uint8Array | null = null;
+        let earlierSaid: string | null = null;
         if ((c.req.header("Content-Type") ?? "").startsWith("multipart/form-data")) {
           const form = await c.req.formData();
+          const drawn = form.get("earlier");
+          if (drawn !== null && typeof drawn !== "string") {
+            const bytes = new Uint8Array(await drawn.arrayBuffer());
+            if (sniff(bytes) === "image/png" && bytes.length <= maxBytes) earlierPage = bytes;
+          }
+          earlierSaid = readEarlierReply(form.get("earlierSaid"));
           const part = readLabel(form.get("part"));
           if (part && parts.some((each) => each.label === part)) current = part;
           const file = form.get("page");
@@ -508,6 +531,33 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         // The marking points of the question's mark scheme, when the student brought one and it has been read.
         const scheme = await schemePointsOf(db, c.var.user.userId, c.req.param("id"));
 
+        // The try before this one, while the companion has not yet set the two side by side on this try.
+        let earlier: LookEarlier | null = null;
+        const put = await earlierTryOf(db, c.req.param("id"), rows[0]?.try_number ?? 1);
+        if (put && !(before && /^last_time:/m.test(before.answer))) {
+          const pages: { mediaType: ImageType; data: Uint8Array }[] = [];
+          if (put.onPaper) {
+            const { imageKeys } = await workingOf(db, c.req.param("id"), put.number);
+            for (const key of imageKeys) {
+              const file = await files.get(key);
+              if (!file) continue;
+              pages.push({
+                mediaType: file.contentType as ImageType,
+                data: new Uint8Array(await new Response(file.body).arrayBuffer()),
+              });
+            }
+          } else if (earlierPage) {
+            pages.push({ mediaType: "image/png", data: earlierPage });
+          }
+          if (pages.length > 0) {
+            earlier = {
+              when: dayPhrase(put.endedAt, now(), c.var.user.timezone),
+              pages,
+              reply: put.onPaper ? put.answer : earlierSaid,
+            };
+          }
+        }
+
         const events = entry.stream(c.var.user, {
           purpose: "look",
           prepared: false,
@@ -521,6 +571,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
             before,
             { parts, current },
             scheme,
+            earlier,
           ),
           // The student pressing Cancel closes the request, which stops the model.
           signal: c.req.raw.signal,

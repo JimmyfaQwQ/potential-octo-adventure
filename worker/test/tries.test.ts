@@ -315,6 +315,58 @@ describe("a question whose mark scheme was read", () => {
     expect((await rowOf(t, cookie, id)).back).toBeNull();
   });
 
+  it("says beforehand whether reading the mark scheme would bring it back", async () => {
+    const t = setupApp();
+    const { cookie, id } = await withQuestion(t);
+    const would = async () =>
+      ((await (await t.get(`/questions/${id}`, cookie)).json()) as { wouldComeBack: boolean }).wouldComeBack;
+    await bringScheme(t, cookie, id);
+    await savePage(t, cookie, id, [1]);
+    expect(await would()).toBe(true);
+    await send(t, cookie, "POST", `/questions/${id}/end`);
+    await startTry(t, cookie, id, 1);
+    // It has come back once.
+    expect(await would()).toBe(false);
+  });
+
+  it("is worth a fresh try in its paper's list, when it was cut from a paper", async () => {
+    const t = setupApp();
+    const cookie = await t.signIn("ada@example.com");
+    const started = await t.post("/papers", { pages: 1 }, { Cookie: cookie });
+    const { id: paperId } = (await started.json()) as { id: string };
+    const page = new FormData();
+    page.set("page", new Blob([jpeg(1)], { type: "image/jpeg" }), "page.jpg");
+    page.set("ruled", new Blob([jpeg(101)], { type: "image/jpeg" }), "ruled.jpg");
+    page.set("width", "1131");
+    page.set("height", "1600");
+    await t.request(`/papers/${paperId}/pages/1`, { method: "PUT", headers: { Cookie: cookie }, body: page });
+    const cut = new FormData();
+    cut.set("image", new Blob([jpeg(51)], { type: "image/jpeg" }), "question.jpg");
+    cut.set("number", "1");
+    cut.set("words", "A ball");
+    const made = await t.request(`/papers/${paperId}/questions/1`, {
+      method: "PUT",
+      headers: { Cookie: cookie },
+      body: cut,
+    });
+    const { id } = (await made.json()) as { id: string };
+    await t.post(`/papers/${paperId}/keep`, { name: "Mock paper", questions: 1 }, { Cookie: cookie });
+    const listed = async () =>
+      (
+        (await (await t.get(`/papers/${paperId}`, cookie)).json()) as {
+          kept: { state: string | null; back: { from: number; until: number } | null }[];
+        }
+      ).kept[0];
+
+    expect(await listed()).toMatchObject({ state: null, back: null });
+    await bringScheme(t, cookie, id);
+    await send(t, cookie, "POST", `/questions/${id}/end`);
+    const ended = (await questionOf(t, cookie, id)).done?.at as number;
+    expect(await listed()).toEqual(
+      expect.objectContaining({ state: "done", back: { from: ended + 3 * DAY, until: ended + 17 * DAY } }),
+    );
+  });
+
   it("does not come back when the try ended another way", async () => {
     const t = setupApp();
     const { cookie, id } = await withQuestion(t);
@@ -339,5 +391,96 @@ describe("how the companion is told when the earlier try was", () => {
     expect(dayPhrase(at("2026-12-17T23:30:00Z"), now, "UTC")).toBe("on Thursday");
     expect(dayPhrase(at("2026-12-17T23:30:00Z"), now, "Asia/Shanghai")).toBe("earlier today");
     expect(dayPhrase(at("2026-12-17T23:30:00Z"), now, "Not/AZone")).toBe("on Thursday");
+  });
+});
+
+describe("the companion looking at a new try", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+
+  /** A look at a page written on screen, with what the browser sends of the try before it. */
+  function look(t: App, cookie: string, id: string, extra: Record<string, string | Blob> = {}) {
+    const form = new FormData();
+    form.set("page", new Blob([png], { type: "image/png" }), "page.png");
+    for (const [name, value] of Object.entries(extra)) form.set(name, value);
+    return t.request(`/questions/${id}/look`, { method: "POST", headers: { Cookie: cookie }, body: form });
+  }
+
+  const answerOf = async (response: Response) =>
+    (await response.text())
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { type: string; text?: string })
+      .map((event) => event.text ?? "")
+      .join("");
+
+  const earlierPage = { earlier: new Blob([png], { type: "image/png" }) };
+
+  it("is shown the earlier try's page, and says how the two differ", async () => {
+    const t = setupApp();
+    const { cookie, id } = await withQuestion(t);
+    await savePage(t, cookie, id, [1]);
+    await send(t, cookie, "POST", `/questions/${id}/done`);
+    t.advance(3 * DAY);
+    await startTry(t, cookie, id, 1);
+
+    const answer = await answerOf(await look(t, cookie, id, earlierPage));
+    // 2026-12-07 is a Monday.
+    expect(answer.split("\n")[0]).toBe(
+      "last_time: On Monday the 85 went in as centimetres. This time you turned it into metres before anything else.",
+    );
+    expect(answer).toContain("try: check the unit on that 85.");
+    // The desk still hears what is left to look at.
+    expect((await rowOf(t, cookie, id)).toLookAt).toBe("the unit on the height");
+  });
+
+  it("has nothing to set the new try against without the earlier try's page, or on a first try", async () => {
+    const t = setupApp();
+    const { cookie, id } = await withQuestion(t);
+    expect(await answerOf(await look(t, cookie, id, earlierPage))).not.toContain("last_time:");
+    await savePage(t, cookie, id, [1]);
+    await send(t, cookie, "POST", `/questions/${id}/done`);
+    await startTry(t, cookie, id, 1);
+    expect(await answerOf(await look(t, cookie, id))).not.toContain("last_time:");
+    // What is not a picture of a page is not shown to it.
+    const text = { earlier: new Blob(["not a page"], { type: "image/png" }) };
+    expect(await answerOf(await look(t, cookie, id, text))).not.toContain("last_time:");
+  });
+
+  it("sets the two side by side once", async () => {
+    const t = setupApp();
+    const { cookie, id } = await withQuestion(t);
+    await savePage(t, cookie, id, [1]);
+    await send(t, cookie, "POST", `/questions/${id}/done`);
+    await startTry(t, cookie, id, 1);
+
+    const first = await answerOf(await look(t, cookie, id, earlierPage));
+    expect(first).toContain("last_time:");
+    // The next look on this try carries that reply, and the earlier try is left out of it.
+    const before = JSON.stringify({ answer: first, changed: [2], removed: false });
+    expect(await answerOf(await look(t, cookie, id, { ...earlierPage, before }))).not.toContain("last_time:");
+  });
+
+  it("is shown the photos of an earlier try on paper, which are kept here", async () => {
+    const t = setupApp();
+    const { cookie, id } = await withQuestion(t);
+    await t.request(`/questions/${id}/on-paper`, {
+      method: "PUT",
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ onPaper: true }),
+    });
+    await bringPhoto(t, cookie, id, 3);
+    await send(t, cookie, "POST", `/questions/${id}/done`);
+    await startTry(t, cookie, id, 1);
+    await bringPhoto(t, cookie, id, 5, 2);
+
+    const first = await answerOf(await lookOnPaper(t, cookie, id));
+    expect(first.split("\n")[0]).toContain("last_time: Earlier today the 85 went in as centimetres.");
+    expect(first).toContain("note 1 18 62: what unit is this?");
+    expect((await questionOf(t, cookie, id)).working.look?.answer).toBe(first);
+
+    // Photographed again: the reply that is kept has the comparison, so it is not made again.
+    t.advance(1000);
+    await bringPhoto(t, cookie, id, 6, 2);
+    expect(await answerOf(await lookOnPaper(t, cookie, id))).not.toContain("last_time:");
   });
 });

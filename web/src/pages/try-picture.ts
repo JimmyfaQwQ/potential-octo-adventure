@@ -19,6 +19,8 @@ export interface TryPicture {
   width: number;
   height: number;
   notes: PictureNote[];
+  /** What the companion last said about the try, in the format of worker/src/app/feedback-format.ts; null when it never looked. */
+  said: string | null;
   /** How far in from the picture's left edge the writing starts. */
   inset: number;
   /** Where each line and each part's label is, top and bottom: what the picture may be cut between. */

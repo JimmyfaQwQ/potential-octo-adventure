@@ -11,6 +11,12 @@
  */
 
 export type FeedbackLine =
+  /**
+   * For a new try at a question (migrations/0013_tries.sql): one thing that
+   * stood in the try before it and what stands in its place now. The first
+   * line of a reply, when the reply has one.
+   */
+  | { tag: "last_time"; text: string }
   /** One thing on the page that works. */
   | { tag: "good"; text: string }
   /**
@@ -72,7 +78,7 @@ export interface ParsedFeedback {
   unknown: string[];
 }
 
-const TAGGED = /^(good|complete|more|desk|unclear|empty|answer_only|off_subject):\s*(.*)$/;
+const TAGGED = /^(last_time|good|complete|more|desk|unclear|empty|answer_only|off_subject):\s*(.*)$/;
 // "try: ..." or, with the part of the question, "try (ii): ..." and "try (a)(i): ...".
 const TRY = /^try((?:\s*\([^()\s]{1,6}\)){0,3}):\s*(.*)$/;
 // "note 3: ..." beside a printed line number; "note 1 46 47: ..." at a place
@@ -129,9 +135,9 @@ export function parseFeedback(answer: string): ParsedFeedback {
 
 /** Which of the shapes in the instruction file the answer has, if any. */
 export function shapeOf(parsed: ParsedFeedback): FeedbackShape | null {
-  // Notes and the line for the desk go with a reply; they do not make it one kind or another.
+  // Notes, the line for the desk and the line about the earlier try go with a reply; they do not make it one kind or another.
   const tags = parsed.lines
-    .filter((line) => line.tag !== "note" && line.tag !== "desk")
+    .filter((line) => line.tag !== "note" && line.tag !== "desk" && line.tag !== "last_time")
     .map((line) => line.tag);
   const key = tags.join(" ");
   // One thing that works, then one to four things to look at, then
@@ -162,6 +168,7 @@ export interface FeedbackProblem {
 }
 
 const WORD_LIMITS = {
+  last_time: 30,
   good: 30,
   try: 40,
   complete: 30,
@@ -202,8 +209,14 @@ function words(text: string): number {
  * Checks an answer against the format. `working` says what the notes may
  * point at: for a page written on screen, how many numbered lines it has;
  * for photographed working, how many photos. Leave it out when unknown.
+ * `earlier` says whether the request held an earlier try of the question,
+ * when that is known.
  */
-export function checkFeedback(answer: string, working?: number | { photos: number }): FeedbackProblem[] {
+export function checkFeedback(
+  answer: string,
+  working?: number | { photos: number },
+  earlier?: boolean,
+): FeedbackProblem[] {
   const printedLines = typeof working === "number" ? working : undefined;
   const photos = typeof working === "object" ? working.photos : undefined;
   const problems: FeedbackProblem[] = [];
@@ -232,6 +245,16 @@ export function checkFeedback(answer: string, working?: number | { photos: numbe
     form("Notes are only allowed with a good/try reply or a complete reply.");
   }
   if (parsed.lines[0]?.tag === "note") form("A note comes before the line it belongs to.");
+  const compared = parsed.lines.filter((line) => line.tag === "last_time");
+  if (compared.length > 1) form(`There are ${compared.length} last_time lines; a reply has at most one.`);
+  if (compared.length > 0 && parsed.lines[0]?.tag !== "last_time")
+    form("The last_time line is the first line.");
+  if (compared.length > 0 && shape !== "direction" && shape !== "complete") {
+    form("A last_time line is only for a reply with feedback on the new try.");
+  }
+  if (compared.length > 0 && earlier === false) {
+    form("A last_time line is only for a request that holds an earlier try.");
+  }
   const desks = parsed.lines.filter((line) => line.tag === "desk");
   if (desks.length > 1) form(`There are ${desks.length} desk lines; a reply has one.`);
   if (desks.length > 0 && shape !== "direction") form("A desk line is only for a reply with try lines.");
@@ -310,6 +333,26 @@ export function deskOf(lines: FeedbackLine[]): string | null {
   const line = lines.find((each) => each.tag === "desk");
   const text = line?.text.replace(/\.$/, "").trim();
   return text ? text : null;
+}
+
+/** The reply's line about the earlier try, or null when it has none. */
+export function comparisonOf(lines: FeedbackLine[]): string | null {
+  const line = lines.find((each) => each.tag === "last_time");
+  return line && "text" in line && line.text !== "" ? line.text : null;
+}
+
+/**
+ * A reply as it is told again beside a try that has been put away: its
+ * sentences about the working, without the notes (which point at numbers and
+ * marks of a page that is no longer shown that way), the line for the desk
+ * and what it said of the try before that one.
+ */
+export function sentencesOf(answer: string): string {
+  return answer
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !/^(note\b|desk:|last_time:)/.test(line))
+    .join("\n");
 }
 
 /** One thing to look at, with the notes that point at it on the paper. */

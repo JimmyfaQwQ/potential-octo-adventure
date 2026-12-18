@@ -3,7 +3,7 @@ import type { WorkingView } from "worker/src/app/working-store";
 import type { ScreenBox } from "../canvas/notes";
 import { drafts as deskDrafts } from "../copy/desk";
 import { fromBoards } from "../copy/practice";
-import { look, readAnswer } from "../look";
+import { type EarlierForLook, look, readAnswer } from "../look";
 import type { LookSource } from "./look-source";
 import { type PhotoNote, photoNotesOf } from "./photo-notes";
 
@@ -33,6 +33,8 @@ export interface PhotoLookProps {
   lookedOnScreen: boolean;
   /** The box the photos scroll in, with the notes on and beside them. */
   area: RefObject<HTMLDivElement | null>;
+  /** On a new try: the try before it, when that one was written on screen. An earlier try on paper is with the backend. */
+  earlier?: EarlierForLook | null;
 }
 
 export function usePhotoLook({
@@ -42,6 +44,7 @@ export function usePhotoLook({
   currentPart,
   lookedOnScreen,
   area,
+  earlier,
 }: PhotoLookProps): { source: LookSource; notes: PhotoNote[] } {
   /** The answer as it arrives, while the companion is reading. */
   const [arriving, setArriving] = useState<string | null>(null);
@@ -62,10 +65,19 @@ export function usePhotoLook({
       setArriving("");
       return {
         send: (signal, onAnswer) =>
-          look(questionId, "paper", null, currentPart, signal, (answer) => {
-            setArriving(answer);
-            onAnswer(answer);
-          }),
+          look(
+            questionId,
+            "paper",
+            null,
+            currentPart,
+            signal,
+            (answer) => {
+              setArriving(answer);
+              onAnswer(answer);
+            },
+            // Once the companion has set the two tries side by side, the earlier one stays put away.
+            last && /^last_time:/m.test(last.answer) ? null : earlier,
+          ),
         end(answer) {
           setArriving(null);
           // Kept as the backend keeps it: what the site said about safety is

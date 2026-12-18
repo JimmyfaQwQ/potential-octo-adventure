@@ -1,4 +1,4 @@
-import { PHOTOGRAPHED } from "../../app/look";
+import { EARLIER_OPENING, PHOTOGRAPHED } from "../../app/look";
 import { TURN_OPENING } from "../../app/turn";
 import type { Model, ModelEvent } from "../../ports";
 
@@ -133,6 +133,16 @@ export function fakeAboutPhotos(lines: readonly string[]): string[] {
   );
 }
 
+/**
+ * What the fake model says first about a new try, when the request holds the
+ * try before it: the sentence on the PracticeRedoFeedback board, with the
+ * day the request names.
+ */
+export function fakeComparison(when: string): string {
+  const said = when.charAt(0).toUpperCase() + when.slice(1);
+  return `last_time: ${said} the 85 went in as centimetres. This time you turned it into metres before anything else.`;
+}
+
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
 export function isFakeScript(name: string): name is FakeScript {
@@ -165,6 +175,14 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       const photographed = request.content.some(
         (part) => part.type === "text" && part.text.includes(PHOTOGRAPHED),
       );
+      // A new try at a question, with the try before it: the reply opens by setting the two side by side.
+      const earlier = request.content.flatMap((part) => {
+        const at = part.type === "text" ? part.text.indexOf(EARLIER_OPENING) : -1;
+        if (part.type !== "text" || at < 0) return [];
+        return [part.text.slice(at + EARLIER_OPENING.length).split(".")[0] ?? ""];
+      })[0];
+      const look = (lines: readonly string[]) =>
+        (earlier === undefined ? lines : [fakeComparison(earlier), ...lines]).join("\n");
       const reply = turning
         ? // Every page is the right way up and fills its image, as far as the fake model can tell.
           JSON.stringify({
@@ -192,7 +210,7 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
           : points
             ? FAKE_POINTS
             : !cutting
-              ? (photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script]).join("\n")
+              ? look(photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script])
               : script === "no_questions"
                 ? '{"questions":[]}'
                 : fakeCut(pages);

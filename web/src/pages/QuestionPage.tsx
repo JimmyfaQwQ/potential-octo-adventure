@@ -19,6 +19,7 @@ import { SiteNote } from "../components/SiteNote";
 import { Toolbar } from "../components/Toolbar";
 import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
 import { drafts, firstMilestone, fromBoards } from "../copy/practice";
+import type { EarlierForLook } from "../look";
 import { usePageTitle } from "../page-title";
 import { dayOf, momentOf } from "../when";
 import { Companion } from "./Companion";
@@ -162,6 +163,8 @@ export function QuestionPage() {
   const [earlier, setEarlier] = useState<PutAwayTry | null>(null);
   /** The student has asked to see it ("Show"). */
   const [peeking, setPeeking] = useState(false);
+  /** Reading the whole mark scheme on this try would bring the question back to the desk in a few days. */
+  const [wouldComeBack, setWouldComeBack] = useState(false);
   /** "On paper" or "On screen" as chosen on a clean page, to be kept with the try once it is started. */
   const chosenMode = useRef<boolean | null>(null);
   /** Whether the student is working on this question on paper. */
@@ -256,6 +259,8 @@ export function QuestionPage() {
         setSchemeFound(question.schemeFound);
         setPaper(question.paper);
         setOnPaper(question.onPaper);
+        // On a clean page after a try that ended with the mark scheme, the question has come back already.
+        setWouldComeBack(question.wouldComeBack && question.done?.by !== "mark_scheme");
         // A clean page is for a try after one that has something in it: a
         // try that is done, or one the student wrote on or photographed for.
         let clean = wantsAgain;
@@ -503,8 +508,15 @@ export function QuestionPage() {
                 skippedAt,
                 deskPath: paper ? `/papers/${paper.id}` : "/desk",
                 tryNumber: tryOnPage.number,
+                comesBack: wouldComeBack,
                 begin: tryOnPage.pending ? begin : undefined,
                 cleanPagePath,
+                earlierForLook:
+                  earlier && !earlier.onPaper && typeof earlierPicture === "object"
+                    ? { page: earlierPicture.blob, said: earlierPicture.said }
+                    : undefined,
+                // With the earlier try already laid beside the working, there is nothing more to open.
+                onSeeBoth: earlier && !peeking ? () => setPeeking(true) : undefined,
                 peek:
                   earlier && peeking ? (
                     <aside className="try-peek" aria-label={tryName(earlier.endedAt)}>
@@ -592,12 +604,18 @@ export interface PaperProps {
   deskPath: string;
   /** Which try of the question is on the page (worker/migrations/0013_tries.sql). */
   tryNumber: number;
+  /** Reading the whole mark scheme now would bring the question back to the desk in a few days. */
+  comesBack: boolean;
   /** Set while that try is still to be started, on a clean page: starts it, and resolves to whether it is started now. */
   begin?: () => Promise<boolean>;
   /** Where "Start on a clean page instead" goes. */
   cleanPagePath: string;
   /** The try before this one, when the student has asked to see it: a card that lies over the working. */
   peek?: ReactNode;
+  /** The try before this one, when it was written on screen: its page, for the companion to set this try against. */
+  earlierForLook?: EarlierForLook;
+  /** Lays the try before this one beside the working ("See both tries"), when there is one. */
+  onSeeBoth?: () => void;
 }
 
 function Paper(props: PaperProps) {
@@ -735,6 +753,7 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
     follow: followPaper,
     redraw: redrawPaper,
     currentPart: current,
+    earlier: props.earlierForLook,
   });
 
   // What the surface draws. `changes` and `revision` are read so the hint goes once something is written.
@@ -906,6 +925,8 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
         onSkip={skip}
         deskPath={props.deskPath}
         begin={props.begin}
+        onSeeBoth={props.onSeeBoth}
+        comesBack={props.comesBack}
       />
       {/* Board: PracticeReturn. Only for a skip from before the page was opened: one made now has the companion's card. */}
       {skippedAt !== null && skippedAt === props.skippedAt && (

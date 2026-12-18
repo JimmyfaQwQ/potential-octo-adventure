@@ -19,8 +19,8 @@
 | X2 | 后端：一道题存多次作答，已有的题迁成第一次 | 做完（2026-12-18）：每道题记着现在是第几次，已有的题都是第一次。学生在干净的纸上动笔时才开始新的一次：上一次连同它怎么结束的、伴侣对照片说过什么一起收起来，之后只读；新的一次从空白开始。每一次的草稿和照片各存各的，都按次读得到；从落后的标签页发来的保存会被拒掉，落不到新的一次上。题目的接口多说三样：现在是第几次、上一次是什么样、看过评分标准的题从哪天到哪天回到桌面（3 天后，留两周，只回一次）。测试都过。界面还没接 |
 | X3 | 从 Earlier 打开的只读页和 "Try it again on a clean page"（屏幕和照片两种） | 做完（2026-12-18）：做完的题点开是只读的那一次，草稿和伴侣的批注照原样摆着，顶上一条 "Tuesday's try. It can't be changed."，右下角是 "Try it again on a clean page"；在纸上做的题显示照片和照片上的批注。看过完整评分标准的题点开还是并排页，底部加了同一个按钮，题目还会回来时伴侣在旁边说 "This one comes back blank in a few days."。只读页上没有 On paper / On screen 的切换。在本地用假模型走通了，测试都过。还没部署 |
 | X4 | 干净的纸、收起的上次、并排看 | 做完（2026-12-18）：点了再试一次是一张空白的纸，这时什么都没变；第一笔落下（或传了照片、点了伴侣和卡住菜单里的东西）才开始新的一次，刷新后还在。题目下面一条 "Tuesday's try is hidden"，点 Show，上次的草稿和批注成一张卡片摆在纸的右上，点 Hide 收起；上次是照片时卡片里是照片。跳过的题再打开时多了 "Start on a clean page instead"，没做完的那一次照样收起来。1024 宽和手机宽度都看过。在本地用假模型走通了。还没部署 |
-| X5 | 伴侣的对比：指令文件、评测、卡片 | 没开始 |
-| X6 | 回到桌面、书桌和 Earlier 的那两行、三处文案改回 | 没开始 |
+| X5 | 伴侣的对比：指令文件、评测、卡片 | 做完（2026-12-18）：学生再试一次时，伴侣看这一次的同时也看到上一次那一页（屏幕上写的由浏览器画出来一起发，拍的由后端取照片），它的回答可以多一行 `last_time:`，放在最前面，说一处上次是什么、这次是什么。卡片上这一句在圆点旁，后面照常；它说过一次之后，这一次里再看就不再带上一次。卡片上多了 "See both tries"，点了把上次的摆到纸旁边。指令文件加了一节、一个标签，没有加示例（加了两个示例时每次看要多带约 450 个 token，回答没有差别）。评测加了 9 项“再试一次”的样例（场景 S19）各跑 2 次：18 次里 16 次写了对比，句句和两页对得上，没写的两次是两次作答一模一样的那一项；回答的形态和处数都和那一页单独看时一样。原有 20 项前后各两次，19 项一样，不一样的是本来就浮动的 `incline-scheme-thin`。每次看因为指令文件变长多约 0.0008 美元（0.0148 到 0.0156），带上一次的那次再多 0.001 到 0.002。数字在提交说明里。指令文件要部署才生效 |
+| X6 | 回到桌面、书桌和 Earlier 的那两行、三处文案改回 | 做完（2026-12-18）：看过完整评分标准的题 3 天后回到桌面，写着 "Worth a fresh try. You read the mark scheme on Monday."，点开是空白的纸；两周没动回到 Earlier，之后不再回来。卷子里的题回来时，在卷子的题目列表里标 "Worth a fresh try"。Earlier 里做过几次的题写 "2 tries · last week"。三处文案改回了画板原文：看完整评分标准前的确认多了 "The question comes back blank in a few days."（只在这道题还会回来时说）、并排页底部伴侣的那一句、跳过的题再打开时的 "Start on a clean page instead"。在本地用假模型走通了，测试都过。还没部署 |
 | X7 | 部署 staging，走一遍，量数 | 没开始 |
 
 第四步的任务：
@@ -144,6 +144,15 @@ staging 上是提交 `8d4be22` 的代码（2026-12-16 部署），里面有第�
   - 加了标尺的那一份照片和原图各存一份；整套重拍后，多出来的旧页文件要等题目删除时才删。
   - 从选好照片到伴侣的第一句话要 14 秒（staging 上量的一次，一页）：问模型这页怎么摆正、四个角在哪约 5 秒，传页 3 秒，页到齐后页面再问一次题目的状态 1 秒，伴侣开口前 4 秒。能省的：手机拍的照片多半是正的，可以先按原样传、让伴侣先看，摆正放到后面；页到齐后那一次查询可以不等。
   - 评测里一次回答把 `complete:` 写成了 "Nothing I'd change in your prediction."，格式检查会标出来，页面照常显示。
+- 第五步做出来之后剩下的：
+  - 并排看的卡片盖着纸的右上角：画板上纸有 940 宽，产品里题目那一栏放宽之后纸只有 670 左右，卡片占掉右边四成多，写得长的行会被盖住，要点 Hide。在纸上做时它盖住照片的右半边。
+  - 只读的那一页没有画板上的 On paper / On screen 切换（做完的一次没有什么可切的）；手机上批注会伸出纸的右边，要横着滚。
+  - 伴侣卡片底部的按钮沿用原来那几个，加了 "See both tries"；画板 `PracticeRedoFeedback` 上是 "Back to the desk" 和 "See both tries" 两个。卡片上讲伴侣对学生的了解的那一句等 profile。
+  - 做第三次时，并排看的和伴侣拿来比的都只有上一次；更早的几次存着，界面上看不到。
+  - 回到桌面的题，点开看了没动笔不算动过，两周后照样回 Earlier。卷子里的题回来时，卷子那一行照样把它算在做完的里面。
+  - 伴侣的对比只在自编的页上量过（屏幕上写的）。真手写没量过；上一次是照片的情况只用假模型走过，那时后端把上一次的照片（最多 6 张）都发给模型，花费没量。
+  - 标签页落后时（另一个标签页已经开始了新的一次），它的保存会被后端拒掉，页面不提示。
+  - agent 起草的 5 句：上一次是今天的 "Today's try"、超过六天的 "Your try on 7 December"、上一次什么都没写的 "Nothing was written on this try."、上一次打不开时网站说的 "That try could not be opened. Try again."、卷子列表里的 "Worth a fresh try"（画板那句的前半句）。
 - 可以在 lint 里加一个检查：两个样式文件在顶层定义了同名的类就报错，没加。起因是草稿纸的白底和点阵从第二步起在 staging 上丢过（卷子页的样式和它撞了类名），2026-12-10 修了，2026-12-14 部署后在 staging 上看过是好的。
 - 拿不准时的确认卡片只用假模型看过：实测的 25 道题里，真模型一次都没有标“拿不准”。
 - 2026-12-10 之前带进来的题不会被读：它们的读题状态停在“还没读”，没有东西去触发，所以没有标题和小问，照旧能做。要给它们补读，得加一个触发的地方。
@@ -162,12 +171,11 @@ staging 上是提交 `8d4be22` 的代码（2026-12-16 部署），里面有第�
   - 菜单里置灰的两项下面那句 "There is no mark scheme with this one." 是 agent 起草的（画板上置灰只有 "Reading…"），取的是画板 `NoScheme` 那句话的前半句。另外起草了三句：没有小问的题看一行时的标题 "From your mark scheme · 1 of 3"，跳过当天再打开时的 "Left here today."，跳过或取评分标准没成功时网站说的 "That did not go through. Try again."。
   - "Left here on Tuesday." 画板上在纸的左上、排在草稿前面；纸是画布，没法把草稿往下推，现在浮在纸的右上角。
   - 看一行看到第几条只记在这一次打开的页面里，刷新后从第一条开始。
-  - 看了完整评分标准的题现在回不去做题页（重做排在第三步之后）。之后如果它的评分标准跟着卷子被删了，并排页只剩草稿那一半。
+  - 看了完整评分标准的题，如果它的评分标准之后跟着卷子被删了，并排页只剩草稿那一半。
   - 跳过之后页面上有两个 "Undo"：工具栏的撤销一笔和卡片上的撤销跳过，读屏软件念出来是同一个名字。画板就是这样画的。
   - 并排页上草稿是一张图，放不大也不能滚到某一行。评分标准那边是原图里的那几段，真的评分标准是横排的表格，在 1280 宽的屏幕上那一栏只有 574 像素宽，表里的字只有六七个像素高，能认但费眼；没有放大的办法。
 
 - 书桌的状态之后剩下的：
-  - 做完的题从 Earlier 点开还是普通的做题页，能接着写；画板 `EarlierOpen`（只读地看上次的草稿，再试一次）是重做，排在第三步之后。做完的题再写、再给伴侣看，也不会回到桌面上。
   - 一张卷子的题全做完了，卷子还留在桌面上（"9 of 9 done."），没有地方说它什么时候挪到 Earlier。
   - 卷子那一行只说做完几道；画板上后面还有一句（"Next up: question 6."、"The two left can wait."），那是卷子的几种用法里的。
   - 卷子的题目列表里只标了 "Done" 和 "Skipped"；伴侣留了要看的地方的题在那里不显示。卷子里的题点 "That's it for now" 回的是书桌，不是卷子的列表。
@@ -184,9 +192,7 @@ staging 上是提交 `8d4be22` 的代码（2026-12-16 部署），里面有第�
 | 书桌的说明 | One question or a whole paper, your working, a mark scheme. Photos or PDFs, all in one go. I'll sort out which is which. | 同上 |
 | 工具提示里的 Select | to move something or ask about it | 选中之后能“问问这个”之后 |
 | 做题页的 "What you brought" | 排在那一条的末尾，是去分堆页的链接；现在排在开头，是这一条的名字，点不了 | 分堆页（`PileSort`）做出来之后 |
-| 看完整评分标准前的确认（`EndAttempt`） | That ends this try. The question comes back blank in a few days. 现在只有第一句 | 重做做出来之后 |
-| 草稿和评分标准并排的那一页（`MarkSchemeView`） | 底部有伴侣的一张卡片：This one comes back blank in a few days. 和 "Explore this concept"；现在没有这张卡片 | 重做、Learn 各自做出来之后 |
-| 跳过的题再打开（`PracticeReturn`） | Left here on Tuesday. 后面跟着链接 "Start on a clean page instead"；现在只有前一句 | 重做做出来之后 |
+| 草稿和评分标准并排的那一页（`MarkSchemeView`） | 底部伴侣的卡片里有 "Explore this concept"；现在卡片里只有 "This one comes back blank in a few days." | Learn 做出来之后 |
 | On paper 还没有照片时伴侣那句话（`Paper`） | Write on your paper. When you want me to look, photograph it with your phone. Unfinished is fine. 现在是 "…upload a photo of it. …" | 手机当相机做出来之后 |
 | 传照片的按钮（`PaperPair`） | Upload a photo from this laptop instead；现在是 "Upload a photo" | 同上 |
 | 照片上面的两个按钮（`PaperFeedback`） | Retake on your phone、Add a page on your phone，在题目下面；现在是 "Retake"、"Add a page"，在照片上面 | 同上 |

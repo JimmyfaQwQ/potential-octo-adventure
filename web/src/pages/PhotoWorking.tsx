@@ -124,6 +124,7 @@ export function PhotoWorking(props: PhotoWorkingProps) {
     currentPart: current,
     lookedOnScreen: ink?.companion.looked ?? false,
     area,
+    earlier: props.earlierForLook,
   });
 
   const nothingYet = pages.length === 0 && !bring.coming;
@@ -208,6 +209,8 @@ export function PhotoWorking(props: PhotoWorkingProps) {
           onSkip={skip}
           deskPath={props.deskPath}
           begin={props.begin}
+          onSeeBoth={props.onSeeBoth}
+          comesBack={props.comesBack}
         />
         {/* Board: PracticeReturn. Only for a skip from before the page was opened: one made now has the companion's card. */}
         {skippedAt !== null && skippedAt === props.skippedAt && (

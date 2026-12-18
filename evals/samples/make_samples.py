@@ -197,6 +197,30 @@ DRAWN_PAGES["incline-explain-full"] = [
     "so all the Ep lost turns into Ek",
     "more Ek at the bottom means bigger v",
 ]
+# A new try at a question, with the try before it (scenario S19). The new
+# try is a page like any other. The earlier try is drawn as the website
+# draws a try that is put away: the same writing without the printed line
+# numbers, which only the page the companion gives feedback on has.
+OFF_TRACK = ["v² = u² + 2as", "3.2² = 0 + 2a(0.85)", "a = 6.02 m/s²", "F = ma = 0.40 × 6.02 = 2.4 N"]
+DRAWN_PAGES["incline-again"] = [
+    "h = 85 cm = 0.85 m",
+    "Ep = 0.40 × 9.81 × 0.85 = 3.34",
+    "Ek = ½ × 0.40 × 3.2² = 2.05",
+    "W = 3.34 − 2.05 = 1.3 J",
+]
+DRAWN_PAGES["car-right"] = [
+    "W = Fs = 3.0 × 10³ × 80 = 2.4 × 10⁵ J",
+    "½ mv² = 2.4 × 10⁵",
+    "v = √(2 × 2.4 × 10⁵ / 1600) = 17 m/s",
+]
+PLAIN_PAGES = {
+    "incline-slip-plain": SLIP,
+    "incline-off-track-plain": OFF_TRACK,
+    "incline-complete-plain": COMPLETE,
+    "vector-choice-wrong-plain": DRAWN_PAGES["vector-choice-wrong"],
+    "car-power-of-ten-plain": DRAWN_PAGES["car-power-of-ten"],
+    "car-two-parts-plain": DRAWN_PAGES["car-two-parts"],
+}
 LINE_STEP = 62
 
 
@@ -213,16 +237,17 @@ def make_drawn_pages(page) -> None:
     }.items():
         show(question)
         page.locator(".question").screenshot(path=str(HERE / f"{name}.png"))
-    for name, lines in DRAWN_PAGES.items():
+    for name, lines in {**DRAWN_PAGES, **PLAIN_PAGES}.items():
+        numbered = name not in PLAIN_PAGES
         rows = "".join(
-            f'<div class="number" style="top: {62 + index * LINE_STEP}px">{index + 1}</div>'
-            f'<div class="line" style="top: {48 + index * LINE_STEP}px">{line}</div>'
+            (f'<div class="number" style="top: {62 + index * LINE_STEP}px">{index + 1}</div>' if numbered else "")
+            + f'<div class="line" style="top: {48 + index * LINE_STEP}px">{line}</div>'
             for index, line in enumerate(lines)
         )
         height = 150 + (len(lines) - 1) * LINE_STEP
         show(f'<div class="paper" style="height: {height}px">{rows}</div>')
         page.locator(".paper").screenshot(path=str(HERE / f"{name}.png"))
-        print(f"{name}: {len(lines)} numbered lines")
+        print(f"{name}: {len(lines)} lines" + (", numbered" if numbered else ", no numbers"))
 
 
 def main() -> None:

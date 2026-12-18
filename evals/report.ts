@@ -23,7 +23,12 @@ function embed(value: unknown): string {
 export async function buildReport(run: RunFile, setDir: string): Promise<string> {
   const images: Record<string, string> = {};
   for (const { item } of run.results) {
-    for (const file of [item.question, item.working, ...(item.photos ?? [])]) {
+    for (const file of [
+      item.question,
+      item.working,
+      ...(item.photos ?? []),
+      ...(item.earlier?.pages ?? []),
+    ]) {
       if (images[file]) continue;
       const bytes = await readFile(join(setDir, file));
       images[file] = `data:${mediaTypeOf(file)};base64,${bytes.toString("base64")}`;
@@ -96,6 +101,11 @@ export async function buildReport(run: RunFile, setDir: string): Promise<string>
     <figure><img id="question" alt="题目的图"></figure>
     <h2>学生的作答</h2>
     <div id="working"></div>
+    <div id="earlier" hidden>
+      <h2 id="earlier-title"></h2>
+      <div id="earlier-pages"></div>
+      <pre class="meta" id="earlier-reply"></pre>
+    </div>
   </div>
   <div>
     <p class="meta" id="item-line"></p>
@@ -171,6 +181,8 @@ function renderReply(answer) {
       }
     } else if ((match = /^desk:\\s*(.*)$/.exec(line))) {
       lines.push({ tag: "desk", text: match[1] });
+    } else if ((match = /^last_time:\\s*(.*)$/.exec(line))) {
+      lines.push({ tag: "last_time", text: match[1] });
     } else if ((match = /^(good|complete|more|unclear|empty|answer_only|off_subject):\\s*(.*)$/.exec(line))) {
       lines.push({ tag: match[1], text: match[2] });
     } else if (line === "safety:") {
@@ -193,6 +205,9 @@ function renderReply(answer) {
         "，横 " + line.spot.x + "）：" + line.text, "note"));
     } else if (line.tag === "note") {
       box.append(text("p", "第 " + line.line + " 行旁边：← " + line.text, "note"));
+    } else if (line.tag === "last_time") {
+      box.append(text("p", line.text));
+      box.append(text("p", "↑ 和上一次比的那一句，在圆点旁", "note"));
     } else if (line.tag === "desk") {
       box.append(text("p", "书桌上那一行：To look at: " + line.text, "note"));
     } else if (line.tag === "safety") {
@@ -262,6 +277,23 @@ function show() {
   $("scheme").textContent = item.scheme ? "带了评分标准：\\n" + item.scheme.map((part) =>
     [part.label, part.marks === null ? "" : "[" + part.marks + "]"].filter(Boolean).join(" ") + "\\n" +
     part.points.map((point) => "- " + point).join("\\n")).join("\\n") : "";
+  // The earlier try the request held, for a new try at the question.
+  $("earlier").hidden = !item.earlier;
+  $("earlier-pages").replaceChildren();
+  if (item.earlier) {
+    $("earlier-title").textContent = "上一次的作答（" + item.earlier.when + "），随请求发给了模型";
+    for (const file of item.earlier.pages) {
+      const figure = document.createElement("figure");
+      const image = document.createElement("img");
+      image.src = IMAGES[file];
+      image.alt = "上一次作答的图";
+      figure.append(image);
+      $("earlier-pages").append(figure);
+    }
+    $("earlier-reply").textContent = item.earlier.reply
+      ? "伴侣上次对它说的：\\n" + item.earlier.reply
+      : "伴侣没看过上一次的作答。";
+  }
   $("raw").textContent = result.error ? "调用失败：" + result.error : result.answer;
   renderWorking(item, renderReply(result.error ? "" : result.answer));
 

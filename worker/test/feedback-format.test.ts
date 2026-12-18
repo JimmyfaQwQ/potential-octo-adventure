@@ -4,11 +4,13 @@ import { FAKE_SCRIPTS, fakeAboutPhotos } from "../src/adapters/model/fake";
 import {
   ANSWER_ONLY_REPLY,
   checkFeedback,
+  comparisonOf,
   deskOf,
   directionsOf,
   EMPTY_REPLY,
   MORE_REPLY,
   parseFeedback,
+  sentencesOf,
   shapeOf,
 } from "../src/app/feedback-format";
 
@@ -285,5 +287,41 @@ describe("the companion's fixed sentences", () => {
     for (const sentence of [EMPTY_REPLY, ANSWER_ONLY_REPLY, MORE_REPLY]) {
       expect(instructions).toContain(sentence);
     }
+  });
+});
+
+describe("the line about an earlier try", () => {
+  const reply = [
+    "last_time: On Tuesday the 85 went in as centimetres. This time you turned it into metres first.",
+    "complete: Nothing I'd change. The balance has both energies in joules.",
+    "note 4: clear all the way down",
+  ].join("\n");
+
+  it("goes with a reply without changing which kind it is", () => {
+    const parsed = parseFeedback(reply);
+    expect(parsed.unknown).toEqual([]);
+    expect(shapeOf(parsed)).toBe("complete");
+    expect(comparisonOf(parsed.lines)).toContain("On Tuesday the 85");
+    expect(checkFeedback(reply, 4, true)).toEqual([]);
+  });
+
+  it("is the first line, once, with feedback, and only when there was an earlier try", () => {
+    const messages = (answer: string, earlier?: boolean) =>
+      checkFeedback(answer, 4, earlier).map((problem) => problem.message);
+    const [compared, complete] = reply.split("\n") as [string, string];
+    expect(messages(`${complete}\n${compared}`)).toContain("The last_time line is the first line.");
+    expect(messages(`${compared}\n${compared}\n${complete}`)[0]).toContain("at most one");
+    expect(messages(`${compared}\nunclear: Is that a 3 or an 8?`)).toContain(
+      "A last_time line is only for a reply with feedback on the new try.",
+    );
+    expect(messages(reply, false)).toContain(
+      "A last_time line is only for a request that holds an earlier try.",
+    );
+  });
+
+  it("is left out, with the notes, when a reply is told again beside a try that is put away", () => {
+    expect(sentencesOf(`${reply}\ndesk: nothing`)).toBe(
+      "complete: Nothing I'd change. The balance has both energies in joules.",
+    );
   });
 });

@@ -30,10 +30,20 @@ describe("the sample test set", () => {
       "incline-scheme-thin",
       "incline-own-thin",
       "incline-scheme-full",
+      "incline-again-fixed",
+      "incline-again-route",
+      "incline-again-slipped",
+      "incline-again-sound",
+      "incline-again-unseen",
+      "vector-again",
+      "car-again-right",
+      "car-again-same",
+      "car-again-parts",
     ]);
     for (const item of manifest.items) {
       expect(existsSync(join(samples, item.question)), item.question).toBe(true);
       expect(existsSync(join(samples, item.working)), item.working).toBe(true);
+      for (const page of item.earlier?.pages ?? []) expect(existsSync(join(samples, page)), page).toBe(true);
     }
   });
 });
