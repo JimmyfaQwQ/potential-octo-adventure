@@ -33,6 +33,8 @@ export interface PageImage {
   height: number;
   /** Pixels of the image for one page unit. */
   scale: number;
+  /** Where the image's top left corner is on the page, in page units: what places a line on the image. */
+  origin: [number, number];
   lines: PageLine[];
 }
 
@@ -143,5 +145,5 @@ export async function renderPageImage(
       "image/png",
     );
   });
-  return { blob, width: canvas.width, height: canvas.height, scale, lines };
+  return { blob, width: canvas.width, height: canvas.height, scale, origin: [minX, minY], lines };
 }

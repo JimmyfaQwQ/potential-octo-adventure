@@ -42,12 +42,15 @@ export interface BringWorking {
 
 /**
  * `initial` is the question's working as the page heard of it when it
- * opened. `onArrived` is called once photos have come in.
+ * opened. `onArrived` is called once photos have come in. `of` says which
+ * try the photos are for; while that try is still to be started, on a clean
+ * page, `begin` starts it before the first photo goes.
  */
 export function useBringWorking(
   questionId: string,
   initial: WorkingView,
   onArrived: () => void,
+  of: { tryNumber: number; begin?: () => Promise<boolean> },
 ): BringWorking {
   const input = useRef<HTMLInputElement>(null);
   /** Whether the photos being chosen replace the ones there are. */
@@ -71,9 +74,13 @@ export function useBringWorking(
     try {
       const sources = await openFiles(files);
       const pages = sources.reduce((sum, source) => sum + source.pages, 0);
+      if (of.begin && !(await of.begin())) {
+        setNote(deskDrafts.pagesFailed);
+        return;
+      }
       const response = await api.questions[":id"].working.$post({
         param: { id: questionId },
-        json: { pages, replace },
+        json: { pages, replace, try: of.tryNumber },
       });
       if (response.status === 201) {
         const { first } = await response.json();

@@ -134,6 +134,12 @@ export interface CompanionProps {
   onSkip: (skip: boolean) => Promise<boolean>;
   /** Where "Back to the desk" goes after a skip: the desk, or the paper the question was cut from. */
   deskPath: string;
+  /**
+   * Set while the try on the page is still to be started, on a clean page
+   * (./QuestionPage.tsx): starts it, and resolves to whether it is started
+   * now. Whatever here changes how the question stands waits for it.
+   */
+  begin?: () => Promise<boolean>;
 }
 
 export function Companion({
@@ -153,7 +159,10 @@ export function Companion({
   skipped,
   onSkip,
   deskPath,
+  begin,
 }: CompanionProps) {
+  /** The try on the page is started, or has just been. */
+  const started = async () => !begin || (await begin());
   const navigate = useNavigate();
   const [corner, setCorner] = useState<Corner>({ at: "idle" });
   const [reached, setReached] = useState(ceilingReached);
@@ -255,6 +264,10 @@ export function Companion({
       setCorner({ at: "ceiling" });
       return;
     }
+    if (!(await started())) {
+      setCorner({ at: "failed" });
+      return;
+    }
     const firstLook = !working.looked();
     // As it stands now, when the working goes out: the backend sends the mark scheme along when it has it.
     const ownReading = scheme === "without";
@@ -335,7 +348,7 @@ export function Companion({
 
   /** "Skip for now": the question stays as it is and is marked as skipped (docs/spec.md, "卡住了"). */
   async function skip() {
-    setCorner((await onSkip(true)) ? { at: "skipped" } : { at: "stuck-failed" });
+    setCorner((await started()) && (await onSkip(true)) ? { at: "skipped" } : { at: "stuck-failed" });
   }
 
   /** "Show one line of the mark scheme": the marking points of the part the student is on, one at a time. */
@@ -362,6 +375,7 @@ export function Companion({
   async function showWhole() {
     setEnding(true);
     try {
+      if (!(await started())) throw new Error("the try could not be started");
       const response = await api.questions[":id"].end.$post({ param: { id: questionId } });
       if (!response.ok) throw new Error("the try could not be ended");
       navigate(`/questions/${questionId}/mark-scheme`);

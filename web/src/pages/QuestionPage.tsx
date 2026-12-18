@@ -1,5 +1,5 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import type { InkViewport } from "../../../core/pkg/ink_core.js";
 import { api } from "../api";
 import { type SchemeView, useBringScheme } from "../bring/scheme";
@@ -24,6 +24,7 @@ import { dayOf, momentOf } from "../when";
 import { Companion } from "./Companion";
 import { useInkLook } from "./InkLook";
 import { PhotoWorking } from "./PhotoWorking";
+import { type PutAwayTry, TryShown, tryName, useTryPicture } from "./PutAwayTry";
 import { type Part, QuestionParts } from "./QuestionParts";
 import { SchemeLine, SchemeSaid } from "./SchemeLine";
 import type { SchemeReady } from "./Stuck";
@@ -104,11 +105,23 @@ function leftHere(time: number): string {
  * on here any more: it shows its working beside the mark scheme
  * (./MarkSchemePage.tsx).
  *
+ * A question can be tried again (docs/spec.md, "我的题"; boards: EarlierOpen,
+ * PracticeRedo, PracticeRedoPeek, PracticeReturn). A try that is done is
+ * shown, not written on, with "Try it again on a clean page". That leads to
+ * this page with `?again`: a clean page for the next try, which is started
+ * when the student first writes on it, brings a photo for it or asks the
+ * companion or the Stuck menu for something, and not before. The try before
+ * the one on the page is put away under the question, one press from being
+ * laid beside the paper (./PutAwayTry.tsx).
+ *
  * Left out because their features are not built yet: the formula sheet,
  * "About this kind of question" and the "=" tool.
  */
 export function QuestionPage() {
   const { id = "" } = useParams();
+  const navigate = useNavigate();
+  /** The address asks for a clean page: "Try it again on a clean page", or a question that is back on the desk. */
+  const wantsAgain = useSearchParams()[0].has("again");
   const [state, setState] = useState<"loading" | "found" | "missing" | "failed">("loading");
   /** Goes up on "Try again", to ask for the question once more. */
   const [attempt, setAttempt] = useState(0);
@@ -137,8 +150,20 @@ export function QuestionPage() {
   const [schemeFound, setSchemeFound] = useState(false);
   /** When the question was skipped, as it stood when the page opened. */
   const [skippedAt, setSkippedAt] = useState<number | null>(null);
-  /** This try has ended with the whole mark scheme. */
-  const [ended, setEnded] = useState(false);
+  /**
+   * The try on the page: which of the question's tries it is, and whether it
+   * is still to be started, which is so on a clean page nothing has been
+   * done on yet.
+   */
+  const [tryOnPage, setTryOnPage] = useState({ number: 1, pending: false });
+  /** How the try on the page ended, when it has. */
+  const [done, setDone] = useState<{ at: number; by: string } | null>(null);
+  /** The try before the one on the page, which is put away. */
+  const [earlier, setEarlier] = useState<PutAwayTry | null>(null);
+  /** The student has asked to see it ("Show"). */
+  const [peeking, setPeeking] = useState(false);
+  /** "On paper" or "On screen" as chosen on a clean page, to be kept with the try once it is started. */
+  const chosenMode = useRef<boolean | null>(null);
   /** Whether the student is working on this question on paper. */
   const [onPaper, setOnPaper] = useState(false);
   /**
@@ -152,6 +177,11 @@ export function QuestionPage() {
   function workOn(paper: boolean) {
     if (paper === onPaper) return;
     setOnPaper(paper);
+    // Before the try on a clean page is started, the question's row still tells of the try before it.
+    if (tryOnPage.pending) {
+      chosenMode.current = paper;
+      return;
+    }
     // If it did not reach the backend the page still works; the question opens the old way next time.
     api.questions[":id"]["on-paper"].$put({ param: { id }, json: { onPaper: paper } }).catch(() => undefined);
   }
@@ -225,17 +255,83 @@ export function QuestionPage() {
         setScheme(question.scheme);
         setSchemeFound(question.schemeFound);
         setPaper(question.paper);
-        setSkippedAt(question.skippedAt);
-        setEnded(question.done?.by === "mark_scheme");
         setOnPaper(question.onPaper);
-        setWorking(question.working);
+        // A clean page is for a try after one that has something in it: a
+        // try that is done, or one the student wrote on or photographed for.
+        let clean = wantsAgain;
+        if (clean && !question.done && question.working.pages.length === 0) {
+          const written = await fetch(`/api/questions/${id}/page?try=${question.try}`).catch(() => null);
+          if (!current) return;
+          clean = written?.status === 200;
+          await written?.body?.cancel();
+        }
+        if (clean) {
+          setTryOnPage({ number: question.try + 1, pending: true });
+          setDone(null);
+          setSkippedAt(null);
+          setWorking(NO_WORKING);
+          setEarlier({
+            questionId: id,
+            number: question.try,
+            endedAt: question.done?.at ?? question.skippedAt ?? Date.now(),
+            onPaper: question.onPaper,
+            pages: question.working.pages,
+            answer: question.working.look?.current ? question.working.look.answer : null,
+          });
+        } else {
+          setTryOnPage({ number: question.try, pending: false });
+          setDone(question.done);
+          setSkippedAt(question.skippedAt);
+          setWorking(question.working);
+          setEarlier(question.earlier ? { questionId: id, ...question.earlier } : null);
+          // The address asked for a clean page and there is nothing to put away.
+          if (wantsAgain) navigate(`/questions/${id}`, { replace: true });
+        }
         setState("found");
       })
       .catch(() => current && setState("failed"));
     return () => {
       current = false;
     };
-  }, [id, attempt]);
+  }, [id, attempt, wantsAgain]);
+
+  // Starts the try on a clean page (worker/src/app/questions.ts, POST
+  // /:id/tries): asked once, by whatever the student does first. Once it has
+  // started, the address stops asking for a clean page, and the page asks the
+  // backend how the question stands now.
+  const beginning = useRef<{ of: string; asked: Promise<boolean> } | null>(null);
+  const begin = useCallback((): Promise<boolean> => {
+    const of = `${id}:${tryOnPage.number}`;
+    if (beginning.current?.of === of) return beginning.current.asked;
+    const asked = (async () => {
+      try {
+        const after = tryOnPage.number - 1;
+        const response = await api.questions[":id"].tries.$post({ param: { id }, json: { after } });
+        if (!response.ok) return false;
+        const started = (await response.json()).try === after + 1;
+        if (started && chosenMode.current !== null) {
+          const onPaper = chosenMode.current;
+          await api.questions[":id"]["on-paper"]
+            .$put({ param: { id }, json: { onPaper } })
+            .catch(() => undefined);
+        }
+        navigate(`/questions/${id}`, { replace: true });
+        return started;
+      } catch {
+        return false;
+      }
+    })();
+    beginning.current = { of, asked };
+    // One that did not go through is asked again by the next thing the student does.
+    void asked.then((started) => {
+      if (!started && beginning.current?.asked === asked) beginning.current = null;
+    });
+    return asked;
+  }, [id, tryOnPage.number, navigate]);
+
+  // The earlier try's page, drawn once: for the card that shows it, and for the companion.
+  const partLabels = useMemo(() => (parts ?? []).map((part) => part.label), [parts]);
+  const earlierPicture = useTryPicture(state === "found" ? earlier : null, partLabels);
 
   // A question that was just brought is read in the background: ask again until its parts are in.
   const reading = state === "found" && (read === "waiting" || read === "reading");
@@ -252,7 +348,12 @@ export function QuestionPage() {
 
   // Deleted, someone else's, or never existed: back to the desk.
   if (state === "missing") return <Navigate to="/desk" replace />;
-  if (state === "found" && ended) return <Navigate to={`/questions/${id}/mark-scheme`} replace />;
+  if (state === "found" && done?.by === "mark_scheme") {
+    return <Navigate to={`/questions/${id}/mark-scheme`} replace />;
+  }
+  /** The try on the page is done: it is shown, and the next thing to do with the question is another try. */
+  const finished = state === "found" && done !== null;
+  const cleanPagePath = `/questions/${id}?again`;
 
   // What the Stuck menu can show of the mark scheme (./Stuck.tsx). Its lines
   // need the marking points to have been read. Its pages only need the
@@ -275,7 +376,7 @@ export function QuestionPage() {
         <Link className="question-back" to="/desk">
           {deskCopy.question.back}
         </Link>
-        {state === "found" && (
+        {state === "found" && !finished && (
           // biome-ignore lint/a11y/useSemanticElements: two buttons that are pressed or not; a fieldset would need a visible legend
           <div className="working-on" role="group" aria-label={drafts.workingOnLabel}>
             <button type="button" aria-pressed={onPaper} onClick={() => workOn(true)}>
@@ -321,6 +422,15 @@ export function QuestionPage() {
                 />
               )}
             </div>
+            {/* Board: PracticeRedo. The try before this one is put away, one press from being shown. */}
+            {state === "found" && !finished && earlier && !peeking && (
+              <div className="try-hidden">
+                <span>{fromBoards.again.hidden(tryName(earlier.endedAt))}</span>
+                <button className="try-toggle" type="button" onClick={() => setPeeking(true)}>
+                  {fromBoards.again.show}
+                </button>
+              </div>
+            )}
             {state === "found" && (
               <div className="question-brought">
                 <span className="question-brought-title">{fromBoards.brought.title}</span>
@@ -352,8 +462,24 @@ export function QuestionPage() {
               />
             )}
           </aside>
-          {/* Keyed by question, so each one opens with its own ink and tools, or its own photos. */}
+          {finished && done && (
+            <FinishedTry
+              key={`${id}:${tryOnPage.number}`}
+              shown={{
+                questionId: id,
+                number: tryOnPage.number,
+                endedAt: done.at,
+                onPaper,
+                pages: working.pages,
+                answer: working.look?.current ? working.look.answer : null,
+              }}
+              parts={partLabels}
+              againPath={cleanPagePath}
+            />
+          )}
+          {/* Keyed by question and try, so each opens with its own ink and tools, or its own photos. */}
           {state === "found" &&
+            !finished &&
             (() => {
               const shared: PaperProps = {
                 questionId: id,
@@ -376,11 +502,27 @@ export function QuestionPage() {
                 schemeWhole,
                 skippedAt,
                 deskPath: paper ? `/papers/${paper.id}` : "/desk",
+                tryNumber: tryOnPage.number,
+                begin: tryOnPage.pending ? begin : undefined,
+                cleanPagePath,
+                peek:
+                  earlier && peeking ? (
+                    <aside className="try-peek" aria-label={tryName(earlier.endedAt)}>
+                      <div className="try-peek-head">
+                        <h2 className="try-peek-title">{tryName(earlier.endedAt)}</h2>
+                        <button className="try-toggle" type="button" onClick={() => setPeeking(false)}>
+                          {fromBoards.again.hide}
+                        </button>
+                      </div>
+                      <TryShown shown={earlier} picture={earlierPicture} layout="card" />
+                    </aside>
+                  ) : undefined,
               };
+              const key = `${id}:${tryOnPage.number}`;
               return onPaper ? (
-                <PhotoWorking key={`${id}:paper`} {...shared} working={working} onWorking={setWorking} />
+                <PhotoWorking key={`${key}:paper`} {...shared} working={working} onWorking={setWorking} />
               ) : (
-                <Paper key={id} {...shared} />
+                <Paper key={key} {...shared} />
               );
             })()}
         </div>
@@ -390,6 +532,38 @@ export function QuestionPage() {
 }
 
 const NO_PARTS: Part[] = [];
+const NO_WORKING: WorkingView = { pages: [], look: null };
+
+/**
+ * Board: EarlierOpen. A try that is done, in the paper's place: the working
+ * and the companion's notes as they were left, and the way to a clean page.
+ */
+function FinishedTry({
+  shown,
+  parts,
+  againPath,
+}: {
+  shown: PutAwayTry;
+  parts: readonly string[];
+  againPath: string;
+}) {
+  const picture = useTryPicture(shown, parts);
+  const name = tryName(shown.endedAt);
+  return (
+    <section
+      className={shown.onPaper ? "question-paper photo-working" : "paper question-paper"}
+      aria-label={name}
+    >
+      <div className={shown.onPaper ? "try-open try-open-photos" : "try-open"}>
+        <p className="try-label">{fromBoards.again.cantBeChanged(name)}</p>
+        <TryShown shown={shown} picture={picture} layout="page" />
+      </div>
+      <Link className="button-primary try-again" to={againPath}>
+        {fromBoards.again.tryAgain}
+      </Link>
+    </section>
+  );
+}
 
 /** What the right side of the page is given, whether the student works on screen or on paper. */
 export interface PaperProps {
@@ -416,10 +590,18 @@ export interface PaperProps {
   skippedAt: number | null;
   /** Where "Back to the desk" goes after a skip. */
   deskPath: string;
+  /** Which try of the question is on the page (worker/migrations/0013_tries.sql). */
+  tryNumber: number;
+  /** Set while that try is still to be started, on a clean page: starts it, and resolves to whether it is started now. */
+  begin?: () => Promise<boolean>;
+  /** Where "Start on a clean page instead" goes. */
+  cleanPagePath: string;
+  /** The try before this one, when the student has asked to see it: a card that lies over the working. */
+  peek?: ReactNode;
 }
 
 function Paper(props: PaperProps) {
-  const ink = useInkPage(props.questionId);
+  const ink = useInkPage(props.questionId, { tryNumber: props.tryNumber, begin: props.begin });
   return (
     <section className="paper question-paper" aria-label={fromBoards.paperLabel}>
       {ink && <Working ink={ink} {...props} />}
@@ -706,6 +888,7 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
           </button>
         }
       />
+      {props.peek}
       <Companion
         questionId={props.questionId}
         working={look}
@@ -722,10 +905,14 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
         skipped={skippedAt !== null}
         onSkip={skip}
         deskPath={props.deskPath}
+        begin={props.begin}
       />
       {/* Board: PracticeReturn. Only for a skip from before the page was opened: one made now has the companion's card. */}
       {skippedAt !== null && skippedAt === props.skippedAt && (
-        <p className="left-here">{leftHere(skippedAt)}</p>
+        <p className="left-here">
+          {leftHere(skippedAt)}
+          {!empty && <Link to={props.cleanPagePath}>{fromBoards.again.cleanPageInstead}</Link>}
+        </p>
       )}
       <Toolbar tool={tool} onTool={pickTool} onUndo={undo} canUndo={canUndo} penOff={typeOnly} />
       {/* One card at a time: the pen card waits for the tools' card to be closed. */}

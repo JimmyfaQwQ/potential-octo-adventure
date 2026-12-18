@@ -25,9 +25,16 @@ import "./MarkSchemePage.css";
  * page where it is worked on, so the mark scheme is only laid open by the
  * student saying so there.
  *
- * Left out because their features are not built yet: the companion's card
- * at the foot, which on the board holds "This one comes back blank in a few
- * days." (trying a question again) and "Explore this concept" (Learn).
+ * At the foot, the companion says "This one comes back blank in a few
+ * days." while that is still to happen: after the first try that ended this
+ * way, until the question is back on the desk (worker/src/app/tries-store.ts).
+ * Beside it is "Try it again on a clean page", which the board does not
+ * have: this page is what such a question opens as from Earlier, and the
+ * owner asked for the way into another try to be on it (docs/decisions.md,
+ * 2026-12-18).
+ *
+ * Left out because its feature is not built yet: "Explore this concept"
+ * (Learn), which the board has in the companion's card.
  */
 export function MarkSchemePage() {
   const { id = "" } = useParams();
@@ -41,6 +48,10 @@ export function MarkSchemePage() {
   const [strips, setStrips] = useState<ShownStrip[]>([]);
   /** For a question that was worked on paper: the photos of the working, as page number and arrival time. */
   const [photos, setPhotos] = useState<{ number: number; at: number }[]>([]);
+  /** Which of the question's tries this is. */
+  const [tryNumber, setTryNumber] = useState(1);
+  /** The question is still to come back to the desk. */
+  const [comesBack, setComesBack] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is how "Try again" asks once more
   useEffect(() => {
@@ -61,6 +72,8 @@ export function MarkSchemePage() {
       setCreatedAt(question.createdAt);
       setParts((question.parts ?? []).map((part) => part.label));
       setPhotos(question.onPaper ? question.working.pages : []);
+      setTryNumber(question.try);
+      setComesBack(question.back !== null && Date.now() < question.back.from);
       setState("found");
     })().catch(() => current && setState("failed"));
     return () => {
@@ -115,7 +128,7 @@ export function MarkSchemePage() {
                 />
               ))
             ) : (
-              <Working questionId={id} parts={parts} />
+              <Working questionId={id} tryNumber={tryNumber} parts={parts} />
             )}
           </section>
           <section className="scheme-view-scheme" aria-label={markSchemeView.schemeLabel}>
@@ -123,6 +136,17 @@ export function MarkSchemePage() {
             {strips.map((strip) => (
               <Strip key={`${strip.page}:${strip.from}`} questionId={id} strip={strip} />
             ))}
+            <div className="scheme-view-foot">
+              {comesBack && (
+                <div className="scheme-view-said">
+                  <span className="corner-dot" aria-hidden="true" />
+                  <p>{markSchemeView.comesBack}</p>
+                </div>
+              )}
+              <Link className="button-primary" to={`/questions/${id}?again`}>
+                {fromBoards.again.tryAgain}
+              </Link>
+            </div>
           </section>
         </div>
       )}
@@ -135,8 +159,16 @@ export function MarkSchemePage() {
  * (../canvas/page-image.ts), without its line numbers and with the parts'
  * labels where the student started each part.
  */
-function Working({ questionId, parts }: { questionId: string; parts: string[] }) {
-  const ink = useInkPage(questionId);
+function Working({
+  questionId,
+  tryNumber,
+  parts,
+}: {
+  questionId: string;
+  tryNumber: number;
+  parts: string[];
+}) {
+  const ink = useInkPage(questionId, { tryNumber });
   const [picture, setPicture] = useState<{ url: string; width: number }>();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is opened once and never changed here

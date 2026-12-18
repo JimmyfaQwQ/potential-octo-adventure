@@ -26,6 +26,10 @@ interface DeskQuestion {
   skippedAt?: number | null;
   doneAt?: number | null;
   toLookAt?: string | null;
+  /** How many times the question has been tried. */
+  tries?: number;
+  /** From when until when it is back on the desk after its mark scheme was read (worker/src/app/tries-store.ts). */
+  back?: { from: number; until: number } | null;
   /** Set when the row is a paper. */
   paper?: {
     /** Null until the paper is kept. */
@@ -47,16 +51,22 @@ const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1
 /** What a question is called on the desk. */
 const nameOf = (question: DeskQuestion) => question.title ?? drafts.rowLabel(dateOf(question.createdAt));
 
+/** The question is back on the desk now: a few days after its mark scheme was read, for two weeks. */
+const isBack = (question: DeskQuestion, now: number) =>
+  question.back != null && question.back.from <= now && now < question.back.until;
+
 /** When a question went down to Earlier, or null while it is on the desk. */
 function earlierSince(question: DeskQuestion, now: number): number | null {
   if (question.paper) return null;
-  if (question.doneAt != null) return question.doneAt;
+  if (question.doneAt != null) return isBack(question, now) ? null : question.doneAt;
   if (question.skippedAt != null && now - question.skippedAt > LEFT_AFTER_MS) return question.skippedAt;
   return null;
 }
 
 /** The line under a question's name on the desk. */
 function aboutOf(question: DeskQuestion): string | undefined {
+  // On the desk and done: it is back after its mark scheme was read, which was days ago.
+  if (question.doneAt != null) return copy.freshTry(dayOf(question.doneAt) ?? drafts.today.toLowerCase());
   if (question.skippedAt != null) {
     const day = dayOf(question.skippedAt);
     return day === null ? drafts.skippedToday : copy.skippedOn(day);
@@ -70,6 +80,7 @@ function aboutOf(question: DeskQuestion): string | undefined {
 function earlierOf(question: DeskQuestion, since: number): string {
   const ago = agoOf(since);
   if (question.doneAt == null) return copy.leftUnfinished(ago ?? drafts.today.toLowerCase());
+  if ((question.tries ?? 1) > 1) return copy.tries(question.tries ?? 1, ago ?? drafts.today.toLowerCase());
   return ago === null ? drafts.today : capital(ago);
 }
 
@@ -86,6 +97,11 @@ function earlierOf(question: DeskQuestion, since: number): string {
  * that are done. Under the desk is "Earlier": the questions that are done,
  * and the skipped ones nobody touched for two weeks (docs/spec.md, "卡住了":
  * "两周未动移到“之前的”，标为没做完"). A paper stays on the desk.
+ *
+ * A question whose mark scheme was read is back on the desk a few days
+ * later, once, as "Worth a fresh try" (board: DeskAgain); its row opens a
+ * clean page. Left alone for two weeks, it goes back under Earlier. Earlier
+ * says how many times a question was tried, when that is more than once.
  *
  * Left out because their features are not built yet: the Practice / Learn /
  * You navigation, the QR code, and the sections "With your teacher" and
@@ -363,7 +379,14 @@ export function Desk() {
                       </span>
                     </Link>
                   ) : (
-                    <Link className="desk-row-open" to={`/questions/${question.id}`}>
+                    <Link
+                      className="desk-row-open"
+                      to={
+                        question.doneAt != null
+                          ? `/questions/${question.id}?again`
+                          : `/questions/${question.id}`
+                      }
+                    >
                       <span className="desk-row-name">{nameOf(question)}</span>
                       {aboutOf(question) && <span className="desk-row-about">{aboutOf(question)}</span>}
                     </Link>

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useBringWorking, type WorkingView } from "../bring/working";
 import { useInkPage } from "../canvas/useInkPage";
 import { SiteNote } from "../components/SiteNote";
@@ -59,14 +60,19 @@ interface PhotoWorkingProps extends PaperProps {
 export function PhotoWorking(props: PhotoWorkingProps) {
   const { questionId, parts } = props;
   // The page of ink is where the part the student is on is kept, for both ways of working.
-  const ink = useInkPage(questionId);
+  const ink = useInkPage(questionId, { tryNumber: props.tryNumber, begin: props.begin });
   /** Goes up when photos have just come in, to ask the companion for a look. */
   const [lookNow, setLookNow] = useState(0);
   const { skippedAt, skip, takeUp } = useSkip(questionId, props.skippedAt);
-  const bring = useBringWorking(questionId, props.working, () => {
-    takeUp();
-    setLookNow((count) => count + 1);
-  });
+  const bring = useBringWorking(
+    questionId,
+    props.working,
+    () => {
+      takeUp();
+      setLookNow((count) => count + 1);
+    },
+    { tryNumber: props.tryNumber, begin: props.begin },
+  );
   const { pages } = bring.working;
   const { onWorking } = props;
   useEffect(() => onWorking(bring.working), [onWorking, bring.working]);
@@ -183,6 +189,7 @@ export function PhotoWorking(props: PhotoWorkingProps) {
             />
           ))}
         </div>
+        {props.peek}
         <Companion
           questionId={questionId}
           working={source}
@@ -200,10 +207,14 @@ export function PhotoWorking(props: PhotoWorkingProps) {
           skipped={skippedAt !== null}
           onSkip={skip}
           deskPath={props.deskPath}
+          begin={props.begin}
         />
         {/* Board: PracticeReturn. Only for a skip from before the page was opened: one made now has the companion's card. */}
         {skippedAt !== null && skippedAt === props.skippedAt && (
-          <p className="left-here">{leftHere(skippedAt)}</p>
+          <p className="left-here">
+            {leftHere(skippedAt)}
+            {pages.length > 0 && <Link to={props.cleanPagePath}>{fromBoards.again.cleanPageInstead}</Link>}
+          </p>
         )}
         {bring.picker}
       </div>
@@ -223,7 +234,7 @@ interface PhotoSheetProps {
 }
 
 /** One photo of the working, with the companion's notes: marks on it, words beside it. */
-function PhotoSheet({ src, alt, size, room, notes }: PhotoSheetProps) {
+export function PhotoSheet({ src, alt, size, room, notes }: PhotoSheetProps) {
   const layout = sheetLayout(room, size);
   const height = (layout.photo * size.height) / size.width;
   const beside = useRef<HTMLDivElement>(null);

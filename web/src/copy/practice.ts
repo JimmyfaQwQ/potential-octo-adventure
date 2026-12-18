@@ -82,6 +82,24 @@ export const fromBoards = {
   skipped: { said: "Skipped. It's on your desk.", back: "Back to the desk", undo: "Undo" },
   /** Board: PracticeReturn. On the paper of a skipped question when it is opened again: "Left here on Tuesday." */
   leftHere: (day: string) => `Left here on ${day}.`,
+  /**
+   * Boards: EarlierOpen, PracticeRedo, PracticeRedoPeek, PracticeRedoFeedback
+   * and PracticeReturn: a try that is put away, and another on a clean page.
+   * The boards name the earlier try by the day it ended, "Tuesday's try";
+   * `name` is that, or what `drafts` has for a day the boards do not show.
+   */
+  again: {
+    named: (day: string) => `${day}'s try`,
+    cantBeChanged: (name: string) => `${name}. It can't be changed.`,
+    tryAgain: "Try it again on a clean page",
+    hidden: (name: string) => `${name} is hidden`,
+    show: "Show",
+    hide: "Hide",
+    /** Board: PracticeReturn, beside "Left here on Tuesday." */
+    cleanPageInstead: "Start on a clean page instead",
+    /** Board: PracticeRedoFeedback. */
+    seeBoth: "See both tries",
+  },
   /** Board: RevealPoint. One marking point of the student's own mark scheme. */
   revealPoint: {
     from: (part: string, line: number, lines: number) =>
@@ -89,8 +107,9 @@ export const fromBoards = {
     next: "Show the next line",
   },
   /**
-   * Board: EndAttempt. The board's second sentence, `comesBack`, is not
-   * shown until a question can be tried again (docs/decisions.md).
+   * Board: EndAttempt. Its second sentence, `comesBack`, is said when the
+   * question will come back: the first time its mark scheme is read
+   * (docs/decisions.md, 2026-12-18).
    */
   endAttempt: {
     title: "See the whole mark scheme?",
@@ -101,7 +120,7 @@ export const fromBoards = {
   },
   /** Board: PracticeComplete. */
   compare: "Compare with the mark scheme",
-  /** Board: MarkSchemeView. `comesBack` is not shown, like the one above. */
+  /** Board: MarkSchemeView. `comesBack` is said by the companion while the question is still to come back. */
   markSchemeView: {
     working: "Your working",
     schemeLabel: "Your mark scheme",
@@ -280,6 +299,17 @@ export const drafts = {
   revealPointNoPart: (line: number, lines: number) => `From your mark scheme · ${line} of ${lines}`,
   /** PracticeReturn when the question is opened again on the day it was skipped. */
   leftHereToday: "Left here today.",
+  /**
+   * What an earlier try is called when the boards' "Tuesday's try" does not
+   * fit: it ended today, or more than six days ago, where a weekday would no
+   * longer say which day.
+   */
+  tryToday: "Today's try",
+  tryOn: (date: string) => `Your try on ${date}`,
+  /** A try that was put away with nothing written in it. */
+  tryEmpty: "Nothing was written on this try.",
+  /** A try that was put away could not be fetched. Said by the site. */
+  tryFailed: "That try could not be opened. Try again.",
   /** A skip, or the mark scheme, could not be reached. Said by the site. */
   stuckFailed: "That did not go through. Try again.",
   /**

@@ -29,6 +29,16 @@ import { TypedPage } from "./typed";
  *
  * Known limit: the same question open on two devices at once. Whichever
  * saves last wins; nothing merges the two (PROGRESS.md, question D8).
+ *
+ * A question can be tried more than once, and each try has its own page
+ * (worker/migrations/0013_tries.sql). Every save says which try it is of,
+ * and the backend refuses one for a try the question has moved on from.
+ *
+ * A try that has not been started yet is a clean page (board: PracticeRedo).
+ * It is not asked for from the backend, where its place holds nothing or
+ * the try before it. `begin` starts the try, and nothing is sent until it
+ * has: the student's first stroke is what starts a try, and a clean page
+ * that was only looked at changes nothing.
  */
 
 const SAVE_AFTER_MS = 800;
@@ -98,7 +108,18 @@ export interface OpenInkPage {
   changed: () => void;
 }
 
-export function useInkPage(questionId: string): OpenInkPage | null {
+export interface InkPageOf {
+  /** Which try of the question the page is of, counted from 1. */
+  tryNumber: number;
+  /**
+   * Set while that try has not been started: starts it, and resolves to
+   * whether it is started now. It is called before every save until then, so
+   * it has to answer the same once the try is started.
+   */
+  begin?: () => Promise<boolean>;
+}
+
+export function useInkPage(questionId: string, { tryNumber, begin }: InkPageOf): OpenInkPage | null {
   const [open, setOpen] = useState<Omit<OpenInkPage, "changed"> | null>(null);
   const pageRef = useRef<{
     page: InkPage;
@@ -111,11 +132,21 @@ export function useInkPage(questionId: string): OpenInkPage | null {
   const version = useRef(0);
   /** True when the stored page is from a newer build: nothing this tab holds may replace it. */
   const frozen = useRef(false);
-  const localKey = `page:${questionId}`;
-  const url = `/api/questions/${questionId}/page`;
+  // The first try's copy in this browser is under the name every page had before there were tries.
+  const localKey = tryNumber === 1 ? `page:${questionId}` : `page:${questionId}:${tryNumber}`;
+  const url = `/api/questions/${questionId}/page?try=${tryNumber}`;
+  /** Read when a save goes out, so that the try having started does not open the page again. */
+  const beginRef = useRef(begin);
+  beginRef.current = begin;
+  /** Whether the try was still to be started when the page was opened: then the backend has no page of it. */
+  const clean = useRef(begin !== undefined);
 
   const send = useCallback(
     async (keepalive = false) => {
+      if (!pageRef.current || frozen.current) return;
+      // A try that is still to be started is started now. If that did not go
+      // through, the page stays in this browser, marked as unsent.
+      if (beginRef.current && !(await beginRef.current().catch(() => false))) return;
       const current = pageRef.current;
       if (!current || frozen.current) return;
       const sentVersion = version.current;
@@ -159,7 +190,7 @@ export function useInkPage(questionId: string): OpenInkPage | null {
       const ink = await loadInk();
       const local = readLocal(localKey);
       let bytes: Uint8Array | null = local?.unsent ? fromBase64(local.bytes) : null;
-      if (!bytes) {
+      if (!bytes && !clean.current) {
         try {
           const response = await fetch(url);
           if (response.status === 200) bytes = new Uint8Array(await response.arrayBuffer());

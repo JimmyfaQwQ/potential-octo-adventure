@@ -29,6 +29,10 @@ export const fromBoards = {
     toLookAt: (what: string) => `To look at: ${what}`,
     /** Board: DeskAgain. A skipped question that was left for two weeks, in Earlier. */
     leftUnfinished: (ago: string) => `Left unfinished · ${ago}`,
+    /** Board: DeskAgain. A question that is back on the desk a few days after its mark scheme was read. */
+    freshTry: (day: string) => `Worth a fresh try. You read the mark scheme on ${day}.`,
+    /** Board: DeskAgain. In Earlier, beside a question that has been tried more than once. */
+    tries: (tries: number, ago: string) => `${tries} tries · ${ago}`,
     /** Board: DeskPaper. A paper's second line; what the board says after it belongs to ways of using a paper that are not built. */
     paperDone: (done: number, questions: number) => `${done} of ${questions} done.`,
   },

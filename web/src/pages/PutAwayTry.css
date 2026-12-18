@@ -1,0 +1,205 @@
+/*
+ * A try that is put away, and the clean page in front of it (./PutAwayTry.tsx,
+ * ./QuestionPage.tsx). Boards: EarlierOpen, PracticeRedo, PracticeRedoPeek and
+ * PracticeReturn. Values are the boards' unless a comment says otherwise.
+ */
+
+/* Board: EarlierOpen. The try in the paper's place. It scrolls by itself, both ways: a note may run past the edge. */
+.try-open {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 40px 32px 120px 72px;
+}
+
+/* Where the question is above the paper, the paper is narrow: the working starts nearer its edge. */
+@media (max-width: 999px) {
+  .try-open {
+    padding-left: 8px;
+    padding-right: 16px;
+  }
+}
+
+/* "Tuesday's try. It can't be changed." The white label over the working. */
+.try-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
+  box-sizing: border-box;
+  margin: 0 0 22px 24px;
+  padding: 4px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-divider);
+  background: var(--color-surface);
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.try-page {
+  position: relative;
+}
+
+.try-page img {
+  display: block;
+}
+
+/* The notes stand in the page's own space here, not on a layer over the paper. */
+.try-page .paper-note {
+  pointer-events: none;
+}
+
+.try-nothing {
+  margin: 0 0 0 24px;
+  font-size: 15px;
+  color: var(--color-text-secondary);
+}
+
+/* Photographed working lies on the desk colour, as where it was brought (./PhotoWorking.css). */
+.try-open-photos {
+  background: var(--color-desk);
+  padding: 24px 24px 120px;
+}
+
+.try-open-photos .try-label,
+.try-open-photos .try-nothing {
+  margin-left: 0;
+}
+
+.try-photos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* Board: EarlierOpen. The one thing to do with a try that is put away. */
+.try-again {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+}
+
+/* Board: PracticeRedo. Under the question: the earlier try is there, out of sight. */
+.try-hidden {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 2px 6px 2px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-divider);
+  background: var(--color-surface);
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.try-toggle {
+  min-height: var(--size-tap);
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-companion-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.try-toggle:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}
+
+/*
+ * Board: PracticeRedoPeek. The earlier try as a card over the top right of
+ * the new try's paper. It ends above the companion's corner, and scrolls by
+ * itself when the try is longer than that.
+ */
+.try-peek {
+  position: absolute;
+  top: 40px;
+  right: 24px;
+  /*
+   * The board's 382px, on a paper 940px wide. Here the question's column is
+   * wider and the paper narrower (docs/decisions.md, 2026-12-09), so the card
+   * takes under half of the paper and the earlier try is drawn smaller in it.
+   */
+  width: clamp(260px, 46%, 382px);
+  max-width: calc(100% - 48px);
+  max-height: calc(100% - 150px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 18px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--color-divider);
+  background: var(--color-surface-sunken);
+}
+
+/*
+ * On paper, before any photo: the companion's strip stands beside the card
+ * and not under it.
+ */
+.photo-surface:has(.try-peek) .on-paper-ask {
+  align-self: flex-start;
+  max-width: calc(100% - clamp(260px, 46%, 382px) - 24px);
+  box-sizing: border-box;
+}
+
+.try-peek-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.try-peek-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.try-peek .try-toggle {
+  margin-right: -8px;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+/* The earlier try is a little faded beside the one being written (board: PracticeRedoPeek). */
+.try-slice {
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.8;
+}
+
+.try-note-under {
+  margin: 0 0 6px;
+  font-family: var(--font-hand);
+  font-size: 21px;
+  line-height: 1.2;
+  color: var(--color-companion);
+  overflow-wrap: anywhere;
+}
+
+.try-peek .try-nothing {
+  margin-left: 0;
+}
+
+/* Board: PracticeReturn. "Start on a clean page instead", beside "Left here on Tuesday." */
+.left-here:has(a) {
+  /* Two short lines, so that it covers no more of the paper's width than the sentence alone. */
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 14px;
+}
+
+.left-here a {
+  color: var(--color-companion-text);
+  /* The sentence it stands beside lets presses through to the paper; the link takes them. */
+  pointer-events: auto;
+}
