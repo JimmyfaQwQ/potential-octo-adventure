@@ -301,9 +301,11 @@ function show() {
       : "伴侣没看过上一次的作答。";
   }
   // What the companion has noticed about the student, as the request held it.
-  $("known").hidden = !item.known;
-  $("known").textContent = item.known ? "伴侣对这个学生的观察，随请求发给了模型：\\n" + item.known.map((line) =>
-    "- " + line.text + "（这道题上一次：" + line.here + "）").join("\\n") : "";
+  $("known").hidden = !item.list;
+  $("known").textContent = item.list ? "伴侣对这个学生的清单，随请求发给了模型：\\n" + item.list.map((line, index) =>
+    (index + 1) + ". " + line.text + "（见过：" + line.seen.join("；") + "；没出现 " + line.gone + " 道题" +
+    (line.spoken ? "；可以对学生说" : "") + (line.showedLast ? "；上一次是见到了" : "") + "）").join("\\n") +
+    "\\n伴侣这次写给清单的：\\n" + (result.forList || "（没有）") : "";
   $("raw").textContent = result.error ? "调用失败：" + result.error : result.answer;
   renderWorking(item, renderReply(result.error ? "" : result.answer));
 

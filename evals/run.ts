@@ -16,6 +16,7 @@ import { parseArgs } from "node:util";
 import { DEFAULT_REASONING, selectModel } from "worker/src/adapters/model/index";
 import { checkFeedback, parseFeedback, shapeOf } from "worker/src/app/feedback-format";
 import { lookRequest, readLookBefore } from "worker/src/app/look";
+import { splitLookAnswer } from "worker/src/app/noticing";
 import { loadConfig } from "worker/src/config";
 import { type ManifestItem, mediaTypeOf, photosOf, readManifest, ruledOf } from "./manifest";
 import { buildReport } from "./report";
@@ -26,7 +27,10 @@ export interface RunResult {
   item: ManifestItem;
   /** 1 for the first run of this page, 2 for the second, and so on. */
   run: number;
+  /** What the student is shown. For a sample with a list, the answer without its lines for the list. */
   answer: string;
+  /** For a sample with a list: the lines the answer ended with for the list, as written. */
+  forList?: string;
   shape: ReturnType<typeof shapeOf>;
   problems: ReturnType<typeof checkFeedback>;
   /** From sending the request to the first piece of the answer. */
@@ -46,6 +50,8 @@ export interface RunFile {
   set: string;
   startedAt: string;
   instructionsSha256: string;
+  /** companion/list.md, which follows the instruction file for a sample with a list. */
+  listSha256?: string;
   results: RunResult[];
 }
 
@@ -86,6 +92,7 @@ async function main() {
   const paceMs = Number(values["pace-ms"] ?? (modelName.startsWith("workers-ai:") ? 3100 : 0));
 
   const system = await readFile(join(here, "../companion/instructions.md"), "utf8");
+  const listSystem = await readFile(join(here, "../companion/list.md"), "utf8");
   const startedAt = new Date();
   const stamp = startedAt.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
   const runId = `${stamp}-${modelName.replace(/[^a-zA-Z0-9.]+/g, "-")}`;
@@ -138,7 +145,18 @@ async function main() {
             reply: item.earlier.reply ?? null,
           }
         : null,
-      item.known ?? null,
+      null,
+      item.list
+        ? {
+            instructions: listSystem,
+            lines: item.list.map((line) => ({
+              entered: null,
+              spoken: false,
+              showedLast: false,
+              ...line,
+            })),
+          }
+        : null,
     );
 
     for (let run = 1; run <= runs; run++) {
@@ -176,12 +194,21 @@ async function main() {
             }
           }
         }
+        if (item.list) {
+          const whole = result.answer;
+          result.answer = splitLookAnswer(whole, item.list.length).reply;
+          result.forList = whole
+            .split("\n")
+            .filter((line) => !result.answer.split("\n").includes(line))
+            .join("\n")
+            .trim();
+        }
         result.shape = shapeOf(parseFeedback(result.answer));
         result.problems = checkFeedback(
           result.answer,
           photos.length > 0 ? { photos: photos.length } : item.printedLines,
           item.earlier !== undefined,
-          item.known !== undefined,
+          item.list?.some((line) => line.spoken) ?? false,
         );
       } catch (error) {
         result.error = error instanceof Error ? error.message : String(error);
@@ -207,6 +234,7 @@ async function main() {
     set: setName,
     startedAt: startedAt.toISOString(),
     instructionsSha256: await sha256(system),
+    listSha256: await sha256(listSystem),
     results,
   };
 

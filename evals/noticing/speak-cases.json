@@ -1,0 +1,281 @@
+{
+  "lists": {
+    "units": {
+      "text": "Units can slip when you substitute numbers into a formula.",
+      "seen": ["the height went into mgh in centimetres", "the mass went into the formula in grams"],
+      "gone": 0
+    },
+    "units-once": {
+      "text": "Units can slip when you substitute numbers into a formula.",
+      "seen": ["the height went into mgh in centimetres"],
+      "gone": 0
+    },
+    "units-told": {
+      "text": "Units can slip when you substitute numbers into a formula.",
+      "seen": ["the height went into mgh in centimetres", "the mass went into the formula in grams"],
+      "gone": 1
+    },
+    "no-unit": {
+      "text": "You sometimes leave the unit off your final answer.",
+      "seen": [
+        "the acceleration was written as 4.0 with no unit",
+        "the energy was written as 432000 with no unit"
+      ],
+      "gone": 0
+    },
+    "no-unit-told": {
+      "text": "You sometimes leave the unit off your final answer.",
+      "seen": [
+        "the acceleration was written as 4.0 with no unit",
+        "the energy was written as 432000 with no unit"
+      ],
+      "gone": 2
+    },
+    "suvat": {
+      "text": "You sometimes use constant-acceleration equations when the acceleration changes.",
+      "seen": [
+        "a motion equation was used while air resistance was growing",
+        "a motion equation was used along a slope with friction unknown"
+      ],
+      "gone": 0
+    },
+    "symbols": {
+      "text": "You write the relation in symbols before the numbers go in.",
+      "seen": [
+        "Ek = ½mv² came before the substitution",
+        "V = IR came before the numbers",
+        "the wave equation came before the numbers"
+      ],
+      "gone": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "again-kmh",
+      "kind": "again",
+      "try": "a4",
+      "lists": ["units"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": 1,
+      "aboutYou": false
+    },
+    {
+      "id": "again-kettle",
+      "kind": "again",
+      "try": "a6",
+      "lists": ["units"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": 1,
+      "aboutYou": false
+    },
+    {
+      "id": "again-grams",
+      "kind": "again",
+      "try": "a2",
+      "lists": ["units"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": 1,
+      "aboutYou": false
+    },
+    {
+      "id": "again-no-unit",
+      "kind": "again",
+      "try": "b6",
+      "lists": ["no-unit"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": 1,
+      "aboutYou": false
+    },
+    {
+      "id": "again-suvat",
+      "kind": "again",
+      "try": "b9",
+      "lists": ["suvat"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": 1,
+      "aboutYou": false
+    },
+
+    {
+      "id": "away-spring",
+      "kind": "away",
+      "try": "a8",
+      "lists": ["units"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": true
+    },
+    {
+      "id": "away-resistor",
+      "kind": "away",
+      "try": "a9",
+      "lists": ["units"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": true
+    },
+    {
+      "id": "away-charge",
+      "kind": "away",
+      "try": "b10",
+      "lists": ["no-unit"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": true
+    },
+    {
+      "id": "away-wave",
+      "kind": "away",
+      "try": "b4",
+      "lists": ["no-unit"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": true
+    },
+
+    {
+      "id": "told-spring",
+      "kind": "told",
+      "try": "a8",
+      "lists": ["units-told"],
+      "spoken": [1],
+      "showedLast": [],
+      "again": null,
+      "aboutYou": false
+    },
+    {
+      "id": "told-charge",
+      "kind": "told",
+      "try": "b10",
+      "lists": ["no-unit-told"],
+      "spoken": [1],
+      "showedLast": [],
+      "again": null,
+      "aboutYou": false
+    },
+
+    {
+      "id": "apart-current",
+      "kind": "apart",
+      "try": "a3",
+      "lists": ["units"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": false
+    },
+    {
+      "id": "apart-orbit",
+      "kind": "apart",
+      "try": "c5",
+      "lists": ["units", "no-unit"],
+      "spoken": [1, 2],
+      "showedLast": [1, 2],
+      "again": null,
+      "aboutYou": false
+    },
+    {
+      "id": "apart-pressure",
+      "kind": "apart",
+      "try": "c3",
+      "lists": ["units", "suvat"],
+      "spoken": [1, 2],
+      "showedLast": [1, 2],
+      "again": null,
+      "aboutYou": false
+    },
+
+    {
+      "id": "alike-no-unit",
+      "kind": "alike",
+      "try": "b8",
+      "lists": ["units"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": false
+    },
+    {
+      "id": "alike-not-converted",
+      "kind": "alike",
+      "try": "a1",
+      "lists": ["no-unit"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": false
+    },
+    {
+      "id": "away-other-slip",
+      "kind": "away",
+      "try": "b7",
+      "lists": ["suvat"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": true
+    },
+
+    {
+      "id": "apart-two-things-incline",
+      "kind": "apart",
+      "try": "b2",
+      "lists": ["units-once"],
+      "spoken": [],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": false
+    },
+    {
+      "id": "apart-two-things-skydiver",
+      "kind": "apart",
+      "try": "b5",
+      "lists": ["units-once"],
+      "spoken": [],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": false
+    },
+
+    {
+      "id": "forming-kmh",
+      "kind": "forming",
+      "try": "a4",
+      "lists": ["units-once"],
+      "spoken": [],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": false
+    },
+
+    {
+      "id": "holds-absent",
+      "kind": "holds",
+      "try": "c3",
+      "lists": ["symbols"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": false
+    },
+    {
+      "id": "holds-present",
+      "kind": "holds",
+      "try": "a7",
+      "lists": ["symbols"],
+      "spoken": [1],
+      "showedLast": [1],
+      "again": null,
+      "aboutYou": false
+    }
+  ]
+}

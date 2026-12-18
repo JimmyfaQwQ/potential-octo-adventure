@@ -214,12 +214,26 @@
     {
       "id": "S20",
       "type": "capability",
-      "context": "A new try at a question, where the request also holds what the companion has noticed about the student: lines that an earlier try at this question was one of the places for.",
+      "context": "A new try at a question by a student who asked the companion to remember how they work. The request ends with its list about them (companion/list.md), and this question is one of the places where the lines it may speak of showed.",
       "prompts": [
         "A sound new try in which the thing noticed did not happen",
         "A new try in which the thing noticed happened again",
         "A sound new try by another route than the one that was noticed",
         "A sound new try with two things noticed, neither of which happened"
+      ]
+    },
+    {
+      "id": "S21",
+      "type": "capability",
+      "context": "A first look at a question by a student who asked the companion to remember how they work, with its list in the request. The cases are in evals/noticing/speak-cases.json, on the made-up pages of evals/noticing/students.json, and are run by evals/noticing/speak.ts.",
+      "prompts": [
+        "The slip on the list is on the page again",
+        "The slip had its chance and stayed away, and the student has not heard so",
+        "The same, and the student has heard so already",
+        "The page has nothing to do with the list",
+        "The page has a slip that looks like the one on the list and is another",
+        "The slip is on the page, and its line is not yet one to speak of",
+        "The line is about what holds reliably"
       ]
     }
   ],

@@ -62,11 +62,15 @@ export interface ManifestItem {
    */
   earlier?: { when: string; pages: string[]; reply?: string };
   /**
-   * For a new try: what the companion has noticed about the student that an
-   * earlier try at this question showed, as the website would send it
-   * (worker/src/app/look.ts, `LookKnown`).
+   * For a student who asked the companion to remember how they work: its
+   * list about them, as the website would send it (worker/src/app/
+   * noticing.ts, `ListedObservation`). `seen` is what showed each line,
+   * question by question; `gone` in how many questions it stayed away;
+   * `spoken` marks a line the companion may speak of and `showedLast` one
+   * whose latest entry is "seen". The instructions for the list
+   * (companion/list.md) go along with such an item.
    */
-  known?: { text: string; here: string }[];
+  list?: { text: string; seen: string[]; gone: number; spoken?: boolean; showedLast?: boolean }[];
   /** What a reviewer should know about the page. Never sent to the model. */
   about?: string;
 }

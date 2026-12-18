@@ -14,7 +14,8 @@
     "eval:scheme": "tsx read/scheme.ts",
     "eval:looks": "tsx noticing/looks.ts",
     "eval:noticing": "tsx noticing/gather.ts",
-    "eval:inlook": "tsx noticing/inlook.ts"
+    "eval:inlook": "tsx noticing/inlook.ts",
+    "eval:speak": "tsx noticing/speak.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

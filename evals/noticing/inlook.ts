@@ -34,7 +34,7 @@ import { parseArgs } from "node:util";
 import { DEFAULT_REASONING, selectModel } from "worker/src/adapters/model/index";
 import { checkFeedback, parseFeedback, shapeOf } from "worker/src/app/feedback-format";
 import { lookRequest, readEarlierReply, readLookBefore } from "worker/src/app/look";
-import { type ListedObservation, splitLookAnswer } from "worker/src/app/noticing";
+import { type ListedObservation, listForLook, splitLookAnswer } from "worker/src/app/noticing";
 import { loadConfig } from "worker/src/config";
 import { stamp } from "../read/parts";
 import {
@@ -72,17 +72,21 @@ const triesIn = (reply: string) => parseFeedback(reply).lines.filter((line) => l
 
 /** The list as a look in try `tryId` is told of it. */
 function listed(student: Student, list: Gathered[], tryId: string): ListedObservation[] {
-  return list.map((line) => {
-    const seen = new Map<string, string>();
-    const gone = new Set<string>();
-    for (const entry of line.evidence) {
-      const question = questionOf(student, entry.tryId);
-      if (entry.kind === "seen") seen.set(question, entry.what);
-      else gone.add(question);
-    }
-    const here = line.evidence.find((entry) => entry.tryId === tryId);
-    return { text: line.text, seen: [...seen.values()], gone: gone.size, entered: here?.kind ?? null };
-  });
+  const order = new Map(student.tries.map((entry, index) => [entry.id, index]));
+  return listForLook(
+    list.map((line) => ({
+      text: line.text,
+      fading: false,
+      entries: line.evidence.map((entry) => ({
+        question: questionOf(student, entry.tryId),
+        thisTry: entry.tryId === tryId,
+        kind: entry.kind,
+        what: entry.what,
+        at: order.get(entry.tryId) ?? 0,
+      })),
+    })),
+    { spokenFromQuestions: SHOWN_FROM, spokenAtMost: SPOKEN_AT_MOST },
+  );
 }
 
 /** Keeps one entry for a line in a try: the first, except that "seen" replaces "not shown". */
@@ -92,6 +96,9 @@ function enter(line: Gathered | undefined, entry: Evidence) {
   if (!held) line.evidence.push(entry);
   else if (held.kind === "gone" && entry.kind === "seen") Object.assign(held, entry);
 }
+
+/** The companion speaks of three lines at most (docs/decisions.md, 2026-12-18). */
+const SPOKEN_AT_MOST = 3;
 
 /** A try adds two new lines at most, however many looks it has. */
 const MAX_NEW_A_TRY = 2;
@@ -202,9 +209,12 @@ async function main() {
           const parsed = parseFeedback(split.reply);
           step.shape = shapeOf(parsed);
           step.tries = parsed.lines.filter((line) => line.tag === "try").length;
-          step.problems = checkFeedback(split.reply, look.lines.length, earlier !== null, false).map(
-            (problem) => problem.message,
-          );
+          step.problems = checkFeedback(
+            split.reply,
+            look.lines.length,
+            earlier !== null,
+            told.some((line) => line.spoken),
+          ).map((problem) => problem.message);
           for (const again of split.noticed.again) {
             enter(list[again.index], { tryId: entry.id, kind: again.kind, what: again.what });
           }

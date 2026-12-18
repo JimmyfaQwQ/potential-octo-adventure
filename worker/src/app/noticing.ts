@@ -242,12 +242,100 @@ export function parseNoticed(answer: string, listed: number): Noticed {
 export interface ListedObservation extends KnownObservation {
   /** The entry this try already has for the line, from an earlier look at it. */
   entered: "seen" | "gone" | null;
+  /**
+   * The companion may bring this line into what it says to the student: it
+   * is one the student reads among the things noticed, seen in enough
+   * questions and not fading (docs/decisions.md, 2026-12-18).
+   */
+  spoken: boolean;
+  /**
+   * Its latest entry is "seen". Only then is "it did not happen this time"
+   * news; once that has been said, the next thing worth saying is that it
+   * showed again.
+   */
+  showedLast: boolean;
+}
+
+/** One entry of a kept line, as `listForLook` needs it. */
+export interface KeptEntry {
+  /** The question it is from. Tries at one question share it. */
+  question: string;
+  /** It is from the try that is being looked at now. */
+  thisTry: boolean;
+  kind: "seen" | "gone";
+  what: string;
+  /** When the companion last looked at that try. Unix milliseconds. */
+  at: number;
+}
+
+/** One line of what is kept about a student, with its entries, oldest first. */
+export interface KeptLine {
+  text: string;
+  entries: readonly KeptEntry[];
+  /** It has not been seen for a while (./notice-store.ts). */
+  fading: boolean;
+}
+
+/**
+ * Turns what is kept about a student into the list one look is told of. The
+ * whole list goes along, because any line can gain an entry. Which lines the
+ * companion may speak of is decided here and not by the model: those seen in
+ * `spokenFromQuestions` questions that are not fading, the `spokenAtMost`
+ * most lately seen.
+ */
+export function listForLook(
+  lines: readonly KeptLine[],
+  rules: { spokenFromQuestions: number; spokenAtMost: number },
+): ListedObservation[] {
+  const told = lines.map((line) => {
+    const seen = new Map<string, string>();
+    const gone = new Set<string>();
+    let lastSeen = 0;
+    for (const entry of line.entries) {
+      if (entry.kind === "seen") {
+        seen.set(entry.question, entry.what);
+        lastSeen = Math.max(lastSeen, entry.at);
+      } else {
+        gone.add(entry.question);
+      }
+    }
+    const latest = line.entries.reduce<KeptEntry | null>(
+      (best, entry) => (best === null || entry.at >= best.at ? entry : best),
+      null,
+    );
+    return {
+      text: line.text,
+      seen: [...seen.values()],
+      gone: gone.size,
+      entered: line.entries.find((entry) => entry.thisTry)?.kind ?? null,
+      spoken: false,
+      showedLast: latest?.kind === "seen",
+      open: seen.size >= rules.spokenFromQuestions && !line.fading,
+      lastSeen,
+    };
+  });
+  const spoken = new Set(
+    told
+      .map((line, index) => ({ index, line }))
+      .filter(({ line }) => line.open)
+      .sort((a, b) => b.line.lastSeen - a.line.lastSeen)
+      .slice(0, rules.spokenAtMost)
+      .map(({ index }) => index),
+  );
+  return told.map(({ open: _open, lastSeen: _lastSeen, ...line }, index) => ({
+    ...line,
+    spoken: spoken.has(index),
+  }));
 }
 
 /** How the list opens in a look's request. The fake model knows it by this. */
 export const LOOK_LIST_OPENING = "Your list about this student";
 
-/** Writes the list out for a look, the way companion/instructions.md ("Your list") expects it. */
+/** How a line the companion may speak of is marked, and how one whose latest entry is "seen". companion/list.md quotes both. */
+export const SPOKEN_MARK = "You can speak of this one.";
+export const SHOWED_LAST_MARK = "It showed the last time it had its chance.";
+
+/** Writes the list out for a look, the way companion/list.md expects it. */
 export function describeLookList(list: readonly ListedObservation[]): string {
   if (list.length === 0) {
     return `${LOOK_LIST_OPENING} is empty: you have noticed nothing about them yet.`;
@@ -262,7 +350,10 @@ export function describeLookList(list: readonly ListedObservation[]): string {
       observation.entered === null
         ? ""
         : ` This try is entered as ${observation.entered === "seen" ? "seen" : "not shown"}.`;
-    return `${index + 1}. ${observation.text}${seen}${gone}${entered}`;
+    const spoken = !observation.spoken
+      ? ""
+      : ` ${SPOKEN_MARK}${observation.showedLast ? ` ${SHOWED_LAST_MARK}` : ""}`;
+    return `${index + 1}. ${observation.text}${seen}${gone}${entered}${spoken}`;
   });
   return [`${LOOK_LIST_OPENING}, as it stands:`, ...lines].join("\n");
 }

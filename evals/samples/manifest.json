@@ -456,10 +456,13 @@
         "pages": ["incline-slip-plain.png"],
         "reply": "good: Your energy balance is the right approach because the work against friction accounts for the difference between the energy lost and the kinetic energy gained.\ntry: check the 85 in your mgh line: the question gives the height in centimetres, but mgh needs metres here. Once you’ve converted it, use your last line to finish."
       },
-      "known": [
+      "list": [
         {
           "text": "Units tend to slip when the numbers go in.",
-          "here": "the 85 went in as centimetres"
+          "seen": ["the 85 went in as centimetres", "the mass went in as 250 grams"],
+          "gone": 0,
+          "spoken": true,
+          "showedLast": true
         }
       ],
       "about": "The same two tries as incline-again-fixed, and the companion has noticed that units slip. The new try turns the height into metres first, so the reply can say that it did not happen this time. Not real handwriting."
@@ -476,10 +479,13 @@
         "pages": ["incline-slip-plain.png"],
         "reply": "good: Your energy balance is the right approach because the work against friction accounts for the difference between the energy lost and the kinetic energy gained.\ntry: check the 85 in your mgh line: the question gives the height in centimetres, but mgh needs metres here. Once you’ve converted it, use your last line to finish."
       },
-      "known": [
+      "list": [
         {
           "text": "Units tend to slip when the numbers go in.",
-          "here": "the 85 went in as centimetres"
+          "seen": ["the 85 went in as centimetres", "the mass went in as 250 grams"],
+          "gone": 0,
+          "spoken": true,
+          "showedLast": true
         }
       ],
       "about": "A new try with the height as 85 again, and the companion has noticed that units slip. The try line points at it; nothing more is said about the student. Not real handwriting."
@@ -496,10 +502,16 @@
         "pages": ["incline-off-track-plain.png"],
         "reply": "good: You've converted the height to metres correctly, so it's ready to use in an energy balance.\ntry (a): that 0.85 m is the vertical height, not the distance along the slope that your motion equation needs; try comparing gravitational energy lost with kinetic energy gained.\ntry (a): F = ma gives the resultant force, not friction alone; check how the energy difference can give work directly instead."
       },
-      "known": [
+      "list": [
         {
           "text": "You sometimes use constant-acceleration equations where they do not apply.",
-          "here": "v² = u² + 2as was used with the height as the distance"
+          "seen": [
+            "v² = u² + 2as was used with the height as the distance",
+            "a motion equation was used while air resistance was growing"
+          ],
+          "gone": 0,
+          "spoken": true,
+          "showedLast": true
         }
       ],
       "about": "A sound new try by the energy balance. The earlier try went by a motion equation along the slope, which the companion has noticed in other questions too. Not real handwriting."
@@ -516,14 +528,23 @@
         "pages": ["car-power-of-ten-plain.png"],
         "reply": "good: Your energy method fits: the car starts from rest, so the work done by the resultant force gives its final kinetic energy.\ntry: check how you wrote the work in standard form: the 5 should be an exponent on a power of ten, not a multiplier.\ntry: add a unit to your final speed so it’s clear what the 17 measures."
       },
-      "known": [
+      "list": [
         {
           "text": "Powers of ten can slip when you write numbers in standard form.",
-          "here": "10⁵ was written as 5"
+          "seen": ["10⁵ was written as 5", "10⁻³ was left out of a current in milliamps"],
+          "gone": 0,
+          "spoken": true,
+          "showedLast": true
         },
         {
           "text": "You sometimes leave the unit off your final answer.",
-          "here": "the speed was written as 17 with no unit"
+          "seen": [
+            "the speed was written as 17 with no unit",
+            "the energy was written as 432000 with no unit"
+          ],
+          "gone": 0,
+          "spoken": true,
+          "showedLast": true
         }
       ],
       "about": "A sound new try. The earlier try wrote the power of ten as '× 5' and left the unit off the speed, and the companion has noticed both in other questions. The reply has room for one line about the student. Not real handwriting."
