@@ -106,6 +106,7 @@ export async function buildReport(run: RunFile, setDir: string): Promise<string>
       <div id="earlier-pages"></div>
       <pre class="meta" id="earlier-reply"></pre>
     </div>
+    <pre class="meta" id="known" hidden></pre>
   </div>
   <div>
     <p class="meta" id="item-line"></p>
@@ -183,6 +184,8 @@ function renderReply(answer) {
       lines.push({ tag: "desk", text: match[1] });
     } else if ((match = /^last_time:\\s*(.*)$/.exec(line))) {
       lines.push({ tag: "last_time", text: match[1] });
+    } else if ((match = /^about_you:\\s*(.*)$/.exec(line))) {
+      lines.push({ tag: "about_you", text: match[1] });
     } else if ((match = /^(good|complete|more|unclear|empty|answer_only|off_subject):\\s*(.*)$/.exec(line))) {
       lines.push({ tag: match[1], text: match[2] });
     } else if (line === "safety:") {
@@ -208,6 +211,9 @@ function renderReply(answer) {
     } else if (line.tag === "last_time") {
       box.append(text("p", line.text));
       box.append(text("p", "↑ 和上一次比的那一句，在圆点旁", "note"));
+    } else if (line.tag === "about_you") {
+      box.append(text("p", line.text));
+      box.append(text("p", "↑ 讲伴侣对这个学生的观察的那一句，后面跟着 What I know about you", "note"));
     } else if (line.tag === "desk") {
       box.append(text("p", "书桌上那一行：To look at: " + line.text, "note"));
     } else if (line.tag === "safety") {
@@ -294,6 +300,10 @@ function show() {
       ? "伴侣上次对它说的：\\n" + item.earlier.reply
       : "伴侣没看过上一次的作答。";
   }
+  // What the companion has noticed about the student, as the request held it.
+  $("known").hidden = !item.known;
+  $("known").textContent = item.known ? "伴侣对这个学生的观察，随请求发给了模型：\\n" + item.known.map((line) =>
+    "- " + line.text + "（这道题上一次：" + line.here + "）").join("\\n") : "";
   $("raw").textContent = result.error ? "调用失败：" + result.error : result.answer;
   renderWorking(item, renderReply(result.error ? "" : result.answer));
 

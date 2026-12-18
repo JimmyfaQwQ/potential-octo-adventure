@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { comparisonOf, directionsOf } from "worker/src/app/feedback-format";
+import { aboutYouOf, comparisonOf, directionsOf } from "worker/src/app/feedback-format";
 import { api } from "../api";
 import { liftClearOfCard, type ScreenBox } from "../canvas/notes";
 import { PRODUCT_NAME } from "../config";
@@ -9,7 +9,7 @@ import { readAnswer } from "../look";
 import "./Companion.css";
 import { IssueNumber } from "./IssueNumber";
 import type { LookSource } from "./look-source";
-import { useLeave } from "./ProfileAsk";
+import { LeaveLink, useLeave } from "./ProfileAsk";
 import { SchemeAsk } from "./SchemeLine";
 import {
   EndAttempt,
@@ -669,6 +669,8 @@ export function Companion({
     const directions = directionsOf(lines);
     // Board: PracticeRedoFeedback. On a new try, what the companion says of the try before it comes first, beside its dot.
     const compared = comparisonOf(lines);
+    // Board: PracticeRedoFeedback. What this try says about something the companion has noticed in the student.
+    const aboutYou = aboutYouOf(lines);
     const short = cardSize === "short";
     return (
       <>
@@ -730,6 +732,11 @@ export function Companion({
             ),
           )}
           {text("more") !== "" && <p className="companion-sentence">{text("more")}</p>}
+          {aboutYou && (
+            <p className="companion-about-you">
+              {aboutYou} <LeaveLink to="/you">{fromBoards.again.whatIKnow}</LeaveLink>
+            </p>
+          )}
           <div className="companion-actions">
             {backButton}
             {lookAgain}

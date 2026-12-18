@@ -138,6 +138,7 @@ async function main() {
             reply: item.earlier.reply ?? null,
           }
         : null,
+      item.known ?? null,
     );
 
     for (let run = 1; run <= runs; run++) {
@@ -180,6 +181,7 @@ async function main() {
           result.answer,
           photos.length > 0 ? { photos: photos.length } : item.printedLines,
           item.earlier !== undefined,
+          item.known !== undefined,
         );
       } catch (error) {
         result.error = error instanceof Error ? error.message : String(error);

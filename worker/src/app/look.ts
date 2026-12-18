@@ -70,6 +70,22 @@ export interface LookEarlier {
   reply: string | null;
 }
 
+/**
+ * What the companion has noticed about the student that this question was
+ * part of (migrations/0014_noticing.sql; board: PracticeRedoFeedback, "Units
+ * used to go wrong for you. Not lately."). It goes along on a new try at the
+ * question, so that the companion can say how the try bears on it.
+ */
+export interface LookKnown {
+  /** The observation, as the student reads it on "What I know about you". */
+  text: string;
+  /** What showed it in an earlier try at this question. */
+  here: string;
+}
+
+/** How the part of a request about what is known of the student opens. The fake model knows it by this. */
+export const KNOWN_OPENING = "What you have noticed about this student";
+
 /** How the part of a request about an earlier try opens. The fake model knows a new try by it. */
 export const EARLIER_OPENING = "The student has tried this question before, ";
 
@@ -172,7 +188,8 @@ function describeScheme(scheme: readonly SchemePart[]): string {
  * when the student has brought the question's mark scheme and its marking
  * points have been read (docs/spec.md, "反馈": "学生附了评分标准时，伴侣对照它来看
  * 思路是否完整"); `earlier` when this is a new try and the try before it has
- * something to show.
+ * something to show; `known` when the companion has noticed something about
+ * the student that an earlier try at this question showed.
  */
 export function lookRequest(
   instructions: string,
@@ -182,6 +199,7 @@ export function lookRequest(
   parts?: LookParts | null,
   scheme?: readonly SchemePart[] | null,
   earlier?: LookEarlier | null,
+  known?: readonly LookKnown[] | null,
 ): ModelRequest {
   const content: ModelPart[] = [
     { type: "text", text: "The question:" },
@@ -239,6 +257,15 @@ export function lookRequest(
       text: earlier.reply
         ? `Your last reply to the earlier try was:\n${sentencesOf(earlier.reply)}`
         : "You were not shown the earlier try.",
+    });
+  }
+  if (known && known.length > 0) {
+    content.push({
+      type: "text",
+      text: [
+        `${KNOWN_OPENING}, in this question among others. The student can read these lines:`,
+        ...known.map((line) => `- ${line.text} In an earlier try at this question: ${line.here}.`),
+      ].join("\n"),
     });
   }
   return { system: instructions, content, maxOutputTokens: LOOK_MAX_OUTPUT_TOKENS };

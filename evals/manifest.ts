@@ -61,6 +61,12 @@ export interface ManifestItem {
    * what the companion last said about it, left out when it never looked.
    */
   earlier?: { when: string; pages: string[]; reply?: string };
+  /**
+   * For a new try: what the companion has noticed about the student that an
+   * earlier try at this question showed, as the website would send it
+   * (worker/src/app/look.ts, `LookKnown`).
+   */
+  known?: { text: string; here: string }[];
   /** What a reviewer should know about the page. Never sent to the model. */
   about?: string;
 }

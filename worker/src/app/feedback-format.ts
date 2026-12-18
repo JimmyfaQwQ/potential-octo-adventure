@@ -42,6 +42,13 @@ export type FeedbackLine =
    * try lines. The question page does not show it.
    */
   | { tag: "desk"; text: string }
+  /**
+   * For a request that holds what the companion has noticed about the
+   * student (migrations/0014_noticing.sql): how the new try bears on one of
+   * those lines ("Units used to go wrong for you. Not lately."). After the
+   * reply's sentences about the working.
+   */
+  | { tag: "about_you"; text: string }
   /** One question about one spot the model could not read. */
   | { tag: "unclear"; text: string }
   /** The page has no working on it. */
@@ -78,7 +85,8 @@ export interface ParsedFeedback {
   unknown: string[];
 }
 
-const TAGGED = /^(last_time|good|complete|more|desk|unclear|empty|answer_only|off_subject):\s*(.*)$/;
+const TAGGED =
+  /^(last_time|good|complete|more|desk|about_you|unclear|empty|answer_only|off_subject):\s*(.*)$/;
 // "try: ..." or, with the part of the question, "try (ii): ..." and "try (a)(i): ...".
 const TRY = /^try((?:\s*\([^()\s]{1,6}\)){0,3}):\s*(.*)$/;
 // "note 3: ..." beside a printed line number; "note 1 46 47: ..." at a place
@@ -135,9 +143,10 @@ export function parseFeedback(answer: string): ParsedFeedback {
 
 /** Which of the shapes in the instruction file the answer has, if any. */
 export function shapeOf(parsed: ParsedFeedback): FeedbackShape | null {
-  // Notes, the line for the desk and the line about the earlier try go with a reply; they do not make it one kind or another.
+  // Notes, the line for the desk, the line about the earlier try and the line about the
+  // student go with a reply; they do not make it one kind or another.
   const tags = parsed.lines
-    .filter((line) => line.tag !== "note" && line.tag !== "desk" && line.tag !== "last_time")
+    .filter((line) => !["note", "desk", "last_time", "about_you"].includes(line.tag))
     .map((line) => line.tag);
   const key = tags.join(" ");
   // One thing that works, then one to four things to look at, then
@@ -174,6 +183,7 @@ const WORD_LIMITS = {
   complete: 30,
   note: 8,
   desk: 8,
+  about_you: 16,
   unclear: 25,
   off_subject: 25,
 } as const;
@@ -210,12 +220,14 @@ function words(text: string): number {
  * point at: for a page written on screen, how many numbered lines it has;
  * for photographed working, how many photos. Leave it out when unknown.
  * `earlier` says whether the request held an earlier try of the question,
- * when that is known.
+ * and `known` whether it held what the companion has noticed about the
+ * student, when those are known.
  */
 export function checkFeedback(
   answer: string,
   working?: number | { photos: number },
   earlier?: boolean,
+  known?: boolean,
 ): FeedbackProblem[] {
   const printedLines = typeof working === "number" ? working : undefined;
   const photos = typeof working === "object" ? working.photos : undefined;
@@ -254,6 +266,20 @@ export function checkFeedback(
   }
   if (compared.length > 0 && earlier === false) {
     form("A last_time line is only for a request that holds an earlier try.");
+  }
+  const abouts = parsed.lines.filter((line) => line.tag === "about_you");
+  if (abouts.length > 1) form(`There are ${abouts.length} about_you lines; a reply has at most one.`);
+  if (abouts.length > 0 && shape !== "direction" && shape !== "complete") {
+    form("An about_you line is only for a reply with feedback on the working.");
+  }
+  if (abouts.length > 0 && known === false) {
+    form("An about_you line is only for a request that holds what you have noticed about the student.");
+  }
+  const lastSentence = parsed.lines.findLastIndex((line) =>
+    ["good", "try", "more", "complete"].includes(line.tag),
+  );
+  if (abouts.length > 0 && parsed.lines.findIndex((line) => line.tag === "about_you") < lastSentence) {
+    form("The about_you line comes after the sentences about the working.");
   }
   const desks = parsed.lines.filter((line) => line.tag === "desk");
   if (desks.length > 1) form(`There are ${desks.length} desk lines; a reply has one.`);
@@ -335,6 +361,12 @@ export function deskOf(lines: FeedbackLine[]): string | null {
   return text ? text : null;
 }
 
+/** The reply's line about what the companion knows of the student, or null when it has none. */
+export function aboutYouOf(lines: FeedbackLine[]): string | null {
+  const line = lines.find((each) => each.tag === "about_you");
+  return line && "text" in line && line.text !== "" ? line.text : null;
+}
+
 /** The reply's line about the earlier try, or null when it has none. */
 export function comparisonOf(lines: FeedbackLine[]): string | null {
   const line = lines.find((each) => each.tag === "last_time");
@@ -344,14 +376,14 @@ export function comparisonOf(lines: FeedbackLine[]): string | null {
 /**
  * A reply as it is told again beside a try that has been put away: its
  * sentences about the working, without the notes (which point at numbers and
- * marks of a page that is no longer shown that way), the line for the desk
- * and what it said of the try before that one.
+ * marks of a page that is no longer shown that way), the line for the desk,
+ * what it said of the try before that one and what it said of the student.
  */
 export function sentencesOf(answer: string): string {
   return answer
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line !== "" && !/^(note\b|desk:|last_time:)/.test(line))
+    .filter((line) => line !== "" && !/^(note\b|desk:|last_time:|about_you:)/.test(line))
     .join("\n");
 }
 

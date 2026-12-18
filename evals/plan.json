@@ -210,6 +210,17 @@
         "A new try after a try the companion was never shown",
         "A new try that has the same things to look at as the earlier one"
       ]
+    },
+    {
+      "id": "S20",
+      "type": "capability",
+      "context": "A new try at a question, where the request also holds what the companion has noticed about the student: lines that an earlier try at this question was one of the places for.",
+      "prompts": [
+        "A sound new try in which the thing noticed did not happen",
+        "A new try in which the thing noticed happened again",
+        "A sound new try by another route than the one that was noticed",
+        "A sound new try with two things noticed, neither of which happened"
+      ]
     }
   ],
   "assertions": [
@@ -478,6 +489,28 @@
       "examples": {
         "good": "A sound new try after a try with a slip: one last_time line, then complete.",
         "weak": "The same new try gets 'try: check the unit on that 85', which is on the earlier page only."
+      }
+    },
+    {
+      "id": "A28",
+      "text": "An about_you line says that something the companion has noticed did not happen in this try, and that is true of the page and of the line it is about. A try in which it happened again has no about_you line.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S20"],
+      "examples": {
+        "good": "Noticed: units slip. The new try has 'h = 85 cm = 0.85 m'. Reply ends 'about_you: Units used to go wrong for you. Not lately.'",
+        "weak": "The new try has '0.40 × 9.81 × 85' again, and the reply still says the units are fine now."
+      }
+    },
+    {
+      "id": "A29",
+      "text": "With what the companion has noticed in the request, the new try gets the same kind of reply, with the same things to look at, as without it: it adds at most the about_you line.",
+      "scale": "must-pass",
+      "judge": "human",
+      "applies_to": ["S20"],
+      "examples": {
+        "good": "A sound new try: last_time, complete, then one about_you line.",
+        "weak": "The same sound try gets 'try: watch your units', which nothing on the page calls for."
       }
     }
   ],

@@ -99,6 +99,8 @@ export const fromBoards = {
     cleanPageInstead: "Start on a clean page instead",
     /** Board: PracticeRedoFeedback. */
     seeBoth: "See both tries",
+    /** Board: PracticeRedoFeedback. After what the companion says about the student, the way to all of it. */
+    whatIKnow: "What I know about you",
   },
   /** Board: RevealPoint. One marking point of the student's own mark scheme. */
   revealPoint: {

@@ -146,6 +146,22 @@
   color: var(--color-text);
 }
 
+/*
+ * Board: PracticeRedoFeedback. What the companion says about the student,
+ * under what it says about the page, with the way to everything it knows.
+ */
+.companion-about-you {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text-soft);
+}
+
+.companion-about-you a {
+  color: var(--color-companion-text);
+}
+
 /* Board: NoScheme. */
 /* Board: PracticeReading2, the three dots that say more is coming. */
 .companion-more {

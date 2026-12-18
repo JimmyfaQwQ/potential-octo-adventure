@@ -3,6 +3,7 @@ import instructions from "../../companion/instructions.md?raw";
 import { FAKE_SCRIPTS, fakeAboutPhotos } from "../src/adapters/model/fake";
 import {
   ANSWER_ONLY_REPLY,
+  aboutYouOf,
   checkFeedback,
   comparisonOf,
   deskOf,
@@ -323,5 +324,55 @@ describe("the line about an earlier try", () => {
     expect(sentencesOf(`${reply}\ndesk: nothing`)).toBe(
       "complete: Nothing I'd change. The balance has both energies in joules.",
     );
+  });
+});
+
+describe("the line about the student", () => {
+  const reply = [
+    "last_time: On Tuesday the 85 went in as centimetres. This time you turned it into metres first.",
+    "complete: Nothing I'd change. The balance has both energies in joules.",
+    "note 4: clear all the way down",
+    "about_you: Units used to go wrong for you. Not lately.",
+  ].join("\n");
+
+  it("goes with a reply without changing which kind it is", () => {
+    const parsed = parseFeedback(reply);
+    expect(parsed.unknown).toEqual([]);
+    expect(shapeOf(parsed)).toBe("complete");
+    expect(aboutYouOf(parsed.lines)).toBe("Units used to go wrong for you. Not lately.");
+    expect(checkFeedback(reply, 4, true, true)).toEqual([]);
+    expect(aboutYouOf(parseFeedback("complete: Nothing I'd change.").lines)).toBeNull();
+  });
+
+  it("comes after the sentences about the working, and before the line for the desk", () => {
+    const direction = [
+      "good: The balance is the right way in.",
+      "try: check the unit on that 85.",
+      "note 1: what unit is this?",
+      "about_you: You reach for energy first, and it fits here.",
+      "desk: the unit on the height",
+    ].join("\n");
+    expect(shapeOf(parseFeedback(direction))).toBe("direction");
+    expect(checkFeedback(direction, 4, false, true)).toEqual([]);
+  });
+
+  it("is there once, with feedback, after it, and only when the request held what is known", () => {
+    const messages = (answer: string, known?: boolean) =>
+      checkFeedback(answer, 4, true, known).map((problem) => problem.message);
+    const [compared, complete, note, about] = reply.split("\n") as [string, string, string, string];
+    expect(messages(`${compared}\n${about}\n${complete}\n${note}`)).toContain(
+      "The about_you line comes after the sentences about the working.",
+    );
+    expect(messages(`${reply}\n${about}`)[0]).toContain("at most one");
+    expect(messages(`unclear: Is that a 3 or an 8?\n${about}`)).toContain(
+      "An about_you line is only for a reply with feedback on the working.",
+    );
+    expect(messages(reply, false)).toContain(
+      "An about_you line is only for a request that holds what you have noticed about the student.",
+    );
+  });
+
+  it("is left out when a reply is told again beside a try that is put away", () => {
+    expect(sentencesOf(reply)).toBe("complete: Nothing I'd change. The balance has both energies in joules.");
   });
 });

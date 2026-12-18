@@ -1,4 +1,4 @@
-import { EARLIER_OPENING, PHOTOGRAPHED } from "../../app/look";
+import { EARLIER_OPENING, KNOWN_OPENING, PHOTOGRAPHED } from "../../app/look";
 import { LIST_OPENING } from "../../app/noticing";
 import { TURN_OPENING } from "../../app/turn";
 import type { Model, ModelEvent } from "../../ports";
@@ -165,6 +165,13 @@ export function fakeNoticed(words: string): string {
   return line ? `gone ${line}: the height went in as metres` : "nothing:";
 }
 
+/**
+ * What the fake model says about the student when the request holds what
+ * the companion has noticed and it would change nothing on the page: the
+ * sentence on the PracticeRedoFeedback board.
+ */
+export const FAKE_ABOUT_YOU = "about_you: Units used to go wrong for you. Not lately.";
+
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
 export function isFakeScript(name: string): name is FakeScript {
@@ -205,8 +212,16 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
         if (part.type !== "text" || at < 0) return [];
         return [part.text.slice(at + EARLIER_OPENING.length).split(".")[0] ?? ""];
       })[0];
+      // What the companion has noticed about the student came along, and nothing on the page needs changing.
+      const known =
+        script === "complete" &&
+        request.content.some((part) => part.type === "text" && part.text.startsWith(KNOWN_OPENING));
       const look = (lines: readonly string[]) =>
-        (earlier === undefined ? lines : [fakeComparison(earlier), ...lines]).join("\n");
+        [
+          ...(earlier === undefined ? [] : [fakeComparison(earlier)]),
+          ...lines,
+          ...(known ? [FAKE_ABOUT_YOU] : []),
+        ].join("\n");
       const reply = noticing
         ? fakeNoticed(first.text)
         : turning

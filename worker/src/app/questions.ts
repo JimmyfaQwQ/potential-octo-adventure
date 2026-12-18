@@ -10,12 +10,13 @@ import {
   type LookBeforePhotos,
   type LookEarlier,
   type LookEvent,
+  type LookKnown,
   lookRequest,
   readEarlierReply,
   readLookBefore,
 } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
-import { keepLook } from "./notice-store";
+import { keepLook, shownOf, storedOf } from "./notice-store";
 import { type QuestionPart, readLabel } from "./parts";
 import {
   schemeKeysOf,
@@ -72,6 +73,9 @@ export function storedParts(json: string | null): QuestionPart[] | null {
 
 /** How long a direction kept for the desk may be: its row shows one line of it. */
 const TO_LOOK_AT_MAX = 200;
+
+/** How many lines of what the companion has noticed about the student go along with one look. */
+const MAX_KNOWN = 3;
 
 /** The try the browser saw as the current one when the student started on a clean page. */
 const tryRequest = z.object({ after: z.number().int().min(1) });
@@ -578,6 +582,25 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           }
         }
 
+        // What the companion has noticed about the student that an earlier
+        // try at this question showed (board: PracticeRedoFeedback): on a
+        // new try, until it has said how the try bears on it. Only lines
+        // the student can read on "What I know about you" go along.
+        let known: LookKnown[] | null = null;
+        const onTry = rows[0]?.try_number ?? 1;
+        if (c.var.user.remembers === true && onTry > 1 && !(before && /^about_you:/m.test(before.answer))) {
+          const shown = shownOf(await storedOf(db, c.var.user.userId), config.noticing, now());
+          known = shown
+            .flatMap((observation) => {
+              const here = observation.evidence.findLast(
+                (entry) =>
+                  entry.questionId === c.req.param("id") && entry.kind === "seen" && entry.try < onTry,
+              );
+              return here ? [{ text: observation.text, here: here.what }] : [];
+            })
+            .slice(0, MAX_KNOWN);
+        }
+
         const events = entry.stream(c.var.user, {
           purpose: "look",
           prepared: false,
@@ -592,6 +615,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
             { parts, current },
             scheme,
             earlier,
+            known,
           ),
           // The student pressing Cancel closes the request, which stops the model.
           signal: c.req.raw.signal,

@@ -312,3 +312,20 @@ describe("telling the companion the question's mark scheme", () => {
     }
   });
 });
+
+describe("what a look is told about the student", () => {
+  const image = { mediaType: "image/png" as const, data: page };
+
+  it("ends the request with what the companion has noticed, when there is any", () => {
+    const request = lookRequest("the instructions", image, image, null, null, null, null, [
+      { text: "Units tend to slip when the numbers go in.", here: "the 85 went in as centimetres" },
+    ]);
+    const last = request.content.at(-1);
+    expect(last?.type === "text" ? last.text : "").toBe(
+      "What you have noticed about this student, in this question among others. The student can read these lines:\n" +
+        "- Units tend to slip when the numbers go in. In an earlier try at this question: the 85 went in as centimetres.",
+    );
+    const without = lookRequest("the instructions", image, image, null, null, null, null, []);
+    expect(without.content).toHaveLength(4);
+  });
+});

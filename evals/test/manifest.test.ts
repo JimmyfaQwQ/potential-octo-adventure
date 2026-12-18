@@ -39,6 +39,10 @@ describe("the sample test set", () => {
       "car-again-right",
       "car-again-same",
       "car-again-parts",
+      "incline-known-gone",
+      "incline-known-again",
+      "incline-known-route",
+      "car-known-two",
     ]);
     for (const item of manifest.items) {
       expect(existsSync(join(samples, item.question)), item.question).toBe(true);

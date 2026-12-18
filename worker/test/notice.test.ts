@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { FAKE_OBSERVATION, fakeNoticed } from "../src/adapters/model/fake";
+import { FAKE_ABOUT_YOU, FAKE_OBSERVATION, fakeNoticed } from "../src/adapters/model/fake";
 import { dayWords } from "../src/app/notice";
 import { testEnv } from "./env";
 import { emptyDatabase, setupApp } from "./helpers";
@@ -334,5 +334,71 @@ describe("the day of a try, in words", () => {
     expect(dayWords(instant, "Europe/Dublin")).toBe("3 November");
     expect(dayWords(instant, "Asia/Tokyo")).toBe("4 November");
     expect(dayWords(instant, "Nowhere/Nothing")).toBe("3 November");
+  });
+});
+
+describe("a new try, with what the companion has noticed", () => {
+  /** The words of a look's answer, as they were streamed. */
+  const said = async (t: App, cookie: string, id: string) => {
+    const response = await t.request(`/questions/${id}/look`, {
+      method: "POST",
+      headers: { Cookie: cookie },
+      body: page,
+    });
+    return (await response.text())
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { type: string; text?: string })
+      .map((event) => event.text ?? "")
+      .join("");
+  };
+
+  /** Starts a new try at a question that is done. */
+  const again = async (t: App, cookie: string, id: string) =>
+    send(t, cookie, "POST", `/questions/${id}/tries`, { after: 1 });
+
+  it("lets the companion say that a thing it has noticed did not happen this time", async () => {
+    const t = setupApp();
+    const cookie = await t.signIn("ada@example.com");
+    await remember(t, cookie, true);
+    const id = await slipped(t, cookie);
+    t.advance(1000);
+    await slipped(t, cookie);
+
+    const right = setupApp({ MODEL: "fake:complete" });
+    right.advance(2000);
+    await again(right, cookie, id);
+    expect(await said(right, cookie, id)).toContain(FAKE_ABOUT_YOU);
+  });
+
+  it("says nothing about the student on a first try, or of a line seen in one question only", async () => {
+    const t = setupApp();
+    const cookie = await t.signIn("ada@example.com");
+    await remember(t, cookie, true);
+    const id = await slipped(t, cookie);
+
+    const right = setupApp({ MODEL: "fake:complete" });
+    right.advance(2000);
+    // A first try at another question: what is known did not come from it.
+    const other = await bring(right, cookie);
+    expect(await said(right, cookie, other)).not.toContain("about_you:");
+    // A new try at the question, while its line has been seen in this one question only.
+    await again(right, cookie, id);
+    expect(await said(right, cookie, id)).not.toContain("about_you:");
+  });
+
+  it("says nothing about the student when they have not asked it to remember", async () => {
+    const t = setupApp();
+    const cookie = await t.signIn("ada@example.com");
+    await remember(t, cookie, true);
+    const id = await slipped(t, cookie);
+    t.advance(1000);
+    await slipped(t, cookie);
+    await remember(t, cookie, false);
+
+    const right = setupApp({ MODEL: "fake:complete" });
+    right.advance(2000);
+    await again(right, cookie, id);
+    expect(await said(right, cookie, id)).not.toContain("about_you:");
   });
 });
