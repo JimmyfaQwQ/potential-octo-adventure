@@ -211,6 +211,14 @@ npm run eval:noticing -- --model "openai:<model id>" --runs 2
 
 一条观察在两道题里见到才会显示给学生，对照页上标着每条会不会显示。句子说的是不是那个习惯要人读。
 
+第七步把记观察这件事放进了 Show my working 那一次调用：请求的末尾带着编了号的清单，伴侣在回答的末尾写这一页给清单添了什么（`companion/list.md`、`worker/src/app/noticing.ts`）。量它用的是同一批学生和同一套计分：
+
+```bash
+npm run eval:inlook -- --model "openai:<model id>" --runs 2
+```
+
+它按顺序把每个学生的每次看照产品的样子发给伴侣，清单从一次看带到下一次，最后和埋的习惯对上，并把每次对学生说的话和 `looks.json` 里同一页不带清单时的回应比形态和处数。
+
 ## 对照页
 
 每一页显示题目、作答、模型的回答、程序的格式检查结果，下面由你判断两件事：

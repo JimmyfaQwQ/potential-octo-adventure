@@ -1,5 +1,6 @@
 import type { ModelPart, ModelRequest } from "../ports";
 import { parseFeedback, sentencesOf, shapeOf } from "./feedback-format";
+import { describeLookList, type ListedObservation } from "./noticing";
 import type { QuestionPart } from "./parts";
 import type { SchemePart } from "./scheme";
 
@@ -81,6 +82,18 @@ export interface LookKnown {
   text: string;
   /** What showed it in an earlier try at this question. */
   here: string;
+}
+
+/**
+ * The companion's list about a student who asked it to remember how they
+ * work (./noticing.ts; docs/milestones.md, step seven). `instructions` is
+ * companion/list.md, whole: how to keep the list. It follows the instruction
+ * file only in a request that carries a list, so a student who did not ask
+ * to be remembered gets the companion exactly as it is without one.
+ */
+export interface LookList {
+  instructions: string;
+  lines: readonly ListedObservation[];
 }
 
 /** How the part of a request about what is known of the student opens. The fake model knows it by this. */
@@ -189,7 +202,9 @@ function describeScheme(scheme: readonly SchemePart[]): string {
  * points have been read (docs/spec.md, "反馈": "学生附了评分标准时，伴侣对照它来看
  * 思路是否完整"); `earlier` when this is a new try and the try before it has
  * something to show; `known` when the companion has noticed something about
- * the student that an earlier try at this question showed.
+ * the student that an earlier try at this question showed; `list` when the
+ * student asked the companion to remember how they work: its whole list, so
+ * that it can say what this working adds (./noticing.ts).
  */
 export function lookRequest(
   instructions: string,
@@ -200,6 +215,7 @@ export function lookRequest(
   scheme?: readonly SchemePart[] | null,
   earlier?: LookEarlier | null,
   known?: readonly LookKnown[] | null,
+  list?: LookList | null,
 ): ModelRequest {
   const content: ModelPart[] = [
     { type: "text", text: "The question:" },
@@ -268,7 +284,11 @@ export function lookRequest(
       ].join("\n"),
     });
   }
-  return { system: instructions, content, maxOutputTokens: LOOK_MAX_OUTPUT_TOKENS };
+  // The list comes last and is there, empty or not, for every student who
+  // asked the companion to remember: an empty list is where it starts.
+  if (list) content.push({ type: "text", text: describeLookList(list.lines) });
+  const system = list ? `${instructions.trimEnd()}\n\n${list.instructions}` : instructions;
+  return { system, content, maxOutputTokens: LOOK_MAX_OUTPUT_TOKENS };
 }
 
 /**

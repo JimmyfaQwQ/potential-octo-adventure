@@ -168,6 +168,8 @@ const MAX_WHAT = 140;
 const MAX_FRESH = 2;
 
 const clean = (words: string, limit: number) => words.trim().replace(/\s+/g, " ").slice(0, limit);
+/** What showed a thing is quoted inside a sentence of the list, so it is kept without its full stop. */
+const cleanWhat = (words: string) => clean(words, MAX_WHAT).replace(/[.\s]+$/, "");
 
 /**
  * Reads the model's reply against a list of `listed` lines. A line that
@@ -190,7 +192,7 @@ export function parseNoticed(answer: string, listed: number): Noticed {
     const here = /^here:\s*(.+)$/.exec(line);
     if (here && pending !== null) {
       if (noticed.fresh.length < MAX_FRESH) {
-        noticed.fresh.push({ text: pending, what: clean(here[1] as string, MAX_WHAT) });
+        noticed.fresh.push({ text: pending, what: cleanWhat(here[1] as string) });
       } else {
         noticed.unknown.push(`new: ${pending}`);
       }
@@ -207,7 +209,7 @@ export function parseNoticed(answer: string, listed: number): Noticed {
         noticed.again.push({
           index,
           kind: again[1] as "seen" | "gone",
-          what: clean(again[3] as string, MAX_WHAT),
+          what: cleanWhat(again[3] as string),
         });
       } else {
         noticed.unknown.push(line);
@@ -226,4 +228,58 @@ export function parseNoticed(answer: string, listed: number): Noticed {
   }
   dropPending();
   return noticed;
+}
+
+/**
+ * The list inside a look (docs/milestones.md, step seven; docs/decisions.md,
+ * "伴侣对学生的了解": the observations are kept in the Show my working call
+ * itself). The companion is shown its list with the working, and ends its
+ * reply with what the working adds, in the same lines as above. It sees the
+ * page, so its evidence is the page and not its own words about it.
+ */
+
+/** One line of the list as a look is told of it. */
+export interface ListedObservation extends KnownObservation {
+  /** The entry this try already has for the line, from an earlier look at it. */
+  entered: "seen" | "gone" | null;
+}
+
+/** How the list opens in a look's request. The fake model knows it by this. */
+export const LOOK_LIST_OPENING = "Your list about this student";
+
+/** Writes the list out for a look, the way companion/instructions.md ("Your list") expects it. */
+export function describeLookList(list: readonly ListedObservation[]): string {
+  if (list.length === 0) {
+    return `${LOOK_LIST_OPENING} is empty: you have noticed nothing about them yet.`;
+  }
+  const count = (questions: number) => (questions === 1 ? "1 question" : `${questions} questions`);
+  const lines = list.map((observation, index) => {
+    const shown = observation.seen.slice(-SEEN_SHOWN).join("; ");
+    const seen = observation.seen.length === 0 ? "" : ` Seen in ${count(observation.seen.length)}: ${shown}.`;
+    const gone =
+      observation.gone === 0 ? "" : ` Had its chance and did not show in ${count(observation.gone)}.`;
+    const entered =
+      observation.entered === null
+        ? ""
+        : ` This try is entered as ${observation.entered === "seen" ? "seen" : "not shown"}.`;
+    return `${index + 1}. ${observation.text}${seen}${gone}${entered}`;
+  });
+  return [`${LOOK_LIST_OPENING}, as it stands:`, ...lines].join("\n");
+}
+
+/** A line of a look's answer that is for the list and not for the student. */
+const LIST_LINE = /^(?:(?:seen|gone)\s+\d+:|new:|here:|nothing:)/;
+
+/**
+ * Takes a look's answer apart: the reply, which is everything the student
+ * is shown and all that the reply format (./feedback-format.ts) knows of,
+ * and what the answer says the working adds to a list of `listed` lines.
+ */
+export function splitLookAnswer(answer: string, listed: number): { reply: string; noticed: Noticed } {
+  const reply: string[] = [];
+  const forList: string[] = [];
+  for (const line of answer.split("\n")) {
+    (LIST_LINE.test(line.trim()) ? forList : reply).push(line);
+  }
+  return { reply: reply.join("\n").trim(), noticed: parseNoticed(forList.join("\n"), listed) };
 }
