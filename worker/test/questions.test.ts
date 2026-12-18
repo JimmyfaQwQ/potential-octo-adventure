@@ -35,6 +35,8 @@ describe("bringing a question", () => {
           skippedAt: null,
           doneAt: null,
           toLookAt: null,
+          tries: 1,
+          back: null,
         },
       ],
     });

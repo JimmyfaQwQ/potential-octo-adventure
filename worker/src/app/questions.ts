@@ -15,7 +15,8 @@ import {
   schemePointsOf,
   schemeShownOf,
 } from "./scheme-store";
-import { workingKeys, workingOf } from "./working-store";
+import { backOnDesk, earlierTryOf, namedTry, pageKey, READ_BEFORE, tryKeys } from "./tries-store";
+import { workingOf } from "./working-store";
 
 /**
  * The questions a student brought (docs/spec.md, "带题来" and "我的题").
@@ -24,6 +25,10 @@ import { workingKeys, workingOf } from "./working-store";
  * once; a background job then reads a short name, the parts and their
  * marks off the picture (./read-question.ts), and the student can put
  * right what was read.
+ *
+ * A question can be tried more than once (migrations/0013_tries.sql). What
+ * its row says about skipping, being done and what is left to look at is
+ * about the current try; the tries before it are put away (./tries-store.ts).
  *
  * A question belongs to one student. Every route here looks rows up by id
  * and owner together, so another student's id answers "not found" exactly
@@ -59,6 +64,9 @@ export function storedParts(json: string | null): QuestionPart[] | null {
 /** How long a direction kept for the desk may be: its row shows one line of it. */
 const TO_LOOK_AT_MAX = 200;
 
+/** The try the browser saw as the current one when the student started on a clean page. */
+const tryRequest = z.object({ after: z.number().int().min(1) });
+
 /** The parts a student sends when they put right what was read: at most 40, each a label and its marks. */
 const partsRequest = z.object({
   parts: z
@@ -84,8 +92,17 @@ export function createQuestionRoutes(deps: QuestionDeps) {
   const { db, files, jobs, entry, instructions, config, now } = deps;
   const maxBytes = config.upload.maxImageBytes;
 
-  /** Where a question's page of ink is kept. */
-  const pageKey = (userId: string, id: string) => `users/${userId}/questions/${id}/page`;
+  /** How long after its mark scheme was read a question is back on the desk, and how long it stays there. */
+  const back = { after: config.tries.comesBackAfterDays, stays: config.tries.staysBackDays };
+
+  /** The question's current try, or null when the question is not this student's. */
+  async function currentTry(userId: string, id: string): Promise<number | null> {
+    const { rows } = await db.query<{ try_number: number }>(
+      `SELECT try_number FROM questions WHERE id = ? AND user_id = ?`,
+      [id, userId],
+    );
+    return rows[0]?.try_number ?? null;
+  }
 
   async function owns(userId: string, id: string): Promise<boolean> {
     const { rows } = await db.query(`SELECT 1 FROM questions WHERE id = ? AND user_id = ?`, [id, userId]);
@@ -106,9 +123,14 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           title: string | null;
           skipped_at: number | null;
           done_at: number | null;
+          done_by: string | null;
           to_look_at: string | null;
+          try_number: number;
+          read_before: number;
         }>(
-          `SELECT id, created_at, title, skipped_at, done_at, to_look_at FROM questions
+          `SELECT id, created_at, title, skipped_at, done_at, done_by, to_look_at, try_number,
+                  ${READ_BEFORE} AS read_before
+           FROM questions
            WHERE user_id = ? AND paper_id IS NULL ORDER BY created_at DESC, id`,
           [c.var.user.userId],
         );
@@ -123,6 +145,13 @@ export function createQuestionRoutes(deps: QuestionDeps) {
             doneAt: row.done_at,
             /** The first thing the companion gave to try when it last looked, or null (migrations/0011_question_look.sql). */
             toLookAt: row.to_look_at,
+            /** How many times the question has been tried, the current try included. */
+            tries: row.try_number,
+            /** From when until when the question is back on the desk after its mark scheme was read, or null (./tries-store.ts). */
+            back: backOnDesk(
+              { doneAt: row.done_at, doneBy: row.done_by, readBefore: row.read_before === 1 },
+              back,
+            ),
           })),
         });
       })
@@ -178,10 +207,13 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           done_at: number | null;
           done_by: string | null;
           on_paper: number;
+          try_number: number;
+          read_before: number;
         }>(
           `SELECT questions.id, questions.created_at, questions.number, questions.title, questions.parts,
                   questions.read_status, questions.paper_id, papers.no_scheme,
-                  questions.skipped_at, questions.done_at, questions.done_by, questions.on_paper
+                  questions.skipped_at, questions.done_at, questions.done_by, questions.on_paper,
+                  questions.try_number, ${READ_BEFORE} AS read_before
            FROM questions LEFT JOIN papers ON papers.id = questions.paper_id
            WHERE questions.id = ? AND questions.user_id = ?`,
           [c.req.param("id"), c.var.user.userId],
@@ -194,6 +226,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         const scheme = await schemeOfQuestion(db, c.var.user.userId, row.id, now());
         const found = await db.query(`SELECT 1 FROM question_schemes WHERE question_id = ?`, [row.id]);
         const { pages, look } = await workingOf(db, row.id);
+        const earlier = await earlierTryOf(db, row.id, row.try_number);
         return c.json({
           id: row.id,
           createdAt: row.created_at,
@@ -221,8 +254,80 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           onPaper: row.on_paper === 1,
           /** The photos of the working that were brought, and what the companion last said about them (./working-store.ts). */
           working: { pages, look },
+          /** Which try this is, counted from 1 (migrations/0013_tries.sql). */
+          try: row.try_number,
+          /** The try before this one, which is put away; null on a first try (./tries-store.ts). */
+          earlier,
+          /** From when until when the question is back on the desk after its mark scheme was read, or null. */
+          back: backOnDesk(
+            { doneAt: row.done_at, doneBy: row.done_by, readBefore: row.read_before === 1 },
+            back,
+          ),
         });
       })
+
+      // The student starts on a clean page (boards: EarlierOpen, "Try it again
+      // on a clean page"; PracticeReturn, "Start on a clean page instead").
+      // The current try is put away as it stands and the next one becomes the
+      // current one, with nothing in it. The browser asks when the student
+      // first writes on the clean page, or brings a photo for it, and not
+      // before: a clean page that was only looked at changes nothing.
+      //
+      // `after` is the try the browser saw as the current one. When the
+      // question has moved on from it, the try was started already (this
+      // request is a second try at sending it), and when the current try is
+      // not done and holds nothing, there is nothing to put away: both answer
+      // with the current try as it is.
+      .post(
+        "/:id/tries",
+        zValidator("json", tryRequest, (result, c) => {
+          if (!result.success) return c.json({ error: "bad_request" as const }, 400);
+        }),
+        async (c) => {
+          const userId = c.var.user.userId;
+          const id = c.req.param("id");
+          const { after } = c.req.valid("json");
+          const { rows } = await db.query<{ try_number: number; done_at: number | null }>(
+            `SELECT try_number, done_at FROM questions WHERE id = ? AND user_id = ?`,
+            [id, userId],
+          );
+          const row = rows[0];
+          if (!row) return c.json({ error: "not_found" as const }, 404);
+          if (after !== row.try_number) return c.json({ try: row.try_number, started: false });
+          if (row.done_at === null) {
+            const working = await workingOf(db, id, row.try_number);
+            const page =
+              working.pages.length > 0 ? null : await files.get(pageKey(userId, id, row.try_number));
+            await page?.body.cancel();
+            if (working.pages.length === 0 && !page) return c.json({ try: row.try_number, started: false });
+          }
+
+          const time = now().getTime();
+          // Both or neither, and only while the question is still on the try that was seen.
+          const [, moved] = await db.batch([
+            {
+              sql: `INSERT INTO question_tries
+                      (question_id, number, ended_by, ended_at, on_paper, paper_answer, paper_seen)
+                    SELECT id, try_number, COALESCE(done_by, 'set_aside'), COALESCE(done_at, skipped_at, ?),
+                           on_paper, paper_answer, paper_seen
+                    FROM questions WHERE id = ? AND user_id = ? AND try_number = ?`,
+              params: [time, id, userId, after],
+            },
+            {
+              sql: `UPDATE questions
+                    SET try_number = try_number + 1, try_started_at = ?, skipped_at = NULL, done_at = NULL,
+                        done_by = NULL, to_look_at = NULL, paper_answer = NULL, paper_seen = NULL
+                    WHERE id = ? AND user_id = ? AND try_number = ?`,
+              params: [time, id, userId, after],
+            },
+          ]);
+          const started = (moved?.changes ?? 0) > 0;
+          return c.json(
+            { try: started ? after + 1 : ((await currentTry(userId, id)) ?? after), started },
+            201,
+          );
+        },
+      )
 
       // The student has checked the parts that were read, and corrected them
       // where needed (UploadConfirm). What they send is the question's parts
@@ -534,12 +639,17 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         });
       })
 
-      // The student's page of ink for this question, as the ink core saved it.
-      // The backend stores the bytes without reading them.
+      // The student's page of ink for this question, as the ink core saved it:
+      // of the current try, or with `?try=` of that try, which may be one that
+      // was put away. The backend stores the bytes without reading them.
       .get("/:id/page", async (c) => {
         const id = c.req.param("id");
-        if (!(await owns(c.var.user.userId, id))) return c.json({ error: "not_found" as const }, 404);
-        const file = await files.get(pageKey(c.var.user.userId, id));
+        const current = await currentTry(c.var.user.userId, id);
+        const named = namedTry(c.req.query("try"));
+        if (current === null || (named !== null && (named < 1 || named > current))) {
+          return c.json({ error: "not_found" as const }, 404);
+        }
+        const file = await files.get(pageKey(c.var.user.userId, id, named ?? current));
         // Nothing written yet is an ordinary state, not an error.
         if (!file) return c.body(null, 204);
         return new Response(file.body, {
@@ -551,15 +661,21 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         });
       })
 
+      // Saving goes to the current try. A save that says which try it is of
+      // is refused when the question has moved on from that try: the tab it
+      // comes from is behind, and its page must not land on the new try.
       .put("/:id/page", async (c) => {
         const id = c.req.param("id");
-        if (!(await owns(c.var.user.userId, id))) return c.json({ error: "not_found" as const }, 404);
+        const current = await currentTry(c.var.user.userId, id);
+        if (current === null) return c.json({ error: "not_found" as const }, 404);
+        const named = namedTry(c.req.query("try"));
+        if (named !== null && named !== current) return c.json({ error: "not_current" as const }, 409);
         const bytes = new Uint8Array(await c.req.arrayBuffer());
         if (bytes.length === 0) return c.json({ error: "empty" as const }, 400);
         if (bytes.length > config.upload.maxPageBytes) {
           return c.json({ error: "too_large" as const, maxBytes: config.upload.maxPageBytes }, 413);
         }
-        await files.put(pageKey(c.var.user.userId, id), bytes, {
+        await files.put(pageKey(c.var.user.userId, id, current), bytes, {
           contentType: "application/octet-stream",
           size: bytes.length,
         });
@@ -570,8 +686,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       .delete("/:id", async (c) => {
         // Asked first: the rows of the question's mark schemes go with the question.
         const schemes = await schemeKeysOf(db, c.var.user.userId, { questionId: c.req.param("id") });
-        const deleted = await db.query<{ image_key: string }>(
-          `DELETE FROM questions WHERE id = ? AND user_id = ? RETURNING image_key`,
+        const deleted = await db.query<{ image_key: string; try_number: number }>(
+          `DELETE FROM questions WHERE id = ? AND user_id = ? RETURNING image_key, try_number`,
           [c.req.param("id"), c.var.user.userId],
         );
         const row = deleted.rows[0];
@@ -581,8 +697,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         // by one bad call. If even queueing fails, try once directly.
         const keys = [
           row.image_key,
-          pageKey(c.var.user.userId, c.req.param("id")),
-          ...workingKeys(c.var.user.userId, c.req.param("id"), config.upload.maxWorkingPages),
+          // The working of every try, on screen and photographed.
+          ...tryKeys(c.var.user.userId, c.req.param("id"), row.try_number, config.upload.maxWorkingPages),
           ...schemes,
         ];
         try {

@@ -6,24 +6,33 @@ import type { Database } from "../ports";
  * brought: which pages there are, what the companion last said about them,
  * and which files go when the question is deleted. The routes that bring
  * the photos are in ./working.ts.
+ *
+ * Each try of a question has its own photos (migrations/0013_tries.sql).
+ * The first try's files are where every question's were before there were
+ * tries.
  */
 
-export const workingPageKey = (userId: string, questionId: string, number: number) =>
-  `users/${userId}/questions/${questionId}/working-${number}`;
-export const workingRuledKey = (userId: string, questionId: string, number: number) =>
-  `users/${userId}/questions/${questionId}/working-ruled-${number}`;
+const folderOf = (userId: string, questionId: string, tryNumber: number) =>
+  tryNumber === 1
+    ? `users/${userId}/questions/${questionId}`
+    : `users/${userId}/questions/${questionId}/try-${tryNumber}`;
+
+export const workingPageKey = (userId: string, questionId: string, number: number, tryNumber = 1) =>
+  `${folderOf(userId, questionId, tryNumber)}/working-${number}`;
+export const workingRuledKey = (userId: string, questionId: string, number: number, tryNumber = 1) =>
+  `${folderOf(userId, questionId, tryNumber)}/working-ruled-${number}`;
 
 /**
- * Every file a question's photographed working could have, given the most
+ * Every file one try's photographed working could have, given the most
  * pages it may have. A page taken again is written over the one it replaces,
  * and when a set of three is replaced by one, the other two files stay until
  * the question goes. So the files are named by place and all of them are
  * listed here: none is found only through a row.
  */
-export const workingKeys = (userId: string, questionId: string, maxPages: number) =>
+export const workingKeys = (userId: string, questionId: string, maxPages: number, tryNumber = 1) =>
   Array.from({ length: maxPages }, (_, index) => [
-    workingPageKey(userId, questionId, index + 1),
-    workingRuledKey(userId, questionId, index + 1),
+    workingPageKey(userId, questionId, index + 1, tryNumber),
+    workingRuledKey(userId, questionId, index + 1, tryNumber),
   ]).flat();
 
 export interface WorkingPage {
@@ -47,6 +56,7 @@ export interface WorkingView {
 
 interface PageRow {
   number: number;
+  image_key: string;
   ruled_key: string;
   width: number;
   height: number;
@@ -58,27 +68,39 @@ const seenOf = (pages: readonly { number: number; arrived_at: number }[]) =>
   pages.map((page) => `${page.number}:${page.arrived_at}`).join(",");
 
 /**
- * A question's photographed working, with what a look needs besides: where
- * each page's ruled copy is, and the mark that says which pages these are.
- * The caller has checked that the question is the student's.
+ * The photographed working of one try of a question, with what a look needs
+ * besides: where each page and its ruled copy are, and the mark that says
+ * which pages these are. `tryNumber` left out means the current try. The
+ * caller has checked that the question is the student's.
  */
 export async function workingOf(
   db: Database,
   questionId: string,
-): Promise<WorkingView & { ruledKeys: string[]; seen: string }> {
-  const [{ rows: pages }, { rows: questions }] = await Promise.all([
-    db.query<PageRow>(
-      `SELECT number, ruled_key, width, height, arrived_at FROM working_pages
-       WHERE question_id = ? ORDER BY number`,
-      [questionId],
-    ),
-    db.query<{ paper_answer: string | null; paper_seen: string | null }>(
-      `SELECT paper_answer, paper_seen FROM questions WHERE id = ?`,
-      [questionId],
-    ),
-  ]);
+  tryNumber?: number,
+): Promise<WorkingView & { imageKeys: string[]; ruledKeys: string[]; seen: string; tryNumber: number }> {
+  const { rows: questions } = await db.query<{
+    try_number: number;
+    paper_answer: string | null;
+    paper_seen: string | null;
+  }>(`SELECT try_number, paper_answer, paper_seen FROM questions WHERE id = ?`, [questionId]);
+  const current = questions[0]?.try_number ?? 1;
+  const which = tryNumber ?? current;
+  // What the companion said about a try that was put away went with it.
+  const said =
+    which === current
+      ? questions[0]
+      : (
+          await db.query<{ paper_answer: string | null; paper_seen: string | null }>(
+            `SELECT paper_answer, paper_seen FROM question_tries WHERE question_id = ? AND number = ?`,
+            [questionId, which],
+          )
+        ).rows[0];
+  const { rows: pages } = await db.query<PageRow>(
+    `SELECT number, image_key, ruled_key, width, height, arrived_at FROM working_pages
+     WHERE question_id = ? AND try_number = ? ORDER BY number`,
+    [questionId, which],
+  );
   const seen = seenOf(pages);
-  const said = questions[0];
   return {
     pages: pages.map((page) => ({
       number: page.number,
@@ -90,7 +112,9 @@ export async function workingOf(
       said?.paper_answer != null
         ? { answer: said.paper_answer, current: pages.length > 0 && said.paper_seen === seen }
         : null,
+    imageKeys: pages.map((page) => page.image_key),
     ruledKeys: pages.map((page) => page.ruled_key),
     seen,
+    tryNumber: which,
   };
 }

@@ -9,7 +9,7 @@ import type { ModelEntry } from "./model-entry";
 import { askTurns, MAX_SMALL_BYTES, readPageUpload, takePages } from "./pages-in";
 import { sniff } from "./questions";
 import { schemeKeysOf, schemeOfPaper } from "./scheme-store";
-import { workingKeys } from "./working-store";
+import { pageKey as inkKey, tryKeys } from "./tries-store";
 
 /**
  * Several pages brought in one go: photos of a paper, or the pages of a PDF
@@ -104,7 +104,6 @@ export function createPaperRoutes(deps: PaperDeps) {
   // paper is served, shown to the companion and written on like any other.
   const questionKey = (userId: string, questionId: string) =>
     `users/${userId}/questions/${questionId}/question`;
-  const inkKey = (userId: string, questionId: string) => `users/${userId}/questions/${questionId}/page`;
 
   /** Every page image a paper could have, so that one whose row was never written is removed as well. */
   const pageKeys = (userId: string, paper: PaperRow) =>
@@ -443,7 +442,7 @@ export function createPaperRoutes(deps: PaperDeps) {
           ]);
           await removeFiles([
             ...pageKeys(userId, paper),
-            ...extra.flatMap((question) => [question.image_key, inkKey(userId, question.id)]),
+            ...extra.flatMap((question) => [question.image_key, inkKey(userId, question.id, 1)]),
           ]);
           // Each kept question's name, parts and marks are read in the background
           // (./read-question.ts). One that could not be queued still works, without parts.
@@ -495,16 +494,15 @@ export function createPaperRoutes(deps: PaperDeps) {
         const paper = await find(userId, c.req.param("id"));
         if (!paper) return c.json({ error: "not_found" as const }, 404);
         // Its pages, and the picture and the working of every question cut from it, on screen and photographed.
-        const { rows: questions } = await db.query<{ id: string; image_key: string }>(
-          `SELECT id, image_key FROM questions WHERE paper_id = ?`,
+        const { rows: questions } = await db.query<{ id: string; image_key: string; try_number: number }>(
+          `SELECT id, image_key, try_number FROM questions WHERE paper_id = ?`,
           [paper.id],
         );
         const keys = [
           ...pageKeys(userId, paper),
           ...questions.flatMap((question) => [
             question.image_key,
-            inkKey(userId, question.id),
-            ...workingKeys(userId, question.id, limits.maxWorkingPages),
+            ...tryKeys(userId, question.id, question.try_number, limits.maxWorkingPages),
           ]),
           // And the pages of every mark scheme brought for it or for one of its questions.
           ...(await schemeKeysOf(db, userId, { paperId: paper.id })),

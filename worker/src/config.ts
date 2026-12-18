@@ -125,6 +125,22 @@ export interface Config {
      */
     maxWorkingPages: number;
   };
+
+  /** Trying a question again (docs/milestones.md, step five). */
+  tries: {
+    /**
+     * Placeholder (docs/open.md). This many days after the student read a
+     * question's whole mark scheme, the question is back on their desk, once
+     * ("几天后这道题回到桌面一次").
+     */
+    comesBackAfterDays: number;
+    /**
+     * How many days it stays on the desk when nobody takes it up, before it
+     * goes back under Earlier: the two weeks a skipped question stays
+     * (docs/decisions.md, 2026-12-18).
+     */
+    staysBackDays: number;
+  };
 }
 
 /** The settings that come from the environment (wrangler vars and secrets). */
@@ -186,5 +202,6 @@ export function loadConfig(vars: ConfigVars): Config {
       maxPagesPerDay: 120,
       maxWorkingPages: 6,
     },
+    tries: { comesBackAfterDays: 3, staysBackDays: 14 },
   };
 }

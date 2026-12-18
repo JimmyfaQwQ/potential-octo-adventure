@@ -115,6 +115,7 @@ export async function emptyDatabase() {
   await testEnv.DB.batch(
     [
       "working_pages",
+      "question_tries",
       "question_schemes",
       "scheme_pages",
       "schemes",
