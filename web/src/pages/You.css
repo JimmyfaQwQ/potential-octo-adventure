@@ -1,0 +1,371 @@
+/*
+ * Boards: AboutYou and Settings. Values are the boards'; buttons with words
+ * on them have the corners of everything one line high (tokens.css).
+ */
+
+.you-page {
+  min-height: 100%;
+  background: var(--color-page);
+}
+
+/*
+ * The board lays two columns side by side in 1100px. Only the right one is
+ * built, so the page is one column, as wide as a column with room to read.
+ */
+.you-main {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 28px 40px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.you-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.you-dot {
+  width: 40px;
+  height: 40px;
+}
+
+.you-head-words {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.you-title {
+  margin: 0;
+  font-family: var(--font-companion);
+  font-weight: 500;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.you-sub {
+  margin: 2px 0 0;
+  font-size: 15px;
+  color: var(--color-text-secondary);
+}
+
+.you-settings {
+  padding: 0 16px;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.you-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.you-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.you-card-sub {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+/* What the companion says when there is nothing to list. */
+.you-says {
+  margin: 0;
+  font-family: var(--font-companion);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.you-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
+  font-size: 14px;
+  color: var(--color-companion-text);
+}
+
+.you-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.you-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.you-row-words {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.you-line {
+  margin: 0;
+  font-family: var(--font-companion);
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--color-text);
+}
+
+.you-line-fading {
+  color: var(--color-text-secondary);
+}
+
+.you-from {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.you-row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.you-why,
+.you-not-right {
+  min-height: var(--size-tap);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-line);
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.you-why {
+  color: var(--color-companion-text);
+}
+
+.you-not-right {
+  color: var(--color-text-secondary);
+}
+
+/* Under a line, across the row: the tries it comes from. */
+.you-evidence {
+  flex: 1 1 100%;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--color-surface-sunken);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.you-evidence li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.you-evidence-where {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.you-evidence-where a {
+  color: var(--color-companion-text);
+}
+
+.you-evidence-what {
+  font-family: var(--font-companion);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-text-soft);
+}
+
+.you-delete {
+  align-self: flex-start;
+  min-height: var(--size-tap);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.you-confirm {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-line);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.you-confirm-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.you-confirm-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
+
+.you-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Board: Settings. */
+.settings-main {
+  max-width: 760px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 16px 40px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-back {
+  align-self: flex-start;
+  padding: 12px 0;
+  font-size: 15px;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.settings-title {
+  margin: 0 0 4px;
+  font-family: var(--font-companion);
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+.settings-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 16px;
+  padding: 8px 22px;
+}
+
+.settings-card-title {
+  margin: 14px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-divider-soft);
+  min-height: 48px;
+}
+
+.settings-row-words {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.settings-row-name {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.settings-row-sub {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.settings-switch {
+  width: 52px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.settings-switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.settings-switch-track {
+  width: 52px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--color-control-border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.settings-switch[aria-checked="true"] .settings-switch-track {
+  background: var(--color-companion);
+  justify-content: flex-end;
+}
+
+.settings-switch-knob {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.you-why:focus-visible,
+.you-not-right:focus-visible,
+.you-delete:focus-visible,
+.settings-switch:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .you-main {
+    padding: 20px 16px 40px;
+  }
+
+  .settings-main {
+    padding: 8px 16px 40px;
+  }
+
+  .you-title,
+  .settings-title {
+    font-size: 26px;
+  }
+}

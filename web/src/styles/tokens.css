@@ -12,6 +12,10 @@
   /* Body text on cards. Used throughout the boards; design.md does not list it. */
   --color-text-soft: #33343c;
   --color-divider: #e3dfd4;
+  /* Between the rows of one card (board: Settings). design.md does not list it. */
+  --color-divider-soft: #efece4;
+  /* Over the page while a card waits for an answer (./pages/ProfileAsk.css). No board draws it. */
+  --color-scrim: rgba(29, 32, 38, 0.18);
   /* The question card on the left of the question page (board: Practice). */
   --color-surface-sunken: #fbfaf6;
   --color-control-border: #b9b3a3;

@@ -4,12 +4,10 @@ import { api } from "../api";
 import { CannotOpen, isOnePhoto, openFiles } from "../bring/pages";
 import { startSending } from "../bring/sending";
 import { SiteNote } from "../components/SiteNote";
-import { PRODUCT_NAME } from "../config";
+import { TopBar } from "../components/TopBar";
 import { drafts, fromBoards, stepTwo } from "../copy/desk";
-import { fromBoards as signInCopy } from "../copy/sign-in";
 import { usePageTitle } from "../page-title";
 import { NotAnImage, prepareImage } from "../prepare-image";
-import { useSession } from "../session";
 import { agoOf, dateOf, dayOf, momentOf } from "../when";
 import "./Desk.css";
 
@@ -103,14 +101,12 @@ function earlierOf(question: DeskQuestion, since: number): string {
  * clean page. Left alone for two weeks, it goes back under Earlier. Earlier
  * says how many times a question was tried, when that is more than once.
  *
- * Left out because their features are not built yet: the Practice / Learn /
- * You navigation, the QR code, and the sections "With your teacher" and
- * "Saved for a mock". "Sign out" sits in the header until there is a
- * Settings page (E2).
+ * Left out because their features are not built yet: the QR code, and the
+ * sections "With your teacher" and "Saved for a mock". "Sign out" is on the
+ * Settings page.
  */
 export function Desk() {
   const navigate = useNavigate();
-  const { signOut } = useSession();
   const [questions, setQuestions] = useState<DeskQuestion[]>();
   /** The list did not arrive. Without saying so the desk would look empty, as if the questions were gone. */
   const [loadFailed, setLoadFailed] = useState(false);
@@ -312,12 +308,7 @@ export function Desk() {
 
   return (
     <div className="desk">
-      <header className="desk-header">
-        <span className="desk-name">{PRODUCT_NAME}</span>
-        <button className="link-quiet" type="button" onClick={() => void signOut()}>
-          {signInCopy.signOut}
-        </button>
-      </header>
+      <TopBar current="practice" />
       <main className="desk-main">
         <section className="desk-bring">
           <span aria-hidden="true" className="companion-dot desk-dot" />

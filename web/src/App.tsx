@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
+import { AboutYou } from "./pages/AboutYou";
 import { BuildCheck } from "./pages/BuildCheck";
 import { Desk } from "./pages/Desk";
 import { DevInk } from "./pages/DevInk";
@@ -7,6 +8,7 @@ import { Landing } from "./pages/Landing";
 import { MarkSchemePage } from "./pages/MarkSchemePage";
 import { PaperPage } from "./pages/PaperPage";
 import { QuestionPage } from "./pages/QuestionPage";
+import { Settings } from "./pages/Settings";
 import { SignUp } from "./pages/SignUp";
 import { SignUpCode } from "./pages/SignUpCode";
 import { useSession } from "./session";
@@ -91,6 +93,22 @@ export function App() {
         element={
           <SignedInOnly>
             <PaperPage />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/you"
+        element={
+          <SignedInOnly>
+            <AboutYou />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/you/settings"
+        element={
+          <SignedInOnly>
+            <Settings />
           </SignedInOnly>
         }
       />

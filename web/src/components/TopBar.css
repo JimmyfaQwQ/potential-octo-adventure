@@ -1,0 +1,40 @@
+/* Boards: PracticeHome, AboutYou, Settings. The values are the boards'. */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 40px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.top-bar-name {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.top-bar-nav {
+  display: flex;
+  gap: 28px;
+  font-size: 15px;
+}
+
+.top-bar-nav a {
+  padding: 12px 0;
+  /* The line under the current place is there for every place, unseen, so the names do not move. */
+  border-bottom: 2px solid transparent;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.top-bar-nav a[aria-current="page"] {
+  border-bottom-color: var(--color-text);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .top-bar {
+    padding: 12px 16px;
+  }
+}
