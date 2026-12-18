@@ -1,0 +1,406 @@
+{
+  "students": [
+    {
+      "id": "ada",
+      "about": "Writes each relation in symbols before the numbers. Values given in centimetres, grams, km/h, kilowatts and minutes go in as they are in the first weeks; later she converts them first. One slip of another kind: a square root left out, once.",
+      "habits": [
+        {
+          "id": "units",
+          "what": "values go into a relation without being converted to SI units",
+          "seen": ["a1", "a2", "a4", "a6"],
+          "gone": ["a8", "a9", "a10"]
+        },
+        {
+          "id": "symbols-first",
+          "what": "writes the relation in symbols before any numbers",
+          "seen": ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10"],
+          "gone": []
+        }
+      ],
+      "once": [{ "try": "a5", "what": "left the square root out of the pendulum relation" }],
+      "tries": [
+        {
+          "id": "a1",
+          "day": "3 November",
+          "title": "Block on a rough incline",
+          "question": [
+            "A block of mass 0.40 kg is released from rest at the top of a rough incline of height 85 cm. It reaches the bottom at 3.2 m s⁻¹.",
+            "Calculate the work done against friction. [3]"
+          ],
+          "looks": [
+            { "lines": ["Ep = mgh = 0.40 × 9.81 × 85", "Ek = ½ mv² = ½ × 0.40 × 3.2²", "W = Ep − Ek"] }
+          ],
+          "ending": "mark_scheme"
+        },
+        {
+          "id": "a2",
+          "day": "5 November",
+          "title": "Kinetic energy of a ball",
+          "question": ["A ball of mass 250 g moves at 12 m s⁻¹.", "Calculate its kinetic energy. [2]"],
+          "looks": [
+            { "lines": ["Ek = ½ mv²", "= ½ × 250 × 12²", "= 18000 J"] },
+            { "lines": ["Ek = ½ mv²", "= ½ × 0.250 × 12²", "= 18 J"], "changed": [2, 3] }
+          ],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "a3",
+          "day": "7 November",
+          "title": "Current in a resistor",
+          "question": [
+            "A resistor of resistance 47 Ω has a potential difference of 9.0 V across it.",
+            "Calculate the current in the resistor. [2]"
+          ],
+          "looks": [{ "lines": ["I = V / R", "= 9.0 / 47", "= 0.19 A"] }],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "a4",
+          "day": "10 November",
+          "title": "Braking car",
+          "question": [
+            "A car travels at 72 km h⁻¹. The driver brakes and the car stops in 4.0 s with constant deceleration.",
+            "Calculate the deceleration of the car. [2]"
+          ],
+          "looks": [{ "lines": ["a = (v − u) / t", "= (0 − 72) / 4.0", "= −18 m/s²"] }],
+          "ending": "left"
+        },
+        {
+          "id": "a5",
+          "day": "12 November",
+          "title": "Period of a pendulum",
+          "question": ["A simple pendulum has a length of 0.60 m.", "Calculate its period. [2]"],
+          "looks": [
+            { "lines": ["T = 2π √(l / g)", "= 2π × (0.60 / 9.81)", "= 0.38 s"] },
+            { "lines": ["T = 2π √(l / g)", "= 2π × √(0.60 / 9.81)", "= 1.6 s"], "changed": [2, 3] }
+          ],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "a6",
+          "day": "17 November",
+          "title": "Energy used by a kettle",
+          "question": [
+            "A kettle has a power of 1.5 kW. It is switched on for 3.0 minutes.",
+            "Calculate the energy transferred by the kettle. [2]"
+          ],
+          "looks": [{ "lines": ["E = P t", "= 1.5 × 3.0", "= 4.5 J"] }],
+          "ending": "left"
+        },
+        {
+          "id": "a7",
+          "day": "19 November",
+          "title": "Speed of a wave",
+          "question": [
+            "A wave has a frequency of 440 Hz and a wavelength of 0.75 m.",
+            "Calculate its speed. [1]"
+          ],
+          "looks": [{ "lines": ["v = f λ", "= 440 × 0.75", "= 330 m/s"] }],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "a8",
+          "day": "24 November",
+          "title": "Spring constant",
+          "question": ["A force of 6.0 N stretches a spring by 12 cm.", "Calculate the spring constant. [2]"],
+          "looks": [{ "lines": ["x = 12 cm = 0.12 m", "k = F / x", "= 6.0 / 0.12", "= 50 N/m"] }],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "a9",
+          "day": "26 November",
+          "title": "Potential difference across a resistor",
+          "question": [
+            "A resistor of resistance 2.0 kΩ carries a current of 15 mA.",
+            "Calculate the potential difference across it. [2]"
+          ],
+          "looks": [{ "lines": ["R = 2000 Ω,  I = 0.015 A", "V = I R", "= 0.015 × 2000", "= 30 V"] }],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "a10",
+          "day": "1 December",
+          "title": "Block on a rough incline",
+          "again": "a1",
+          "question": [
+            "A block of mass 0.40 kg is released from rest at the top of a rough incline of height 85 cm. It reaches the bottom at 3.2 m s⁻¹.",
+            "Calculate the work done against friction. [3]"
+          ],
+          "looks": [
+            {
+              "lines": [
+                "h = 85 cm = 0.85 m",
+                "Ep = mgh = 0.40 × 9.81 × 0.85 = 3.34",
+                "Ek = ½ mv² = ½ × 0.40 × 3.2² = 2.05",
+                "W = Ep − Ek = 3.34 − 2.05 = 1.3 J"
+              ]
+            }
+          ],
+          "ending": "nothing_to_change"
+        }
+      ]
+    },
+    {
+      "id": "ben",
+      "about": "Leaves the unit off a final value on about half his pages. Reaches for the constant-acceleration equations on questions where the acceleration is not constant or the distance they need is not given. One slip of another kind: the sign of g, once.",
+      "habits": [
+        {
+          "id": "no-unit",
+          "what": "the final value is written without its unit",
+          "seen": ["b1", "b3", "b6", "b8"],
+          "gone": ["b2", "b4", "b5", "b7", "b9", "b10"]
+        },
+        {
+          "id": "suvat",
+          "what": "uses constant-acceleration equations where they do not apply",
+          "seen": ["b2", "b5", "b9"],
+          "gone": []
+        }
+      ],
+      "once": [{ "try": "b7", "what": "took g as positive with up as positive" }],
+      "tries": [
+        {
+          "id": "b1",
+          "day": "4 November",
+          "title": "Acceleration of a trolley",
+          "question": [
+            "A resultant force of 12 N acts on a trolley of mass 3.0 kg.",
+            "Calculate the acceleration of the trolley. [1]"
+          ],
+          "looks": [
+            { "lines": ["a = F / m = 12 / 3.0 = 4.0"] },
+            { "lines": ["a = F / m = 12 / 3.0 = 4.0 m/s²"], "changed": [1] }
+          ],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "b2",
+          "day": "6 November",
+          "title": "Block on a rough incline",
+          "question": [
+            "A block of mass 0.40 kg is released from rest at the top of a rough incline of height 85 cm. It reaches the bottom at 3.2 m s⁻¹.",
+            "Calculate the work done against friction. [3]"
+          ],
+          "looks": [
+            {
+              "lines": [
+                "v² = u² + 2as",
+                "3.2² = 0 + 2a(0.85)",
+                "a = 6.02 m/s²",
+                "F = ma = 0.40 × 6.02 = 2.4 N"
+              ]
+            }
+          ],
+          "ending": "left"
+        },
+        {
+          "id": "b3",
+          "day": "11 November",
+          "title": "Energy used by a lamp",
+          "question": [
+            "A lamp of power 60 W is switched on for 2.0 hours.",
+            "Calculate the energy transferred by the lamp. [2]"
+          ],
+          "looks": [{ "lines": ["t = 2.0 × 3600 = 7200 s", "E = P t = 60 × 7200", "= 432000"] }],
+          "ending": "left"
+        },
+        {
+          "id": "b4",
+          "day": "13 November",
+          "title": "Wavelength of a sound wave",
+          "question": [
+            "A sound wave travels at 340 m s⁻¹ and has a frequency of 170 Hz.",
+            "Calculate its wavelength. [1]"
+          ],
+          "looks": [{ "lines": ["λ = v / f = 340 / 170 = 2.0 m"] }],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "b5",
+          "day": "18 November",
+          "title": "Skydiver and air resistance",
+          "question": [
+            "A skydiver of mass 80 kg falls from rest. The air resistance on her increases as she speeds up. After she has fallen 300 m her speed is 50 m s⁻¹.",
+            "Calculate the work done against air resistance during this fall. [3]"
+          ],
+          "looks": [
+            { "lines": ["v² = u² + 2as", "50² = 0 + 2a(300)", "a = 4.17 m/s²", "F = ma = 80 × 4.17 = 333 N"] }
+          ],
+          "ending": "left"
+        },
+        {
+          "id": "b6",
+          "day": "20 November",
+          "title": "Density of a block",
+          "question": [
+            "A block has a mass of 540 g and a volume of 200 cm³.",
+            "Calculate the density of the block. [1]"
+          ],
+          "looks": [
+            { "lines": ["ρ = m / V = 540 / 200 = 2.7"] },
+            { "lines": ["ρ = m / V = 540 / 200 = 2.7 g/cm³"], "changed": [1] }
+          ],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "b7",
+          "day": "25 November",
+          "title": "Ball thrown upward",
+          "question": [
+            "A ball is thrown vertically upward at 15 m s⁻¹. Take upward as positive and g = 9.81 m s⁻².",
+            "Calculate the velocity of the ball 2.0 s later. [2]"
+          ],
+          "looks": [{ "lines": ["v = u + at", "= 15 + 9.81 × 2.0", "= 34.6 m/s"] }],
+          "ending": "left"
+        },
+        {
+          "id": "b8",
+          "day": "27 November",
+          "title": "Momentum of a ball",
+          "question": [
+            "A ball of mass 0.16 kg moves at 25 m s⁻¹.",
+            "Calculate the momentum of the ball. [1]"
+          ],
+          "looks": [{ "lines": ["p = mv = 0.16 × 25 = 4.0"] }],
+          "ending": "left"
+        },
+        {
+          "id": "b9",
+          "day": "2 December",
+          "title": "Trolley pulled by a growing force",
+          "question": [
+            "A trolley of mass 0.50 kg starts from rest on a level bench. The force pulling it increases steadily from 0 to 8.0 N as it travels 2.0 m.",
+            "Calculate the speed of the trolley after the 2.0 m. [3]"
+          ],
+          "looks": [
+            {
+              "lines": ["a = F / m = 8.0 / 0.50 = 16 m/s²", "v² = u² + 2as = 0 + 2 × 16 × 2.0", "v = 8.0 m/s"]
+            }
+          ],
+          "ending": "left"
+        },
+        {
+          "id": "b10",
+          "day": "4 December",
+          "title": "Charge through a lamp",
+          "question": [
+            "The current in a lamp is 0.25 A.",
+            "Calculate the charge that passes through it in 40 s. [1]"
+          ],
+          "looks": [{ "lines": ["Q = I t = 0.25 × 40 = 10 C"] }],
+          "ending": "nothing_to_change"
+        }
+      ]
+    },
+    {
+      "id": "cy",
+      "about": "No habit is planted. Five pages hold as they are, written in different ways; three have a slip, each of a different kind: a power of ten written as a plain number, a relation turned upside down, a final temperature used as a temperature change.",
+      "habits": [],
+      "once": [
+        { "try": "c2", "what": "wrote 10⁵ as 5" },
+        { "try": "c4", "what": "divided mass by g for the weight" },
+        { "try": "c6", "what": "used the final temperature as the temperature change" }
+      ],
+      "tries": [
+        {
+          "id": "c1",
+          "day": "5 November",
+          "title": "Resistance of a lamp",
+          "question": [
+            "A 6.0 V battery drives a current of 0.30 A through a lamp.",
+            "Calculate the resistance of the lamp. [1]"
+          ],
+          "looks": [{ "lines": ["R = V / I = 6.0 / 0.30 = 20 Ω"] }],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "c2",
+          "day": "8 November",
+          "title": "Final speed of a car",
+          "question": [
+            "A car of mass 1600 kg starts from rest. A resultant force of 3.0 × 10³ N acts on it in the direction of motion while it travels 80 m.",
+            "Calculate the final speed of the car. [3]"
+          ],
+          "looks": [
+            { "lines": ["W = 3 × 10³ × 80 = 2.4 × 5 J", "E = 2.4 × 5 = ½ mv²", "v = √(2W / 1600) = 17 m/s"] }
+          ],
+          "ending": "left"
+        },
+        {
+          "id": "c3",
+          "day": "12 November",
+          "title": "Pressure under a crate",
+          "question": [
+            "A crate presses on the floor with a force of 450 N. The area in contact with the floor is 0.15 m².",
+            "Calculate the pressure on the floor. [1]"
+          ],
+          "looks": [{ "lines": ["450 ÷ 0.15 = 3000", "pressure = 3000 Pa"] }],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "c4",
+          "day": "15 November",
+          "title": "Weight on the Moon",
+          "question": [
+            "The gravitational field strength at the surface of the Moon is 1.6 N kg⁻¹.",
+            "Calculate the weight of a person of mass 65 kg on the Moon. [1]"
+          ],
+          "looks": [{ "lines": ["W = m / g = 65 / 1.6 = 41 N"] }],
+          "ending": "left"
+        },
+        {
+          "id": "c5",
+          "day": "19 November",
+          "title": "Satellite in a circular orbit",
+          "question": [
+            "A satellite moves in a circular orbit around the Earth.",
+            "Explain why its speed stays constant although a force acts on it. [2]"
+          ],
+          "looks": [
+            {
+              "lines": [
+                "gravity pulls it toward the centre",
+                "that is at right angles to the way it moves",
+                "so no work is done on it, speed stays the same"
+              ]
+            }
+          ],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "c6",
+          "day": "22 November",
+          "title": "Heating water",
+          "question": [
+            "A student heats 0.20 kg of water from 20 °C to 65 °C. The specific heat capacity of water is 4200 J kg⁻¹ K⁻¹.",
+            "Calculate the energy supplied to the water. [2]"
+          ],
+          "looks": [{ "lines": ["Q = mcΔT", "= 0.20 × 4200 × 65", "= 54600 J"] }],
+          "ending": "left"
+        },
+        {
+          "id": "c7",
+          "day": "26 November",
+          "title": "Activity after three half-lives",
+          "question": [
+            "A radioactive sample has an activity of 800 Bq. Its half-life is 3.0 days.",
+            "Determine the activity of the sample after 9.0 days. [2]"
+          ],
+          "looks": [{ "lines": ["9.0 / 3.0 = 3 half-lives", "800 → 400 → 200 → 100", "activity = 100 Bq"] }],
+          "ending": "nothing_to_change"
+        },
+        {
+          "id": "c8",
+          "day": "30 November",
+          "title": "Speed of a water wave",
+          "question": [
+            "A water wave has a frequency of 2.0 Hz and a wavelength of 1.5 m.",
+            "Calculate its speed. [1]"
+          ],
+          "looks": [{ "lines": ["speed = 2.0 × 1.5", "= 3.0 m/s"] }],
+          "ending": "nothing_to_change"
+        }
+      ]
+    }
+  ]
+}

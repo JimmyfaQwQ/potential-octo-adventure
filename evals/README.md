@@ -190,6 +190,26 @@ uv run --no-project --with pillow --with numpy python -I evals/corners/check.py 
 
 第一条用干净的页做出“角的位置已知”的照片（四个角随机推歪，放在深色或浅色的桌面上），每张再转成四个方向之一；真照片没有已知的角，只能看。第二条照产品的样子问模型（`worker/src/app/turn.ts`、`companion/turning.md`），朝向和四个角一起问。第三条算每个角离真实位置差多少、拉平后页自己的边离水平差几度，并把每页拉平转正存下来看。
 
+## 攒观察的实验
+
+第六步让伴侣记下它对一个学生的观察。观察是从伴侣自己对作答的回应里攒出来的：一次 try 结束后另问一次模型，给它这次 try 里伴侣说过的话和现有的观察，它说这次添了什么（`worker/src/app/noticing.ts`、`companion/noticing.md`）。`noticing/` 里的实验量的是攒出来的观察和埋在作答里的习惯对不对得上。
+
+```bash
+uv run --no-project --with playwright==1.65.2 python evals/noticing/make_pages.py
+```
+
+```bash
+npm run eval:looks -- --model "openai:<model id>"
+```
+
+```bash
+npm run eval:noticing -- --model "openai:<model id>" --runs 2
+```
+
+`noticing/students.json` 里是三个编出来的学生，一共 28 次作答：两个各埋了两种习惯、外加一处只出现一次的疏漏，一个没有固定的习惯。第一条把每次作答画成页（存在 `evals/data/noticing/pages/`）。第二条照产品的样子把每一页给伴侣看，记下它的回应（`evals/data/noticing/looks.json`），已经有回应的 try 会跳过，加 `--fresh` 重来。第三条按顺序把每个学生的 try 一次一次喂给攒观察的那次调用，最后把攒出来的每条观察和埋的习惯按“证据是哪几次 try”对上，写一张对照页；加 `--pictures` 会把题目和作答那一页的图也发过去。
+
+一条观察在两道题里见到才会显示给学生，对照页上标着每条会不会显示。句子说的是不是那个习惯要人读。
+
 ## 对照页
 
 每一页显示题目、作答、模型的回答、程序的格式检查结果，下面由你判断两件事：

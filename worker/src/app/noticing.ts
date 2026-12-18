@@ -1,0 +1,226 @@
+import type { ModelPart, ModelRequest } from "../ports";
+import type { QuestionPart } from "./parts";
+
+/**
+ * What the companion notices about a student (docs/milestones.md, step six;
+ * docs/spec.md, "Profile": "证据来自……做题收到的提升方向……重做的结果").
+ *
+ * When a student is done with a try at a question, the model is shown what
+ * the companion said about that try and the list of observations as it
+ * stands, and says what the try adds: more evidence for a line of the list,
+ * a line that had its chance and did not show, or a new line. The
+ * instructions it follows are companion/noticing.md. The look itself, the
+ * call that answers "Show my working", is not part of this and stays as it
+ * was.
+ *
+ * This file holds what more than one place has to agree on: what the model
+ * is sent and how its reply is read. The test in evals/noticing/ uses both,
+ * so that what is measured there is what the product does.
+ */
+
+type Image = Extract<ModelPart, { type: "image" }>;
+
+/** The limit covers the model's thinking as well as its reply, which is a few lines. */
+export const NOTICING_MAX_OUTPUT_TOKENS = 2000;
+
+/** How a try stood when the companion was asked what it adds. */
+export type TryEnding =
+  /** The companion would change nothing and the student pressed "That's it for now". */
+  | "nothing_to_change"
+  /** The student opened the whole mark scheme. */
+  | "mark_scheme"
+  /** The student left it unfinished and started on a clean page. */
+  | "set_aside"
+  /** The student skipped the question. */
+  | "skipped"
+  /** The student went away from the question and has not been back for a while. */
+  | "left";
+
+/** One line of the list, as the model is told of it. */
+export interface KnownObservation {
+  text: string;
+  /** What showed it, question by question, oldest first: the words of a `seen` or `here:` line. */
+  seen: string[];
+  /** In how many questions it had its chance and did not show. */
+  gone: number;
+}
+
+/** One try, as the model is told of it. */
+export interface NoticedTry {
+  /** The question's short name, or null when none was read. */
+  title: string | null;
+  parts: QuestionPart[];
+  /** The day of the try, in words: "3 November". */
+  when: string;
+  /** 1 for a first try. */
+  tryNumber: number;
+  /** The companion's replies to this try, in the order it gave them. */
+  replies: string[];
+  ending: TryEnding;
+}
+
+const ENDINGS: Record<TryEnding, string> = {
+  nothing_to_change: "You said there was nothing to change, and the student closed the question.",
+  mark_scheme: "The student opened the question's whole mark scheme, which ends a try.",
+  set_aside: "The student left this try unfinished and started again on a clean page.",
+  skipped: "The student skipped the question for now.",
+  left: "The student went on to something else and left the question as it stood.",
+};
+
+/** How many of an observation's pieces of evidence the model is reminded of. */
+const SEEN_SHOWN = 4;
+
+/** A reply as it is told to the model here: without the notes and the line for the desk, which point at a page. */
+function repliedLines(reply: string): string {
+  return reply
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !/^(note\b|desk:)/.test(line))
+    .join("\n");
+}
+
+function describeList(known: readonly KnownObservation[]): string {
+  if (known.length === 0) return "The list is empty: you have noticed nothing about this student yet.";
+  const lines = known.map((observation, index) => {
+    const questions = observation.seen.length === 1 ? "1 question" : `${observation.seen.length} questions`;
+    const shown = observation.seen.slice(-SEEN_SHOWN).join("; ");
+    const gone =
+      observation.gone === 0
+        ? ""
+        : ` Had its chance and did not show in ${observation.gone === 1 ? "1 question" : `${observation.gone} questions`}.`;
+    return `${index + 1}. ${observation.text} Seen in ${questions}: ${shown}.${gone}`;
+  });
+  return ["The list as it stands:", ...lines].join("\n");
+}
+
+function describeTry(noticed: NoticedTry): string {
+  const parts = noticed.parts
+    .map((part) => (part.marks === null ? part.label : `${part.label} [${part.marks}]`))
+    .join(", ");
+  const which =
+    noticed.tryNumber === 1
+      ? "It was the student's first try at this question."
+      : `It was try number ${noticed.tryNumber} at this question, on a clean page.`;
+  const lines = [
+    "The try:",
+    `Question: ${noticed.title ?? "no name was read for it"}${parts === "" ? "" : `. Parts: ${parts}`}`,
+    `When: ${noticed.when}. ${which}`,
+  ];
+  if (noticed.replies.length === 0) {
+    lines.push("You were not shown this try.");
+  } else {
+    lines.push("Your replies to it, in order:");
+    noticed.replies.forEach((reply, index) => {
+      lines.push(`Look ${index + 1}:`, repliedLines(reply));
+    });
+  }
+  lines.push(`How it ended: ${ENDINGS[noticed.ending]}`);
+  return lines.join("\n");
+}
+
+/**
+ * What the model is sent. `instructions` is companion/noticing.md, whole.
+ * `pictures`, when given, are the question and the working as it stood at
+ * the end of the try.
+ */
+export function noticingRequest(
+  instructions: string,
+  known: readonly KnownObservation[],
+  noticed: NoticedTry,
+  pictures?: { question: Omit<Image, "type">; working: readonly Omit<Image, "type">[] } | null,
+): ModelRequest {
+  const content: ModelPart[] = [{ type: "text", text: `${describeList(known)}\n\n${describeTry(noticed)}` }];
+  if (pictures) {
+    content.push({ type: "text", text: "The question:" }, { type: "image", ...pictures.question });
+    pictures.working.forEach((page, index) => {
+      content.push(
+        {
+          type: "text",
+          text:
+            pictures.working.length === 1
+              ? "The student's working at the end of the try:"
+              : `Page ${index + 1} of ${pictures.working.length} of the student's working at the end of the try:`,
+        },
+        { type: "image", ...page },
+      );
+    });
+  }
+  return { system: instructions, content, maxOutputTokens: NOTICING_MAX_OUTPUT_TOKENS };
+}
+
+/** What a reply says a try adds. */
+export interface Noticed {
+  /** Evidence for lines already on the list. `index` counts from 0. */
+  again: { index: number; kind: "seen" | "gone"; what: string }[];
+  /** New lines, each with what showed it. */
+  fresh: { text: string; what: string }[];
+  /** Lines of the reply that could not be used. */
+  unknown: string[];
+}
+
+/** The longest sentence and the longest "what showed it" that are kept. */
+const MAX_TEXT = 160;
+const MAX_WHAT = 140;
+/** A try adds two new lines at most (companion/noticing.md). */
+const MAX_FRESH = 2;
+
+const clean = (words: string, limit: number) => words.trim().replace(/\s+/g, " ").slice(0, limit);
+
+/**
+ * Reads the model's reply against a list of `listed` lines. A line that
+ * cannot be used is set aside and the rest of the reply still stands: a
+ * number that is not on the list, a second line for the same observation, a
+ * `new:` without its `here:`.
+ */
+export function parseNoticed(answer: string, listed: number): Noticed {
+  const noticed: Noticed = { again: [], fresh: [], unknown: [] };
+  let pending: string | null = null;
+  const dropPending = () => {
+    if (pending !== null) noticed.unknown.push(`new: ${pending}`);
+    pending = null;
+  };
+
+  for (const raw of answer.split("\n")) {
+    const line = raw.trim();
+    if (line === "") continue;
+
+    const here = /^here:\s*(.+)$/.exec(line);
+    if (here && pending !== null) {
+      if (noticed.fresh.length < MAX_FRESH) {
+        noticed.fresh.push({ text: pending, what: clean(here[1] as string, MAX_WHAT) });
+      } else {
+        noticed.unknown.push(`new: ${pending}`);
+      }
+      pending = null;
+      continue;
+    }
+    dropPending();
+
+    const again = /^(seen|gone)\s+(\d+):\s*(.+)$/.exec(line);
+    if (again) {
+      const index = Number(again[2]) - 1;
+      const taken = noticed.again.some((entry) => entry.index === index);
+      if (index >= 0 && index < listed && !taken) {
+        noticed.again.push({
+          index,
+          kind: again[1] as "seen" | "gone",
+          what: clean(again[3] as string, MAX_WHAT),
+        });
+      } else {
+        noticed.unknown.push(line);
+      }
+      continue;
+    }
+
+    const fresh = /^new:\s*(.+)$/.exec(line);
+    if (fresh) {
+      pending = clean(fresh[1] as string, MAX_TEXT);
+      continue;
+    }
+
+    if (/^nothing:/.test(line)) continue;
+    noticed.unknown.push(line);
+  }
+  dropPending();
+  return noticed;
+}
