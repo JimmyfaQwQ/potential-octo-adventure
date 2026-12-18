@@ -16,6 +16,7 @@ type App = ReturnType<typeof setupApp>;
 
 interface You {
   remembers: boolean | null;
+  ask: boolean;
   observations: {
     id: string;
     text: string;
@@ -81,7 +82,14 @@ describe("what the companion notices", () => {
 
     expect(await count("looks")).toBe(2);
     expect(await count("observations")).toBe(0);
-    expect(await you(t, cookie)).toEqual({ remembers: null, observations: [] });
+    expect(await you(t, cookie)).toEqual({ remembers: null, ask: true, observations: [] });
+  });
+
+  it("is not due to ask before the companion has replied to anything", async () => {
+    const t = setupApp();
+    const cookie = await t.signIn("ada@example.com");
+    await bring(t, cookie);
+    expect(await you(t, cookie)).toEqual({ remembers: null, ask: false, observations: [] });
   });
 
   it("goes through the question the student was asked on once they say yes", async () => {
@@ -92,7 +100,7 @@ describe("what the companion notices", () => {
     expect((await remember(t, cookie, true)).status).toBe(200);
     expect(await count("observations")).toBe(1);
     // One question is something that happened. The student is shown a line from two.
-    expect(await you(t, cookie)).toEqual({ remembers: true, observations: [] });
+    expect(await you(t, cookie)).toEqual({ remembers: true, ask: false, observations: [] });
   });
 
   it("shows a line once it has been seen in two questions, with where it came from", async () => {
@@ -199,7 +207,7 @@ describe("what the companion notices", () => {
 
     t.advance(1000);
     expect((await send(t, cookie, "DELETE", "/you/observations")).status).toBe(200);
-    expect(await you(t, cookie)).toEqual({ remembers: true, observations: [] });
+    expect(await you(t, cookie)).toEqual({ remembers: true, ask: false, observations: [] });
 
     // The try that was open when the list was cleared is over now. It was looked at before, so it stays out.
     t.advance(1000);
@@ -219,7 +227,7 @@ describe("what the companion notices", () => {
     await slipped(t, cookie);
 
     await remember(t, cookie, false);
-    expect(await you(t, cookie)).toEqual({ remembers: false, observations: [] });
+    expect(await you(t, cookie)).toEqual({ remembers: false, ask: false, observations: [] });
     expect(await count("observations")).toBe(0);
 
     // Working goes on as before; nothing is gathered from it.

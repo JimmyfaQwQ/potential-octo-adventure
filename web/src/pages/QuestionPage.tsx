@@ -25,6 +25,7 @@ import { dayOf, momentOf } from "../when";
 import { Companion } from "./Companion";
 import { useInkLook } from "./InkLook";
 import { PhotoWorking } from "./PhotoWorking";
+import { LeaveAsking, LeaveLink } from "./ProfileAsk";
 import { type PutAwayTry, TryShown, tryName, useTryPicture } from "./PutAwayTry";
 import { type Part, QuestionParts } from "./QuestionParts";
 import { SchemeLine, SchemeSaid } from "./SchemeLine";
@@ -376,170 +377,172 @@ export function QuestionPage() {
   const schemeWhole: SchemeReady = schemeFound && is !== "sending" && is !== "absent" ? "ready" : schemeLines;
 
   return (
-    <div className="question-page">
-      <header className="question-header">
-        <Link className="question-back" to="/desk">
-          {deskCopy.question.back}
-        </Link>
-        {state === "found" && !finished && (
-          // biome-ignore lint/a11y/useSemanticElements: two buttons that are pressed or not; a fieldset would need a visible legend
-          <div className="working-on" role="group" aria-label={drafts.workingOnLabel}>
-            <button type="button" aria-pressed={onPaper} onClick={() => workOn(true)}>
-              {fromBoards.onPaper.paper}
-            </button>
-            <button type="button" aria-pressed={!onPaper} onClick={() => workOn(false)}>
-              {fromBoards.onPaper.screen}
-            </button>
-          </div>
-        )}
-      </header>
-      {state === "failed" && (
-        <main className="question-failed">
-          <SiteNote
-            action={
-              <button
-                className="button-quiet"
-                type="button"
-                onClick={() => {
-                  setState("loading");
-                  setAttempt((value) => value + 1);
-                }}
-              >
-                {deskDrafts.tryAgain}
+    <LeaveAsking>
+      <div className="question-page">
+        <header className="question-header">
+          <LeaveLink className="question-back" to="/desk">
+            {deskCopy.question.back}
+          </LeaveLink>
+          {state === "found" && !finished && (
+            // biome-ignore lint/a11y/useSemanticElements: two buttons that are pressed or not; a fieldset would need a visible legend
+            <div className="working-on" role="group" aria-label={drafts.workingOnLabel}>
+              <button type="button" aria-pressed={onPaper} onClick={() => workOn(true)}>
+                {fromBoards.onPaper.paper}
               </button>
-            }
-          >
-            {deskDrafts.questionFailed}
-          </SiteNote>
-        </main>
-      )}
-      {state !== "failed" && (
-        <div className="question-body">
-          {/* It scrolls by itself, so it can be reached and scrolled from the keyboard. */}
-          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to take the focus to be scrolled with the keys */}
-          <aside className="question-aside" tabIndex={0} ref={aside}>
-            <div className="question-card">
+              <button type="button" aria-pressed={!onPaper} onClick={() => workOn(false)}>
+                {fromBoards.onPaper.screen}
+              </button>
+            </div>
+          )}
+        </header>
+        {state === "failed" && (
+          <main className="question-failed">
+            <SiteNote
+              action={
+                <button
+                  className="button-quiet"
+                  type="button"
+                  onClick={() => {
+                    setState("loading");
+                    setAttempt((value) => value + 1);
+                  }}
+                >
+                  {deskDrafts.tryAgain}
+                </button>
+              }
+            >
+              {deskDrafts.questionFailed}
+            </SiteNote>
+          </main>
+        )}
+        {state !== "failed" && (
+          <div className="question-body">
+            {/* It scrolls by itself, so it can be reached and scrolled from the keyboard. */}
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to take the focus to be scrolled with the keys */}
+            <aside className="question-aside" tabIndex={0} ref={aside}>
+              <div className="question-card">
+                {state === "found" && (
+                  <img
+                    className="question-photo"
+                    src={`/api/questions/${id}/image`}
+                    alt={deskCopy.question.photoLabel}
+                  />
+                )}
+              </div>
+              {/* Board: PracticeRedo. The try before this one is put away, one press from being shown. */}
+              {state === "found" && !finished && earlier && !peeking && (
+                <div className="try-hidden">
+                  <span>{fromBoards.again.hidden(tryName(earlier.endedAt))}</span>
+                  <button className="try-toggle" type="button" onClick={() => setPeeking(true)}>
+                    {fromBoards.again.show}
+                  </button>
+                </div>
+              )}
               {state === "found" && (
-                <img
-                  className="question-photo"
-                  src={`/api/questions/${id}/image`}
-                  alt={deskCopy.question.photoLabel}
+                <div className="question-brought">
+                  <span className="question-brought-title">{fromBoards.brought.title}</span>
+                  <span className="brought-chip">{fromBoards.brought.question}</span>
+                  <SchemeLine bring={bring} />
+                  <SchemeSaid bring={bring} notFound={drafts.schemeNotFound} />
+                  {bring.picker}
+                </div>
+              )}
+              {state === "found" && parts && (
+                <QuestionParts
+                  // Keyed by how the reading stands, so the card starts from the parts as they were read.
+                  key={`${id}:${read}`}
+                  questionId={id}
+                  parts={parts}
+                  unsure={read === "unsure"}
+                  current={currentPart ?? parts[0]?.label}
+                  onCurrent={(label) => goToPart.current?.(label)}
+                  title={title}
+                  started={startedParts}
+                  // The card offers the mark scheme too, while the question has none.
+                  onAddScheme={
+                    bring.phase.is === "absent" && !bring.busy && !paper?.noScheme ? bring.add : undefined
+                  }
+                  onChecked={(checked) => {
+                    setParts(checked);
+                    setRead("read");
+                  }}
                 />
               )}
-            </div>
-            {/* Board: PracticeRedo. The try before this one is put away, one press from being shown. */}
-            {state === "found" && !finished && earlier && !peeking && (
-              <div className="try-hidden">
-                <span>{fromBoards.again.hidden(tryName(earlier.endedAt))}</span>
-                <button className="try-toggle" type="button" onClick={() => setPeeking(true)}>
-                  {fromBoards.again.show}
-                </button>
-              </div>
-            )}
-            {state === "found" && (
-              <div className="question-brought">
-                <span className="question-brought-title">{fromBoards.brought.title}</span>
-                <span className="brought-chip">{fromBoards.brought.question}</span>
-                <SchemeLine bring={bring} />
-                <SchemeSaid bring={bring} notFound={drafts.schemeNotFound} />
-                {bring.picker}
-              </div>
-            )}
-            {state === "found" && parts && (
-              <QuestionParts
-                // Keyed by how the reading stands, so the card starts from the parts as they were read.
-                key={`${id}:${read}`}
-                questionId={id}
-                parts={parts}
-                unsure={read === "unsure"}
-                current={currentPart ?? parts[0]?.label}
-                onCurrent={(label) => goToPart.current?.(label)}
-                title={title}
-                started={startedParts}
-                // The card offers the mark scheme too, while the question has none.
-                onAddScheme={
-                  bring.phase.is === "absent" && !bring.busy && !paper?.noScheme ? bring.add : undefined
-                }
-                onChecked={(checked) => {
-                  setParts(checked);
-                  setRead("read");
+            </aside>
+            {finished && done && (
+              <FinishedTry
+                key={`${id}:${tryOnPage.number}`}
+                shown={{
+                  questionId: id,
+                  number: tryOnPage.number,
+                  endedAt: done.at,
+                  onPaper,
+                  pages: working.pages,
+                  answer: working.look?.current ? working.look.answer : null,
                 }}
+                parts={partLabels}
+                againPath={cleanPagePath}
               />
             )}
-          </aside>
-          {finished && done && (
-            <FinishedTry
-              key={`${id}:${tryOnPage.number}`}
-              shown={{
-                questionId: id,
-                number: tryOnPage.number,
-                endedAt: done.at,
-                onPaper,
-                pages: working.pages,
-                answer: working.look?.current ? working.look.answer : null,
-              }}
-              parts={partLabels}
-              againPath={cleanPagePath}
-            />
-          )}
-          {/* Keyed by question and try, so each opens with its own ink and tools, or its own photos. */}
-          {state === "found" &&
-            !finished &&
-            (() => {
-              const shared: PaperProps = {
-                questionId: id,
-                ceilingReached,
-                parts: parts ?? NO_PARTS,
-                onCurrentPart: setCurrentPart,
-                onStartedParts: setStartedParts,
-                goToPart,
-                scheme:
-                  bring.phase.is === "read"
-                    ? "with"
-                    : bring.phase.is !== "absent" && bring.phase.is !== "none"
-                      ? "coming"
-                      : paper?.noScheme
-                        ? "said-none"
-                        : "without",
-                onAddScheme: bring.busy ? undefined : bring.add,
-                onNoSchemeForPaper: paper && !paper.noScheme ? () => void sayNoScheme(paper.id) : undefined,
-                schemeLines,
-                schemeWhole,
-                skippedAt,
-                deskPath: paper ? `/papers/${paper.id}` : "/desk",
-                tryNumber: tryOnPage.number,
-                comesBack: wouldComeBack,
-                begin: tryOnPage.pending ? begin : undefined,
-                cleanPagePath,
-                earlierForLook:
-                  earlier && !earlier.onPaper && typeof earlierPicture === "object"
-                    ? { page: earlierPicture.blob, said: earlierPicture.said }
-                    : undefined,
-                // With the earlier try already laid beside the working, there is nothing more to open.
-                onSeeBoth: earlier && !peeking ? () => setPeeking(true) : undefined,
-                peek:
-                  earlier && peeking ? (
-                    <aside className="try-peek" aria-label={tryName(earlier.endedAt)}>
-                      <div className="try-peek-head">
-                        <h2 className="try-peek-title">{tryName(earlier.endedAt)}</h2>
-                        <button className="try-toggle" type="button" onClick={() => setPeeking(false)}>
-                          {fromBoards.again.hide}
-                        </button>
-                      </div>
-                      <TryShown shown={earlier} picture={earlierPicture} layout="card" />
-                    </aside>
-                  ) : undefined,
-              };
-              const key = `${id}:${tryOnPage.number}`;
-              return onPaper ? (
-                <PhotoWorking key={`${key}:paper`} {...shared} working={working} onWorking={setWorking} />
-              ) : (
-                <Paper key={key} {...shared} />
-              );
-            })()}
-        </div>
-      )}
-    </div>
+            {/* Keyed by question and try, so each opens with its own ink and tools, or its own photos. */}
+            {state === "found" &&
+              !finished &&
+              (() => {
+                const shared: PaperProps = {
+                  questionId: id,
+                  ceilingReached,
+                  parts: parts ?? NO_PARTS,
+                  onCurrentPart: setCurrentPart,
+                  onStartedParts: setStartedParts,
+                  goToPart,
+                  scheme:
+                    bring.phase.is === "read"
+                      ? "with"
+                      : bring.phase.is !== "absent" && bring.phase.is !== "none"
+                        ? "coming"
+                        : paper?.noScheme
+                          ? "said-none"
+                          : "without",
+                  onAddScheme: bring.busy ? undefined : bring.add,
+                  onNoSchemeForPaper: paper && !paper.noScheme ? () => void sayNoScheme(paper.id) : undefined,
+                  schemeLines,
+                  schemeWhole,
+                  skippedAt,
+                  deskPath: paper ? `/papers/${paper.id}` : "/desk",
+                  tryNumber: tryOnPage.number,
+                  comesBack: wouldComeBack,
+                  begin: tryOnPage.pending ? begin : undefined,
+                  cleanPagePath,
+                  earlierForLook:
+                    earlier && !earlier.onPaper && typeof earlierPicture === "object"
+                      ? { page: earlierPicture.blob, said: earlierPicture.said }
+                      : undefined,
+                  // With the earlier try already laid beside the working, there is nothing more to open.
+                  onSeeBoth: earlier && !peeking ? () => setPeeking(true) : undefined,
+                  peek:
+                    earlier && peeking ? (
+                      <aside className="try-peek" aria-label={tryName(earlier.endedAt)}>
+                        <div className="try-peek-head">
+                          <h2 className="try-peek-title">{tryName(earlier.endedAt)}</h2>
+                          <button className="try-toggle" type="button" onClick={() => setPeeking(false)}>
+                            {fromBoards.again.hide}
+                          </button>
+                        </div>
+                        <TryShown shown={earlier} picture={earlierPicture} layout="card" />
+                      </aside>
+                    ) : undefined,
+                };
+                const key = `${id}:${tryOnPage.number}`;
+                return onPaper ? (
+                  <PhotoWorking key={`${key}:paper`} {...shared} working={working} onWorking={setWorking} />
+                ) : (
+                  <Paper key={key} {...shared} />
+                );
+              })()}
+          </div>
+        )}
+      </div>
+    </LeaveAsking>
   );
 }
 

@@ -9,6 +9,7 @@ import { readAnswer } from "../look";
 import "./Companion.css";
 import { IssueNumber } from "./IssueNumber";
 import type { LookSource } from "./look-source";
+import { useLeave } from "./ProfileAsk";
 import { SchemeAsk } from "./SchemeLine";
 import {
   EndAttempt,
@@ -174,6 +175,8 @@ export function Companion({
   /** The try on the page is started, or has just been. */
   const started = async () => !begin || (await begin());
   const navigate = useNavigate();
+  /** The way out of the question: the companion may have something to ask first (./ProfileAsk.tsx). */
+  const leave = useLeave();
   const [corner, setCorner] = useState<Corner>({ at: "idle" });
   const [reached, setReached] = useState(ceilingReached);
   /** "I don't have one", in the frame that says there is no mark scheme: it is put away. */
@@ -430,7 +433,7 @@ export function Companion({
     if (!nextPart) {
       await api.questions[":id"].done.$post({ param: { id: questionId } }).catch(() => undefined);
     }
-    navigate("/desk");
+    leave("/desk");
   }
   const thatsItButton = (
     <button className="companion-secondary" type="button" onClick={() => void thatsIt()}>

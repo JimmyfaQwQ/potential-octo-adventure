@@ -1,0 +1,132 @@
+/*
+ * Board: ProfileAsk. The companion's question before it keeps anything about
+ * how a student works. Values are the board's; the two answers have the
+ * corners of everything one line high (tokens.css, --radius-line).
+ *
+ * The card comes up when the student is on their way out of a question, so
+ * it lies over the page, in the corner the companion speaks from, and the
+ * page behind it waits.
+ */
+.profile-ask-over {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 24px;
+  box-sizing: border-box;
+  background: rgba(29, 32, 38, 0.18);
+}
+
+.profile-ask {
+  width: 560px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border-radius: 18px;
+  border: 1px solid var(--color-companion-border);
+  background: var(--color-companion-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.profile-ask-said {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.profile-ask-dot {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-companion);
+}
+
+.profile-ask-said p,
+.profile-ask-things {
+  margin: 0;
+  font-family: var(--font-companion);
+  color: var(--color-text);
+}
+
+.profile-ask-said p {
+  font-size: 20px;
+  line-height: 1.45;
+}
+
+.profile-ask-things {
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.profile-ask-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-ask-yes,
+.profile-ask-no {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  border-radius: var(--radius-line);
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.profile-ask-yes {
+  padding: 0 16px;
+  border: 0;
+  background: var(--color-companion);
+  color: var(--color-surface);
+}
+
+.profile-ask-no {
+  padding: 0 14px;
+  border: 1px solid var(--color-companion-border);
+  background: var(--color-surface);
+  color: var(--color-companion-text);
+}
+
+.profile-ask-yes:disabled,
+.profile-ask-no:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.profile-ask-yes:focus-visible,
+.profile-ask-no:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}
+
+.profile-ask-either {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-soft);
+}
+
+/* On a phone the card is as wide as the screen allows and sits at its foot. */
+@media (max-width: 520px) {
+  .profile-ask-over {
+    padding: 12px;
+  }
+
+  .profile-ask {
+    padding: 20px;
+  }
+
+  .profile-ask-said p {
+    font-size: 18px;
+  }
+}

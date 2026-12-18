@@ -10,6 +10,7 @@ import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
 import { drafts, fromBoards } from "../copy/practice";
 import { usePageTitle } from "../page-title";
 import { momentOf } from "../when";
+import { LeaveAsking, LeaveLink } from "./ProfileAsk";
 import { FIRST_MARK_Y } from "./QuestionPage";
 import "./MarkSchemePage.css";
 
@@ -86,71 +87,73 @@ export function MarkSchemePage() {
 
   const { markSchemeView } = fromBoards;
   return (
-    <div className="scheme-view">
-      <header className="question-header">
-        <Link className="question-back" to="/desk">
-          {deskCopy.question.back}
-        </Link>
-      </header>
-      {state === "failed" && (
-        <main className="question-failed">
-          <SiteNote
-            action={
-              <button
-                className="button-quiet"
-                type="button"
-                onClick={() => {
-                  setState("loading");
-                  setAttempt((value) => value + 1);
-                }}
-              >
-                {deskDrafts.tryAgain}
-              </button>
-            }
-          >
-            {deskDrafts.questionFailed}
-          </SiteNote>
-        </main>
-      )}
-      {state === "found" && (
-        <div className="scheme-view-body">
-          <section className="scheme-view-working" aria-labelledby="scheme-view-working">
-            <h1 className="scheme-view-heading" id="scheme-view-working">
-              {markSchemeView.working}
-            </h1>
-            {photos.length > 0 ? (
-              photos.map((photo) => (
-                <img
-                  key={photo.number}
-                  className="scheme-view-picture scheme-view-photo"
-                  src={`/api/questions/${id}/working/pages/${photo.number}?v=${photo.at}`}
-                  alt={drafts.photoAlt(photo.number)}
-                />
-              ))
-            ) : (
-              <Working questionId={id} tryNumber={tryNumber} parts={parts} />
-            )}
-          </section>
-          <section className="scheme-view-scheme" aria-label={markSchemeView.schemeLabel}>
-            <h2 className="scheme-view-heading">{markSchemeView.scheme}</h2>
-            {strips.map((strip) => (
-              <Strip key={`${strip.page}:${strip.from}`} questionId={id} strip={strip} />
-            ))}
-            <div className="scheme-view-foot">
-              {comesBack && (
-                <div className="scheme-view-said">
-                  <span className="corner-dot" aria-hidden="true" />
-                  <p>{markSchemeView.comesBack}</p>
-                </div>
+    <LeaveAsking>
+      <div className="scheme-view">
+        <header className="question-header">
+          <LeaveLink className="question-back" to="/desk">
+            {deskCopy.question.back}
+          </LeaveLink>
+        </header>
+        {state === "failed" && (
+          <main className="question-failed">
+            <SiteNote
+              action={
+                <button
+                  className="button-quiet"
+                  type="button"
+                  onClick={() => {
+                    setState("loading");
+                    setAttempt((value) => value + 1);
+                  }}
+                >
+                  {deskDrafts.tryAgain}
+                </button>
+              }
+            >
+              {deskDrafts.questionFailed}
+            </SiteNote>
+          </main>
+        )}
+        {state === "found" && (
+          <div className="scheme-view-body">
+            <section className="scheme-view-working" aria-labelledby="scheme-view-working">
+              <h1 className="scheme-view-heading" id="scheme-view-working">
+                {markSchemeView.working}
+              </h1>
+              {photos.length > 0 ? (
+                photos.map((photo) => (
+                  <img
+                    key={photo.number}
+                    className="scheme-view-picture scheme-view-photo"
+                    src={`/api/questions/${id}/working/pages/${photo.number}?v=${photo.at}`}
+                    alt={drafts.photoAlt(photo.number)}
+                  />
+                ))
+              ) : (
+                <Working questionId={id} tryNumber={tryNumber} parts={parts} />
               )}
-              <Link className="button-primary" to={`/questions/${id}?again`}>
-                {fromBoards.again.tryAgain}
-              </Link>
-            </div>
-          </section>
-        </div>
-      )}
-    </div>
+            </section>
+            <section className="scheme-view-scheme" aria-label={markSchemeView.schemeLabel}>
+              <h2 className="scheme-view-heading">{markSchemeView.scheme}</h2>
+              {strips.map((strip) => (
+                <Strip key={`${strip.page}:${strip.from}`} questionId={id} strip={strip} />
+              ))}
+              <div className="scheme-view-foot">
+                {comesBack && (
+                  <div className="scheme-view-said">
+                    <span className="corner-dot" aria-hidden="true" />
+                    <p>{markSchemeView.comesBack}</p>
+                  </div>
+                )}
+                <Link className="button-primary" to={`/questions/${id}?again`}>
+                  {fromBoards.again.tryAgain}
+                </Link>
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </LeaveAsking>
   );
 }
 

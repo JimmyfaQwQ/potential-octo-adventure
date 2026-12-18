@@ -35,9 +35,20 @@ export function createYouRoutes({ db, jobs, config, now }: YouDeps) {
         const userId = c.var.user.userId;
         const remembers = await remembersOf(db, userId);
         const observations = remembers ? shownOf(await storedOf(db, userId), config.noticing, now()) : [];
+        // The question is due once the companion has replied to some working of theirs (board: ProfileAsk).
+        const replied =
+          remembers === null
+            ? await db.query(
+                `SELECT 1 FROM looks JOIN questions ON questions.id = looks.question_id
+                 WHERE questions.user_id = ? LIMIT 1`,
+                [userId],
+              )
+            : null;
         return c.json({
           /** Null while the student has not been asked. */
           remembers,
+          /** The student has not been asked yet, and it is time to: the page asks when they leave a question. */
+          ask: (replied?.rows.length ?? 0) > 0,
           observations: observations.map((observation) => ({
             id: observation.id,
             text: observation.text,

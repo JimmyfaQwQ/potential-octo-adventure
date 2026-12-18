@@ -1,6 +1,6 @@
-import { Link } from "react-router";
 import type { SchemePart } from "worker/src/app/scheme";
 import { drafts, fromBoards } from "../copy/practice";
+import { LeaveLink } from "./ProfileAsk";
 import "./Stuck.css";
 
 /**
@@ -178,9 +178,9 @@ export function Skipped(props: { backTo: string; onUndo: () => void }) {
         <p>{skipped.said}</p>
       </div>
       <div className="companion-actions">
-        <Link className="companion-primary" to={props.backTo}>
+        <LeaveLink className="companion-primary" to={props.backTo}>
           {skipped.back}
-        </Link>
+        </LeaveLink>
         <button className="companion-link" type="button" onClick={props.onUndo}>
           {skipped.undo}
         </button>
