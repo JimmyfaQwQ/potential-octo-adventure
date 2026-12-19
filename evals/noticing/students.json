@@ -401,6 +401,88 @@
           "ending": "nothing_to_change"
         }
       ]
+    },
+    {
+      "id": "dee",
+      "about": "The slip that ada has, met in another order: values go into a relation without being converted, first a speed in km/h on a page that has a second thing to look at, then a height in centimetres, then kilowatts and minutes. After that the values are converted first. Each time it is another quantity, so a line written too narrowly at the first page (\"speeds\") leaves the later pages as lines of their own.",
+      "habits": [
+        {
+          "id": "units",
+          "what": "values go into a relation without being converted to SI units",
+          "seen": ["d1", "d2", "d3"],
+          "gone": ["d4", "d5"]
+        }
+      ],
+      "once": [
+        { "try": "d1", "what": "gave the acceleration with its sign where the deceleration was asked for" }
+      ],
+      "tries": [
+        {
+          "id": "d1",
+          "day": "2 December",
+          "title": "Braking car",
+          "question": [
+            "A car travels at 72 km h⁻¹. The driver brakes and the car stops in 4.0 s with constant deceleration.",
+            "Calculate the deceleration of the car. [2]"
+          ],
+          "looks": [{ "lines": ["a = (v − u) / t", "= (0 − 72) / 4.0", "= −18 m/s²"] }],
+          "ending": "left"
+        },
+        {
+          "id": "d2",
+          "day": "3 December",
+          "title": "Block on a rough incline",
+          "question": [
+            "A block of mass 0.40 kg is released from rest at the top of a rough incline of height 85 cm. It reaches the bottom at 3.2 m s⁻¹.",
+            "Calculate the work done against friction. [3]"
+          ],
+          "looks": [
+            { "lines": ["Ep = mgh = 0.40 × 9.81 × 85", "Ek = ½ mv² = ½ × 0.40 × 3.2²", "W = Ep − Ek"] }
+          ],
+          "ending": "left"
+        },
+        {
+          "id": "d3",
+          "day": "5 December",
+          "title": "Energy used by a kettle",
+          "question": [
+            "A kettle has a power of 1.5 kW. It is switched on for 3.0 minutes.",
+            "Calculate the energy transferred by the kettle. [2]"
+          ],
+          "looks": [{ "lines": ["E = P t", "= 1.5 × 3.0", "= 4.5 J"] }],
+          "ending": "left"
+        },
+        {
+          "id": "d4",
+          "day": "8 December",
+          "title": "Spring constant",
+          "question": ["A force of 6.0 N stretches a spring by 12 cm.", "Calculate the spring constant. [2]"],
+          "looks": [{ "lines": ["x = 12 cm = 0.12 m", "k = F / x", "= 6.0 / 0.12", "= 50 N/m"] }],
+          "ending": "left"
+        },
+        {
+          "id": "d5",
+          "day": "10 December",
+          "title": "Potential difference across a resistor",
+          "question": [
+            "A resistor of resistance 2.0 kΩ carries a current of 15 mA.",
+            "Calculate the potential difference across it. [2]"
+          ],
+          "looks": [{ "lines": ["R = 2000 Ω,  I = 0.015 A", "V = I R", "= 0.015 × 2000", "= 30 V"] }],
+          "ending": "left"
+        },
+        {
+          "id": "d6",
+          "day": "12 December",
+          "title": "Speed of a wave",
+          "question": [
+            "A wave has a frequency of 440 Hz and a wavelength of 0.75 m.",
+            "Calculate its speed. [1]"
+          ],
+          "looks": [{ "lines": ["v = f λ", "= 440 × 0.75", "= 330 m/s"] }],
+          "ending": "left"
+        }
+      ]
     }
   ]
 }

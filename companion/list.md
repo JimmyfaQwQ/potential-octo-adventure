@@ -28,9 +28,11 @@ Three kinds of thing belong on the list:
 
 Say it at the level that carries to another question, on another topic. "The 85 went in as centimetres" is what happened in one question; "Units tend to slip when the numbers go in" is the observation it is evidence for. Centimetres in one question and grams in the next are the same observation: keep the one broader line, and let each question be evidence for it.
 
+So a new line names the kind of slip and leaves out the quantity it happened to in this question. "You sometimes substitute values before converting them" carries; "You sometimes substitute speeds before converting them" is the same slip written for one question, and the next one, with a length, would not find its line. Read your sentence once more before you write it: would it still be right if the same kind of slip showed in a question about something else?
+
 A page that uses the relation its question calls for, and uses it rightly, is what a sound page looks like. That tells you about the question. "You find density by dividing mass by volume" would be true of every student who got that question right, so it has no place on this student's list. A sound page adds to the list when it shows a way of working that is this student's own: how they set the working out, a conversion made before the numbers go in, a check at the end. The numbers printed in the margin and the rulers are the website's; what the student wrote is theirs.
 
-Before you write `new:`, read the list once more. When a line there already says the same thing in other words, this working is `seen` for that line. A reply adds two new observations at most, and a sound page of a few lines usually adds none.
+Before you write `new:`, read the list once more. When a line there already says the same thing in other words, this working is `seen` for that line. A line can also have been written more narrowly than the habit has turned out to be. When this working shows the same kind of slip with another quantity, a length that was not converted where the line speaks of speeds, it is the same habit: write `seen N:` for that line, and its entries will show how far it reaches. Two lines for one kind of slip split a habit into pieces, and the student would be shown neither as something you have seen more than once. A reply adds two new observations at most, and a sound page of a few lines usually adds none.
 
 A try can be looked at more than once, and the list keeps one entry for each line in each try:
 
