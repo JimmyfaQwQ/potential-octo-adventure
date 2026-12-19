@@ -150,6 +150,12 @@ export interface CompanionProps {
   onSeeBoth?: () => void;
   /** Reading the whole mark scheme now would bring the question back to the desk in a few days. */
   comesBack: boolean;
+  /**
+   * The page was opened to read what the companion said about the working
+   * while it was closed (./saved-look.ts): its card is open on that reply,
+   * as it would be had the student just asked.
+   */
+  openOnLast?: boolean;
 }
 
 export function Companion({
@@ -172,13 +178,20 @@ export function Companion({
   begin,
   onSeeBoth,
   comesBack,
+  openOnLast,
 }: CompanionProps) {
   /** The try on the page is started, or has just been. */
   const started = async () => !begin || (await begin());
   const navigate = useNavigate();
   /** The way out of the question: the companion may have something to ask first (./ProfileAsk.tsx). */
   const leave = useLeave();
-  const [corner, setCorner] = useState<Corner>({ at: "idle" });
+  const [corner, setCorner] = useState<Corner>(() => {
+    const last = openOnLast ? working.lastAnswer?.() : undefined;
+    // The student has not read this reply yet: to them it is the first on the question.
+    return last && readAnswer(last, true).shape !== null
+      ? { at: "answer", answer: last, firstLook: true, near: false, ownReading: scheme === "without" }
+      : { at: "idle" };
+  });
   const [reached, setReached] = useState(ceilingReached);
   /** "I don't have one", in the frame that says there is no mark scheme: it is put away. */
   const [ownPutAway, setOwnPutAway] = useState(false);

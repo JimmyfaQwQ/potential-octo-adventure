@@ -178,9 +178,12 @@ export function createPaperRoutes(deps: PaperDeps) {
               written_at: number | null;
               flagged: number;
               looked: number;
+              /** Its current try, counted from 1. */
+              try: number;
             }>(
               `SELECT id, position, number, words, marks, skipped_at, done_at, done_by,
-                      ${READ_BEFORE} AS read_before, written_at, flagged, ${LOOKED} AS looked
+                      ${READ_BEFORE} AS read_before, written_at, flagged, ${LOOKED} AS looked,
+                      try_number AS try
                FROM questions WHERE paper_id = ? ORDER BY position`,
               [paper.id],
             )

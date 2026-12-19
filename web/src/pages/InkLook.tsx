@@ -1,6 +1,13 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { aboutWorking } from "worker/src/app/feedback-format";
-import { changesSince, type Note, placeNotes, type ScreenBox, sentLines } from "../canvas/notes";
+import {
+  changesSince,
+  type Note,
+  placeNotes,
+  type ScreenBox,
+  type SentLine,
+  sentLines,
+} from "../canvas/notes";
 import { linesOf, renderPageImage } from "../canvas/page-image";
 import { measured } from "../canvas/typed";
 import type { OpenInkPage } from "../canvas/useInkPage";
@@ -22,6 +29,33 @@ import type { LookSource } from "./look-source";
  */
 
 const boxOf = (rect: DOMRect): ScreenBox => [rect.left, rect.top, rect.right, rect.bottom];
+
+/**
+ * The notes an answer puts on the page it was written about. `sent` are the
+ * page's lines as the companion was sent them, by their printed numbers;
+ * `whole` is false while the answer is still arriving.
+ */
+export function notesIn(answer: string, whole: boolean, sent: readonly SentLine[]): Note[] {
+  const { lines } = readAnswer(answer, whole);
+  const arrow = !lines.some((line) => line.tag === "complete");
+  // A note belongs to the line it comes after. With several things to
+  // look at, a note takes the number of its own.
+  const several = lines.filter((line) => line.tag === "try").length > 1;
+  let direction = 0;
+  let afterTry = false;
+  return lines.flatMap((line) => {
+    if (line.tag !== "note") {
+      afterTry = line.tag === "try";
+      if (afterTry) direction += 1;
+      return [];
+    }
+    const beside = sent[line.line - 1];
+    if (!beside) return [];
+    const note: Note = { text: line.text, arrow, ...beside };
+    if (several && afterTry) note.number = direction;
+    return [note];
+  });
+}
 
 export interface InkLookProps {
   questionId: string;
@@ -111,6 +145,7 @@ export function useInkLook({
     isEmpty: () => page.isEmpty() && typed.lines.length === 0,
     // On a new try, feedback on the try before it counts: the question is not new to the companion.
     looked: () => companion.looked || Boolean(earlier?.said),
+    lastAnswer: () => companion.last?.answer,
 
     async begin() {
       const typedNow = typed.lines;
@@ -132,28 +167,6 @@ export function useInkLook({
       // "The companion may make one comparison with last time": once it has, the earlier try stays put away.
       const compared = last !== undefined && /^last_time:/m.test(last.answer);
 
-      const notesIn = (answer: string, whole: boolean): Note[] => {
-        const { lines } = readAnswer(answer, whole);
-        const arrow = !lines.some((line) => line.tag === "complete");
-        // A note belongs to the line it comes after. With several things to
-        // look at, a note takes the number of its own.
-        const several = lines.filter((line) => line.tag === "try").length > 1;
-        let direction = 0;
-        let afterTry = false;
-        return lines.flatMap((line) => {
-          if (line.tag !== "note") {
-            afterTry = line.tag === "try";
-            if (afterTry) direction += 1;
-            return [];
-          }
-          const beside = sent[line.line - 1];
-          if (!beside) return [];
-          const note: Note = { text: line.text, arrow, ...beside };
-          if (several && afterTry) note.number = direction;
-          return [note];
-        });
-      };
-
       // The notes from the last look were about the page as it was then. They
       // come off while the companion reads, and stay off once it has answered.
       // A look that is cancelled or fails puts them back, since nothing replaced them.
@@ -170,7 +183,7 @@ export function useInkLook({
             signal,
             (answer) => {
               onAnswer(answer);
-              const arrived = notesIn(answer, false);
+              const arrived = notesIn(answer, false, sent);
               // A first note gets its number only once a second thing to look at has arrived.
               const now = arrived.map((note) => note.number ?? 0).join();
               if (now !== shown || arrived.length === 0) {
@@ -185,7 +198,7 @@ export function useInkLook({
             keepNotes(before);
           } else {
             const { shape } = readAnswer(answer, true);
-            keepNotes(notesIn(answer, true));
+            keepNotes(notesIn(answer, true, sent));
             if (aboutWorking(shape)) companion.looked = true;
             // What the site said about safety is not something to say again, and a
             // page read as empty has nothing to compare the next one with.

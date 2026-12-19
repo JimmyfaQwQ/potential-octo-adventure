@@ -291,7 +291,7 @@
 - 一口气做：每道题一页草稿，题目在左、纸在右，和做题页是同一张纸、同一套工具。顶栏是题号（写过的下面有一道短线，当前的是黑底，标过的是虚线框）、"Flag to come back" 和 "‹ Leave, keep my place"。伴侣的角落只有 "Quiet until you're done" 和 "I'm done"。
 - 离开再回来：从书桌点这张卷子，回到离开时的那道题。
 - 点了 "I'm done"：伴侣把写过的题一道一道看，和 Show my working 是同一种调用，每道题算一次；页面上说它读到第几道。都看完后再有一次调用，只读它自己对各题说过的话，写出回顾。
-- 回顾页：最上面一句是三种之一（见 `decisions.md`）；下面最多三道最值得看的题，每道一句话和这类题的名字，点了打开那道题，纸上有伴侣的批注；再下面折着其余各题，每题一句，空着的和标过的会说到；带了评分标准时有 "See the mark scheme next to my working"；"That's enough for today" 回书桌。
+- 回顾页：最上面一句是三种之一（见 `decisions.md`）；下面最多三道最值得看的题，每道一句话和这类题的名字，点了打开那道题，纸上有伴侣的批注；再下面折着其余各题，每题一句，空着的和标过的会说到；"That's enough for today" 回书桌。
 - 回顾留着：之后从书桌点这张卷子是题目列表，上面有回到回顾页的入口。每道题和平常的题一样接着做。
 
 对应的画板：`WholeKeep`、`WholeScreen`、`WholeReview`。
@@ -311,6 +311,7 @@
 - 在纸上做整张卷子（`WholeOnPaper`）、计时、"Before you start"（`WholeStart`）
 - A bit at a time 的建议顺序（`WholePick`、`PracticeDip` 那一组）、Homework（`WholePickSet`）、Save for a mock（`MockSaved`）
 - "Yes, help me"（等探一探）、"Count my own marks"（`ExamCount`）
+- 回顾页上的 "See the mark scheme next to my working"：草稿和评分标准并排的那一页现在只在一道题的作答以看评分标准结束之后才有，一张卷子的并排页要另做
 - 安静做卷时点圆点（`TapQuiet`）、公式表
 - 选择题的卷子（25 到 40 道题）逐题看要等多久、花多少
 - 回顾里说到伴侣对学生的了解

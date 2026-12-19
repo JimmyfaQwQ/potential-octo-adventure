@@ -6,6 +6,23 @@
 - 修掉的那一条删掉。
 - 开工前不用读这份文件；统一修的时候，或者碰到一处想知道是不是已知的，再翻它。
 
+## 第九步
+
+- 一道题写了又全擦掉，回顾里说的是 "I didn't get to read this one."，不是 "left blank."：后端只知道这道题存过页，不知道页上现在是空的。
+- 回顾写出来就留着，不会重写：学生之后改了某道题再给伴侣看，回顾页还是原来那几句。
+- 逐题看的途中到了每日上限：剩下的题按“没读到”写进回顾，第二天不会自己补读。
+- 逐题看是浏览器一道一道发的，学生在读题的那一两分钟里关掉页面，剩下的题要等他再打开回顾页才接着读。
+- 选了 A bit at a time 之后，界面上没有改成 Straight through 的入口（后端允许改）。
+- 安静做卷时，顶栏里当前这道题写没写、标没标，要换到别的题才更新；当前题标了之后是右边的按钮变成虚线框。
+- 从回顾页点进一道题，伴侣的卡片是打开的；从卷子的题目列表点进去，只有纸上折着的 "note" 标签，要点 Show my working 才复述。
+- 做完之后卷子的题目列表里，各题那一行不显示 "To look at: …"（单独带来的题在书桌上有）。
+- 回顾第一句的填空有时读着不顺：见过 "Maybe look closer into choosing a method that uses the information the question gives you."。
+- 一道只差算数、可以去下一问的题（`next:`），在 "You're good with this." 的卷子里还是得了一句 "only the calculator step is left"。
+- 两道同类的题，这类题的名字有时不一样（一次 "Energy with friction"，一次 "Braking and energy"）。
+- 选择题的卷子（25 到 40 道）没试过：逐题看要等多久、花多少没量。
+- 回顾页、选用法的卡片在窄屏上没看过。
+- `drafts` 里 agent 起草的句子在 `web/src/copy/paper.ts`：不足三道时的标题、没有要看的题时的折叠标题、读题时的两句、三句由网站说的话。
+
 ## 第八步
 
 - 走哪一种回应由后端写进请求，伴侣照着写 `next:` 或 `finish:`；它要是写反了，页面照它写的显示，后端不拦。实测 22 次没见到写反的。
@@ -147,6 +164,9 @@
 | 传照片的按钮（`PaperPair`） | Upload a photo from this laptop instead；现在是 "Upload a photo" | 同上 |
 | 没在记的时候“关于你”页上的话（`HomeNoMemory`） | 第一句后面还有 "If you turn it on, I can tell you whether you are on track and suggest what to do each day."；现在没有这一句 | 首页的状态和今天的计划做出来之后 |
 | 顶栏（`AboutYou` 等） | Practice、Learn、You 三项；现在没有 Learn | Learn 做出来之后 |
+| 回顾页第三种回应（`WholeReview`） | Maybe look closer into the direction of a field. Want me to help?，后面是 "Yes, help me" 和 "Not now"；现在句子到 "…field." 为止，没有按钮 | 探一探做出来之后 |
+| 选用法的卡片（`WholeKeep`） | 四项；现在只有 Straight through 和 A bit at a time，后一项的说明用的是 `WholeStart` 上那一句 "One question, a word from me, then the next. Stop whenever you like." | 建议顺序、Homework、Save for a mock 各自做出来之后 |
+| 安静做卷的顶栏（`WholeScreen`） | 右边有 "Formula sheet"；现在没有 | 公式表做出来之后 |
 | 照片上面的两个按钮（`PaperFeedback`） | Retake on your phone、Add a page on your phone，在题目下面；现在是 "Retake"、"Add a page"，在照片上面 | 同上 |
 
 另有三处去掉的链接，对应的页面做出来后加回：首页页脚的 "See where the money goes"，注册页的 "terms" 和 "What happens to what you bring"。

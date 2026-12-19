@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useParams } from "react-router";
 import { AboutYou } from "./pages/AboutYou";
 import { BuildCheck } from "./pages/BuildCheck";
 import { Desk } from "./pages/Desk";
@@ -7,6 +7,7 @@ import { DevInk } from "./pages/DevInk";
 import { Landing } from "./pages/Landing";
 import { MarkSchemePage } from "./pages/MarkSchemePage";
 import { PaperPage } from "./pages/PaperPage";
+import { PaperReview } from "./pages/PaperReview";
 import { QuestionPage } from "./pages/QuestionPage";
 import { Settings } from "./pages/Settings";
 import { SignUp } from "./pages/SignUp";
@@ -35,6 +36,15 @@ function SignedInOnly({ children }: { children: ReactNode }) {
   if (session.state === "loading") return null;
   if (session.state === "signed-out") return <Navigate to="/" replace />;
   return children;
+}
+
+/**
+ * A question's page, new for each question: going from one question of a
+ * paper straight to the next must not carry the first one's state over.
+ */
+function QuestionById() {
+  const { id } = useParams();
+  return <QuestionPage key={id} />;
 }
 
 export function App() {
@@ -76,7 +86,7 @@ export function App() {
         path="/questions/:id"
         element={
           <SignedInOnly>
-            <QuestionPage />
+            <QuestionById />
           </SignedInOnly>
         }
       />
@@ -93,6 +103,14 @@ export function App() {
         element={
           <SignedInOnly>
             <PaperPage />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/papers/:id/review"
+        element={
+          <SignedInOnly>
+            <PaperReview />
           </SignedInOnly>
         }
       />

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api } from "../api";
 import { bringQuestion, questionImage, type Strip } from "../bring/crop";
 import { type SchemeView, useBringScheme } from "../bring/scheme";
 import { canSendAgain, sendAgain, useSending } from "../bring/sending";
 import { SiteNote } from "../components/SiteNote";
 import { drafts, fromBoards } from "../copy/desk";
+import { fromBoards as wholeCopy } from "../copy/paper";
 import { changedFromBoards, fromBoards as practiceCopy, drafts as practiceDrafts } from "../copy/practice";
 import { usePageTitle } from "../page-title";
 import { CutFoot, CutHead, CutList, type CutQuestion, cutLinesOn, useCut } from "./PaperCut";
 import { SchemeLine, SchemeSaid } from "./SchemeLine";
 import "./PaperPage.css";
+import "./WholePaper.css";
 
 const copy = fromBoards.paper;
 
@@ -38,6 +40,12 @@ interface Paper {
   }[];
   /** How the mark scheme brought for a kept paper stands, or null when none was. */
   scheme: SchemeView | null;
+  /** What the student chose to do with the kept paper, or null while they have not said (board: WholeKeep). */
+  way: "through" | "steps" | null;
+  /** Being worked straight through: the place of the question that was open last. */
+  sitting: { place: number } | null;
+  /** When the student said they were done with a paper worked straight through. */
+  doneAt: number | null;
 }
 
 /** How often the page asks how the reading is going. A paper takes 13 to 26 seconds to read. */
@@ -73,6 +81,13 @@ const opening = new Set<string>();
  * order (board: WholePickThin, its list), an ordinary page that scrolls.
  * Beside its name is where its mark scheme is brought from, and where the
  * student sees how that stands (./SchemeLine.tsx); no board draws this.
+ *
+ * Before the list, a kept paper asks once what to do with it (board:
+ * WholeKeep). A bit at a time is the list. Straight through, the paper is
+ * its questions one after another with the companion quiet
+ * (./QuestionPage.tsx): this page then leads to the question that was open
+ * last, and once the student is done, its list has the way to the
+ * companion's review of the whole paper (./PaperReview.tsx).
  */
 export function PaperPage() {
   const { id } = useParams();
@@ -195,6 +210,60 @@ export function PaperPage() {
     </header>
   );
 
+  /** What to do with the kept paper (board: WholeKeep). */
+  async function choose(way: "through" | "steps") {
+    if (!id) return;
+    setBusy(true);
+    try {
+      const response = await api.papers[":id"].way.$post({ param: { id }, json: { way } });
+      if (response.ok) setPaper((await response.json()) as Paper);
+      else await load();
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Worked straight through and not done: back to the question that was open last.
+  if (paper?.status === "kept" && paper.sitting) {
+    const place = paper.sitting.place;
+    const at = paper.kept.find((question) => question.position === place) ?? paper.kept[0];
+    if (at) return <Navigate to={`/questions/${at.id}`} replace />;
+  }
+
+  if (paper?.status === "kept" && paper.way === null) {
+    const { keep } = wholeCopy;
+    return (
+      <div className="paper-page">
+        {back}
+        <main className="paper-main whole-keep-main">
+          <section className="whole-keep" aria-labelledby="whole-keep-title">
+            <div>
+              <div className="whole-keep-paper">{keep.paper(paper.name ?? "", paper.kept.length)}</div>
+              <span className="companion-dot whole-keep-dot" aria-hidden="true" />
+              <h1 className="whole-keep-title" id="whole-keep-title">
+                {keep.title}
+              </h1>
+            </div>
+            {(["through", "steps"] as const).map((way) => (
+              <button
+                className="whole-keep-way"
+                type="button"
+                disabled={busy}
+                onClick={() => void choose(way)}
+                key={way}
+              >
+                <span className="whole-keep-way-title">{keep[way].title}</span>
+                <span className="whole-keep-way-text">{keep[way].text}</span>
+              </button>
+            ))}
+          </section>
+        </main>
+      </div>
+    );
+  }
+
   if (paper?.status === "kept") {
     return (
       <div className="paper-page">
@@ -211,6 +280,13 @@ export function PaperPage() {
               </div>
               <SchemeSaid bring={bring} notFound={practiceDrafts.schemeNotFoundPaper} />
             </div>
+            {/* The companion's page about the whole paper, once the student has worked it straight through. */}
+            {paper.doneAt !== null && (
+              <Link className="paper-review-link" to={`/papers/${paper.id}/review`}>
+                <span className="companion-dot paper-review-dot" aria-hidden="true" />
+                {wholeCopy.review.title}
+              </Link>
+            )}
             <div className="paper-kept-list">
               {paper.kept.map((question) => {
                 // A question of a paper comes back in the paper's list, which is where it sits: its row opens a clean page.

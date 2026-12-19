@@ -1,0 +1,375 @@
+/*
+ * A whole paper: what to do with it, working it straight through, and the
+ * page that looks at it afterwards. Values are the boards': WholeKeep,
+ * WholeScreen and WholeReview.
+ */
+
+/* Board: WholeKeep. One card, in the middle of the paper's page. */
+.paper-main.whole-keep-main {
+  /* The board's card is 540px wide; the page's own padding is 40px a side. */
+  max-width: 620px;
+}
+
+.whole-keep {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 18px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.whole-keep-paper {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.whole-keep-dot {
+  display: block;
+  width: 36px;
+  height: 36px;
+  margin: 10px 0 6px;
+}
+
+.whole-keep-title {
+  margin: 4px 0 0;
+  font-family: var(--font-companion);
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 500;
+}
+
+.whole-keep-way {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1.5px solid var(--color-control-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  font: inherit;
+  text-align: left;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.whole-keep-way:hover {
+  border-color: var(--color-companion);
+}
+
+.whole-keep-way:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}
+
+.whole-keep-way:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.whole-keep-way-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.whole-keep-way-text {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-text-soft);
+}
+
+/* In a kept paper's list: the way to the companion's page about the whole paper. */
+.paper-review-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--size-tap);
+  padding: 0 16px 0 10px;
+  border: 1px solid var(--color-companion-border);
+  border-radius: 999px;
+  background: var(--color-companion-surface);
+  color: var(--color-companion-text);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.paper-review-dot {
+  width: 24px;
+  height: 24px;
+}
+
+/* Board: WholeScreen. The paper's questions, in the question page's header. */
+.sitting-questions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sitting-question {
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 15px;
+  text-decoration: none;
+  color: var(--color-text-secondary);
+}
+
+.sitting-question:hover {
+  color: var(--color-text);
+}
+
+.sitting-question[aria-current="true"] {
+  font-weight: 600;
+  background: var(--color-text);
+  color: var(--color-surface);
+}
+
+/* Flagged to come back to. */
+.sitting-flagged {
+  color: var(--color-text);
+  border: 1.5px dashed var(--color-text);
+}
+
+/* Has working. */
+.sitting-written {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-text-secondary);
+}
+
+.sitting-flag {
+  min-height: var(--size-tap);
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.sitting-flag[aria-pressed="true"] {
+  color: var(--color-text);
+  border: 1.5px dashed var(--color-text);
+}
+
+.sitting-question:focus-visible,
+.sitting-flag:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}
+
+/* The companion's corner while it keeps quiet: the foot of the paper, end to end. */
+.sitting-corner {
+  left: 24px;
+  width: auto;
+  max-width: none;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sitting-quiet {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  padding: 6px 16px 6px 8px;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+/* The dot, paler while it says nothing (board: WholeScreen, #B4ADEB). */
+.sitting-quiet-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #b4adeb;
+}
+
+.sitting-done {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+/* Board: WholeReview. */
+.review-page {
+  min-height: 100dvh;
+  background: var(--color-page);
+}
+
+.review-main {
+  max-width: 920px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 32px 40px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* While the companion reads the questions: its dot and one line, as on the paper's page. */
+.review-reading {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-companion);
+  font-size: 18px;
+  color: var(--color-companion-text);
+}
+
+.review-reading-dot {
+  width: 28px;
+  height: 28px;
+}
+
+.review-whole {
+  background: var(--color-companion-surface);
+  border-radius: 16px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.review-whole-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.review-whole-dot {
+  width: 36px;
+  height: 36px;
+}
+
+.review-whole-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-companion-text);
+}
+
+.review-whole-said {
+  margin: 0;
+  font-family: var(--font-companion);
+  font-size: 21px;
+  line-height: 1.5;
+}
+
+.review-look {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-look-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.review-look-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 16px 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.review-look-row:hover {
+  border-color: var(--color-control-border);
+}
+
+.review-look-number {
+  min-width: 28px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.review-look-said {
+  flex: 1 1 320px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.review-look-kind {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.review-rest {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  padding: 4px 20px;
+}
+
+.review-rest summary {
+  padding: 14px 0;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.review-rest ul {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--color-text-soft);
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.review-enough {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-tap);
+  padding: 0 16px;
+  border-radius: 10px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.review-look-row:focus-visible,
+.review-enough:focus-visible,
+.review-rest summary:focus-visible {
+  outline: 2px solid var(--color-companion);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .review-main {
+    padding: 24px 20px 40px;
+  }
+}

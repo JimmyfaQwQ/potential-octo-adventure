@@ -20,6 +20,8 @@ export interface LookSource {
    * feedback on a question says that there is no mark scheme to go by.
    */
   looked: () => boolean;
+  /** What the companion said the last time it looked at this working, when that is kept with it. */
+  lastAnswer?: () => string | undefined;
   /**
    * Gets a look ready. "empty": there turned out to be nothing to send.
    * `same`: nothing has changed since the companion last looked, and this is

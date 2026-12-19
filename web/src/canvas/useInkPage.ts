@@ -43,14 +43,14 @@ import { TypedPage } from "./typed";
 
 const SAVE_AFTER_MS = 800;
 
-interface LocalCopy {
+export interface LocalCopy {
   /** The saved page (./saved-page.ts) in base64. */
   bytes: string;
   /** True until the backend has confirmed it holds these bytes. */
   unsent: boolean;
 }
 
-function toBase64(bytes: Uint8Array): string {
+export function toBase64(bytes: Uint8Array): string {
   let binary = "";
   for (let start = 0; start < bytes.length; start += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
@@ -58,11 +58,11 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function fromBase64(text: string): Uint8Array {
+export function fromBase64(text: string): Uint8Array {
   return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 }
 
-function readLocal(key: string): LocalCopy | null {
+export function readLocal(key: string): LocalCopy | null {
   try {
     const raw = localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as LocalCopy) : null;
@@ -71,13 +71,20 @@ function readLocal(key: string): LocalCopy | null {
   }
 }
 
-function writeLocal(key: string, copy: LocalCopy) {
+export function writeLocal(key: string, copy: LocalCopy) {
   try {
     localStorage.setItem(key, JSON.stringify(copy));
   } catch {
     // Private window or full storage: saving to the backend still happens.
   }
 }
+
+/**
+ * The name of a try's copy in this browser. The first try's copy is under
+ * the name every page had before there were tries.
+ */
+export const localKeyOf = (questionId: string, tryNumber: number) =>
+  tryNumber === 1 ? `page:${questionId}` : `page:${questionId}:${tryNumber}`;
 
 /**
  * Loads the tab again so that it becomes the newer build, once for each
@@ -132,8 +139,7 @@ export function useInkPage(questionId: string, { tryNumber, begin }: InkPageOf):
   const version = useRef(0);
   /** True when the stored page is from a newer build: nothing this tab holds may replace it. */
   const frozen = useRef(false);
-  // The first try's copy in this browser is under the name every page had before there were tries.
-  const localKey = tryNumber === 1 ? `page:${questionId}` : `page:${questionId}:${tryNumber}`;
+  const localKey = localKeyOf(questionId, tryNumber);
   const url = `/api/questions/${questionId}/page?try=${tryNumber}`;
   /** Read when a save goes out, so that the try having started does not open the page again. */
   const beginRef = useRef(begin);

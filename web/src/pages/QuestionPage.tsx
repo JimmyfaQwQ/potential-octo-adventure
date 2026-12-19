@@ -18,6 +18,7 @@ import { type OpenInkPage, useInkPage } from "../canvas/useInkPage";
 import { SiteNote } from "../components/SiteNote";
 import { Toolbar } from "../components/Toolbar";
 import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
+import { fromBoards as paperCopy, drafts as paperDrafts } from "../copy/paper";
 import { drafts, firstMilestone, fromBoards } from "../copy/practice";
 import type { EarlierForLook } from "../look";
 import { usePageTitle } from "../page-title";
@@ -32,6 +33,7 @@ import { SchemeLine, SchemeSaid } from "./SchemeLine";
 import type { SchemeReady } from "./Stuck";
 import { useSkip } from "./skip";
 import "./QuestionPage.css";
+import "./WholePaper.css";
 
 /** The space above the first thing in the question's column (QuestionPage.css, `.question-aside`). */
 const COLUMN_PADDING = 24;
@@ -127,7 +129,16 @@ export function QuestionPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   /** The address asks for a clean page: "Try it again on a clean page", or a question that is back on the desk. */
-  const wantsAgain = useSearchParams()[0].has("again");
+  const [search] = useSearchParams();
+  const wantsAgain = search.has("again");
+  /** The address asks for what the companion said while the question was closed: a question opened from a paper's review. */
+  const wantsSaid = search.has("said");
+  /**
+   * The question's paper is being worked straight through (board:
+   * WholeScreen): the paper's questions are in the header, and the companion
+   * keeps quiet until "I'm done".
+   */
+  const [sitting, setSitting] = useState<Sitting | null>(null);
   const [state, setState] = useState<"loading" | "found" | "missing" | "failed">("loading");
   /** Goes up on "Try again", to ask for the question once more. */
   const [attempt, setAttempt] = useState(0);
@@ -286,7 +297,15 @@ export function QuestionPage() {
         setScheme(question.scheme);
         setSchemeFound(question.schemeFound);
         setPaper(question.paper);
-        setOnPaper(question.onPaper);
+        setSitting(question.sitting);
+        // Where "Leave, keep my place" brings the student back to.
+        if (question.sitting && question.paper) {
+          api.papers[":id"].place
+            .$post({ param: { id: question.paper.id }, json: { place: question.sitting.place } })
+            .catch(() => undefined);
+        }
+        // A paper worked straight through is worked on screen (docs/milestones.md, step nine).
+        setOnPaper(question.sitting ? false : question.onPaper);
         // On a clean page after a try that ended with the mark scheme, the question has come back already.
         setWouldComeBack(question.wouldComeBack && question.done?.by !== "mark_scheme");
         // A clean page is for a try after one that has something in it: a
@@ -386,6 +405,30 @@ export function QuestionPage() {
   }
   /** The try on the page is done: it is shown, and the next thing to do with the question is another try. */
   const finished = state === "found" && done !== null;
+
+  /** "Flag to come back", and taking the flag off: shown at once, and kept with the question. */
+  function flag(flagged: boolean) {
+    setSitting(
+      (now) =>
+        now && {
+          ...now,
+          flagged,
+          questions: now.questions.map((each) => (each.id === id ? { ...each, flagged } : each)),
+        },
+    );
+    api.questions[":id"].flag.$put({ param: { id }, json: { flagged } }).catch(() => undefined);
+  }
+
+  /** "I'm done": the quiet is over, and the companion looks at the paper (./PaperReview.tsx). */
+  async function imDone() {
+    if (!paper) return;
+    try {
+      const response = await api.papers[":id"].done.$post({ param: { id: paper.id } });
+      if (response.ok) navigate(`/papers/${paper.id}/review`);
+    } catch {
+      // Not through: the button is still there to be pressed again.
+    }
+  }
   const cleanPagePath = `/questions/${id}?again`;
 
   // What the Stuck menu can show of the mark scheme (./Stuck.tsx). Its lines
@@ -408,9 +451,50 @@ export function QuestionPage() {
       <div className="question-page">
         <header className="question-header">
           <LeaveLink className="question-back" to="/desk">
-            {deskCopy.question.back}
+            {sitting ? paperCopy.screen.leave : deskCopy.question.back}
           </LeaveLink>
-          {state === "found" && !finished && (
+          {state === "found" && sitting && (
+            <>
+              <nav className="sitting-questions" aria-label={paperCopy.screen.questions}>
+                {sitting.questions.map((each) => {
+                  const number = each.number || paperDrafts.place(each.place);
+                  if (each.id === id) {
+                    return (
+                      <span className="sitting-question" aria-current="true" key={each.id}>
+                        {number}
+                      </span>
+                    );
+                  }
+                  return (
+                    <Link
+                      className={each.flagged ? "sitting-question sitting-flagged" : "sitting-question"}
+                      to={`/questions/${each.id}`}
+                      aria-label={
+                        each.flagged
+                          ? paperCopy.screen.flagged(number)
+                          : each.written
+                            ? paperCopy.screen.hasWorking(number)
+                            : paperDrafts.question(number)
+                      }
+                      key={each.id}
+                    >
+                      {number}
+                      {each.written && <span className="sitting-written" aria-hidden="true" />}
+                    </Link>
+                  );
+                })}
+              </nav>
+              <button
+                className="sitting-flag"
+                type="button"
+                aria-pressed={sitting.flagged}
+                onClick={() => flag(!sitting.flagged)}
+              >
+                {paperCopy.screen.flag}
+              </button>
+            </>
+          )}
+          {state === "found" && !finished && !sitting && (
             // biome-ignore lint/a11y/useSemanticElements: two buttons that are pressed or not; a fieldset would need a visible legend
             <div className="working-on" role="group" aria-label={drafts.workingOnLabel}>
               <button type="button" aria-pressed={onPaper} onClick={() => workOn(true)}>
@@ -477,7 +561,7 @@ export function QuestionPage() {
                   <TryShown shown={earlier} picture={earlierPicture} layout="card" />
                 </section>
               )}
-              {state === "found" && (
+              {state === "found" && !sitting && (
                 <div className="question-brought">
                   <span className="question-brought-title">{fromBoards.brought.title}</span>
                   <span className="brought-chip">{fromBoards.brought.question}</span>
@@ -499,7 +583,9 @@ export function QuestionPage() {
                   started={startedParts}
                   // The card offers the mark scheme too, while the question has none.
                   onAddScheme={
-                    bring.phase.is === "absent" && !bring.busy && !paper?.noScheme ? bring.add : undefined
+                    bring.phase.is === "absent" && !bring.busy && !paper?.noScheme && !sitting
+                      ? bring.add
+                      : undefined
                   }
                   onChecked={(checked) => {
                     setParts(checked);
@@ -558,6 +644,8 @@ export function QuestionPage() {
                       : undefined,
                   // With the earlier try already shown beside the working, there is nothing more to open.
                   onSeeBoth: earlier && !peeking ? () => setPeeking(true) : undefined,
+                  onDone: sitting ? () => void imDone() : undefined,
+                  openOnLast: wantsSaid,
                 };
                 const key = `${id}:${tryOnPage.number}`;
                 return onPaper ? (
@@ -644,6 +732,21 @@ export interface PaperProps {
   earlierForLook?: EarlierForLook;
   /** Lays the try before this one beside the working ("See both tries"), when there is one. */
   onSeeBoth?: () => void;
+  /**
+   * Set while the question's paper is worked straight through (board:
+   * WholeScreen): the companion's corner is quiet, and holds "I'm done",
+   * which this is.
+   */
+  onDone?: () => void;
+  /** Opens the companion's card on what it said about this working while the page was closed. */
+  openOnLast?: boolean;
+}
+
+/** A paper being worked straight through, as a question's page is told of it (worker/src/app/questions.ts). */
+interface Sitting {
+  place: number;
+  flagged: boolean;
+  questions: { id: string; place: number; number: string | null; written: boolean; flagged: boolean }[];
 }
 
 function Paper(props: PaperProps) {
@@ -935,26 +1038,40 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
           </button>
         }
       />
-      <Companion
-        questionId={props.questionId}
-        working={look}
-        ceilingReached={props.ceilingReached}
-        cornerTaken={penCard}
-        currentPart={current}
-        nextPart={nextPart}
-        onNextPart={nextPart ? () => goTo(nextPart) : undefined}
-        scheme={props.scheme}
-        onAddScheme={props.onAddScheme}
-        onNoSchemeForPaper={props.onNoSchemeForPaper}
-        schemeLines={props.schemeLines}
-        schemeWhole={props.schemeWhole}
-        skipped={skippedAt !== null}
-        onSkip={skip}
-        deskPath={props.deskPath}
-        begin={props.begin}
-        onSeeBoth={props.onSeeBoth}
-        comesBack={props.comesBack}
-      />
+      {props.onDone ? (
+        // Board: WholeScreen. The companion says nothing until the student is done.
+        <div className="corner sitting-corner">
+          <p className="sitting-quiet">
+            <span className="sitting-quiet-dot" aria-hidden="true" />
+            {paperCopy.screen.quiet}
+          </p>
+          <button className="button-primary sitting-done" type="button" onClick={props.onDone}>
+            {paperCopy.screen.done}
+          </button>
+        </div>
+      ) : (
+        <Companion
+          openOnLast={props.openOnLast}
+          questionId={props.questionId}
+          working={look}
+          ceilingReached={props.ceilingReached}
+          cornerTaken={penCard}
+          currentPart={current}
+          nextPart={nextPart}
+          onNextPart={nextPart ? () => goTo(nextPart) : undefined}
+          scheme={props.scheme}
+          onAddScheme={props.onAddScheme}
+          onNoSchemeForPaper={props.onNoSchemeForPaper}
+          schemeLines={props.schemeLines}
+          schemeWhole={props.schemeWhole}
+          skipped={skippedAt !== null}
+          onSkip={skip}
+          deskPath={props.deskPath}
+          begin={props.begin}
+          onSeeBoth={props.onSeeBoth}
+          comesBack={props.comesBack}
+        />
+      )}
       {/* Board: PracticeReturn. Only for a skip from before the page was opened: one made now has the companion's card. */}
       {skippedAt !== null && skippedAt === props.skippedAt && (
         <p className="left-here">
