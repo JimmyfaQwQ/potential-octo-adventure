@@ -54,6 +54,7 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
     instructions: "The instruction file, as the tests know it.",
     listInstructions: "The instructions for the list, as the tests know them.",
     turning: "The turning instructions, as the tests know them.",
+    reviewInstructions: "The instructions for a review, as the tests know them.",
     now,
     clientAddress: (request) => request.headers.get("x-test-address"),
     ports: {

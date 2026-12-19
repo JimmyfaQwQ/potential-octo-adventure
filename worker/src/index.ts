@@ -8,6 +8,8 @@ import instructions from "../../companion/instructions.md?raw";
 import listInstructions from "../../companion/list.md?raw";
 // And the file that tells it how to read a question's parts and marks.
 import parts from "../../companion/parts.md?raw";
+// And the file that tells the companion how to write about a whole paper.
+import reviewInstructions from "../../companion/review.md?raw";
 // And the two that tell it how to read a mark scheme: where each question's
 // marking is, and what its marking points are.
 import schemeCutting from "../../companion/scheme-cutting.md?raw";
@@ -99,7 +101,15 @@ function build(env: WorkerEnv) {
   return {
     ports,
     jobDeps,
-    app: createApp({ ports, config, instructions, listInstructions, turning, clientAddress }),
+    app: createApp({
+      ports,
+      config,
+      instructions,
+      listInstructions,
+      turning,
+      reviewInstructions,
+      clientAddress,
+    }),
   };
 }
 

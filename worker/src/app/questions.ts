@@ -87,6 +87,9 @@ export function storedParts(json: string | null): QuestionPart[] | null {
 /** How long a direction kept for the desk may be: its row shows one line of it. */
 const TO_LOOK_AT_MAX = 200;
 
+/** "Flag to come back", while a paper is worked straight through (migrations/0017_whole_paper.sql). */
+const flagRequest = z.object({ flagged: z.boolean() });
+
 /** The try the browser saw as the current one when the student started on a clean page. */
 const tryRequest = z.object({ after: z.number().int().min(1) });
 
@@ -232,11 +235,16 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           on_paper: number;
           try_number: number;
           read_before: number;
+          position: number | null;
+          flagged: number;
+          way: string | null;
+          paper_done_at: number | null;
         }>(
           `SELECT questions.id, questions.created_at, questions.number, questions.title, questions.parts,
                   questions.read_status, questions.paper_id, papers.no_scheme,
                   questions.skipped_at, questions.done_at, questions.done_by, questions.on_paper,
-                  questions.try_number, ${READ_BEFORE} AS read_before
+                  questions.try_number, ${READ_BEFORE} AS read_before,
+                  questions.position, questions.flagged, papers.way, papers.done_at AS paper_done_at
            FROM questions LEFT JOIN papers ON papers.id = questions.paper_id
            WHERE questions.id = ? AND questions.user_id = ?`,
           [c.req.param("id"), c.var.user.userId],
@@ -250,6 +258,35 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         const found = await db.query(`SELECT 1 FROM question_schemes WHERE question_id = ?`, [row.id]);
         const { pages, look } = await workingOf(db, row.id);
         const earlier = await earlierTryOf(db, row.id, row.try_number);
+        // A paper that is being worked straight through (board: WholeScreen):
+        // the page shows the paper's questions in a row, and the companion
+        // keeps quiet. Null for every other question.
+        const sitting =
+          row.paper_id && row.way === "through" && row.paper_done_at === null
+            ? {
+                place: row.position ?? 1,
+                flagged: row.flagged === 1,
+                questions: (
+                  await db.query<{
+                    id: string;
+                    position: number;
+                    number: string | null;
+                    written_at: number | null;
+                    flagged: number;
+                  }>(
+                    `SELECT id, position, number, written_at, flagged FROM questions
+                     WHERE paper_id = ? ORDER BY position`,
+                    [row.paper_id],
+                  )
+                ).rows.map((each) => ({
+                  id: each.id,
+                  place: each.position,
+                  number: each.number,
+                  written: each.written_at !== null,
+                  flagged: each.flagged === 1,
+                })),
+              }
+            : null;
         return c.json({
           id: row.id,
           createdAt: row.created_at,
@@ -273,6 +310,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           done: row.done_at !== null && row.done_by !== null ? { at: row.done_at, by: row.done_by } : null,
           /** The paper the question was cut from, and whether the student has said they have no mark scheme for it. */
           paper: row.paper_id ? { id: row.paper_id, noScheme: row.no_scheme === 1 } : null,
+          sitting,
           /** The student is working on this question on paper, not on screen (migrations/0012_working_on_paper.sql). */
           onPaper: row.on_paper === 1,
           /** The photos of the working that were brought, and what the companion last said about them (./working-store.ts). */
@@ -376,6 +414,23 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           );
           if (saved.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
           return c.json({ parts, read: "read" as const });
+        },
+      )
+
+      // "Flag to come back", and taking the flag off again.
+      .put(
+        "/:id/flag",
+        zValidator("json", flagRequest, (result, c) => {
+          if (!result.success) return c.json({ error: "bad_request" as const }, 400);
+        }),
+        async (c) => {
+          const { flagged } = c.req.valid("json");
+          const kept = await db.query(
+            `UPDATE questions SET flagged = ? WHERE id = ? AND user_id = ? RETURNING id`,
+            [flagged ? 1 : 0, c.req.param("id"), c.var.user.userId],
+          );
+          if (kept.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
+          return c.json({ flagged });
         },
       )
 
@@ -828,6 +883,11 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           contentType: "application/octet-stream",
           size: bytes.length,
         });
+        // From the first save on, the question has something written for it.
+        await db.query(`UPDATE questions SET written_at = ? WHERE id = ? AND written_at IS NULL`, [
+          now().getTime(),
+          id,
+        ]);
         return c.json({ ok: true as const });
       })
 

@@ -96,6 +96,10 @@ export function backOnDesk(
 export const READ_BEFORE = `EXISTS (SELECT 1 FROM question_tries
   WHERE question_tries.question_id = questions.id AND question_tries.ended_by = 'mark_scheme')`;
 
+/** In SQL: 1 when the companion has replied to the working of the question's current try. Goes in a SELECT over `questions`. */
+export const LOOKED = `EXISTS (SELECT 1 FROM looks
+  WHERE looks.question_id = questions.id AND looks.try_number = questions.try_number)`;
+
 /**
  * How the companion is told when the earlier try was, in the student's own
  * day: "earlier today", "on Tuesday" while that names one day, then the date

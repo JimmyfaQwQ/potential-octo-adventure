@@ -32,6 +32,8 @@ export interface AppDeps {
   listInstructions: string;
   /** companion/turning.md, whole: how the model says which way up a page is. */
   turning: string;
+  /** companion/review.md, whole: how the companion writes about a whole paper. */
+  reviewInstructions: string;
   /** The clock. Tests replace it to move between days. */
   now?: () => Date;
   /**
@@ -47,6 +49,7 @@ export function createApp({
   instructions,
   listInstructions,
   turning,
+  reviewInstructions,
   now = () => new Date(),
   clientAddress = () => null,
 }: AppDeps) {
@@ -89,6 +92,7 @@ export function createApp({
           jobs: ports.jobs,
           entry,
           turning,
+          reviewInstructions,
           config,
           now,
         }),

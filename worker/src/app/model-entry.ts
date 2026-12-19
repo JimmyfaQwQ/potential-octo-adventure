@@ -28,9 +28,10 @@ export interface EntryCall {
    * which way up its pages are; 'parts' is reading a question's name, parts
    * and marks off its picture; 'scheme' is finding each question's marking
    * in a mark scheme, and 'points' is copying out one question's marking
-   * points.
+   * points; 'review' is the companion writing about a whole paper from its
+   * own replies to the questions (app/review.ts).
    */
-  purpose: "look" | "cut" | "turn" | "parts" | "scheme" | "points";
+  purpose: "look" | "cut" | "turn" | "parts" | "scheme" | "points" | "review";
   /** True when the call is made ahead of a tap, to have feedback ready. */
   prepared: boolean;
   request: ModelRequest;
@@ -178,7 +179,9 @@ export function createModelEntry({ db, model, readingModel, config, now }: Model
       // Only a look uses up one of the day's looks.
       const isLook = call.purpose === "look";
       // The student is spoken to by one model; plain reading is done by another.
-      const used = isLook ? model : readingModel;
+      // A review speaks to the student too. It uses up no look: the looks it
+      // is written from have each been counted.
+      const used = isLook || call.purpose === "review" ? model : readingModel;
 
       // The check and the reservation are one statement, so two requests
       // arriving together cannot both take the last look of the day. A call

@@ -8,8 +8,9 @@ import type { Cut } from "./cut";
 import type { ModelEntry } from "./model-entry";
 import { askTurns, MAX_SMALL_BYTES, readPageUpload, takePages } from "./pages-in";
 import { sniff } from "./questions";
+import { type ReviewQuestion, readReview, reviewRequest } from "./review";
 import { schemeKeysOf, schemeOfPaper } from "./scheme-store";
-import { backOnDesk, pageKey as inkKey, READ_BEFORE, tryKeys } from "./tries-store";
+import { backOnDesk, pageKey as inkKey, LOOKED, READ_BEFORE, tryKeys } from "./tries-store";
 
 /**
  * Several pages brought in one go: photos of a paper, or the pages of a PDF
@@ -35,6 +36,13 @@ import { backOnDesk, pageKey as inkKey, READ_BEFORE, tryKeys } from "./tries-sto
  * questions are rows in `questions` like any other, in the paper's order,
  * and the pages are deleted.
  *
+ * A kept paper is then worked in one of two ways, which the student picks
+ * once (migrations/0017_whole_paper.sql; board: WholeKeep). A bit at a time
+ * is the list of its questions. Straight through, the questions are worked
+ * one after another with the companion quiet, until the student says they
+ * are done; the companion then looks at each question, and writes about the
+ * whole paper from its replies (./review.ts; board: WholeReview).
+ *
  * A paper belongs to one student. Every route here looks rows up by id and
  * owner together, so another student's id answers "not found" exactly like
  * an id that does not exist.
@@ -48,11 +56,17 @@ export interface PaperDeps {
   entry: ModelEntry;
   /** companion/turning.md, whole. */
   turning: string;
+  /** companion/review.md, whole. */
+  reviewInstructions: string;
   config: Config;
   now: () => Date;
 }
 
 const startRequest = z.object({ pages: z.number().int().min(1) });
+
+/** What the student does with a kept paper (migrations/0017_whole_paper.sql). */
+const wayRequest = z.object({ way: z.enum(["through", "steps"]) });
+const placeRequest = z.object({ place: z.number().int().min(1) });
 
 /** A guard, not a design limit: a multiple-choice paper has 25 to 40 questions. */
 const MAX_QUESTIONS = 200;
@@ -80,10 +94,14 @@ interface PaperRow {
   cut: string | null;
   read_started_at: number | null;
   name: string | null;
+  way: "through" | "steps" | null;
+  place: number | null;
+  done_at: number | null;
+  review: string | null;
 }
 
 export function createPaperRoutes(deps: PaperDeps) {
-  const { db, files, jobs, entry, turning, config, now } = deps;
+  const { db, files, jobs, entry, turning, reviewInstructions, config, now } = deps;
   const limits = config.upload;
 
   const pageKey = (userId: string, id: string, number: number) =>
@@ -93,7 +111,7 @@ export function createPaperRoutes(deps: PaperDeps) {
 
   async function find(userId: string, id: string): Promise<PaperRow | null> {
     const { rows } = await db.query<PaperRow>(
-      `SELECT id, page_count, status, created_at, cut, read_started_at, name
+      `SELECT id, page_count, status, created_at, cut, read_started_at, name, way, place, done_at, review
        FROM papers WHERE id = ? AND user_id = ?`,
       [id, userId],
     );
@@ -157,22 +175,33 @@ export function createPaperRoutes(deps: PaperDeps) {
               done_at: number | null;
               done_by: string | null;
               read_before: number;
+              written_at: number | null;
+              flagged: number;
+              looked: number;
             }>(
               `SELECT id, position, number, words, marks, skipped_at, done_at, done_by,
-                      ${READ_BEFORE} AS read_before
+                      ${READ_BEFORE} AS read_before, written_at, flagged, ${LOOKED} AS looked
                FROM questions WHERE paper_id = ? ORDER BY position`,
               [paper.id],
             )
-          ).rows.map(({ skipped_at, done_at, done_by, read_before, ...question }) => ({
-            ...question,
-            /** Where the question stands, for its row in the paper's list (migrations/0010_question_tries.sql). */
-            state: done_at !== null ? ("done" as const) : skipped_at !== null ? ("skipped" as const) : null,
-            /** From when until when it is worth a fresh try, after its mark scheme was read (./tries-store.ts). */
-            back: backOnDesk(
-              { doneAt: done_at, doneBy: done_by, readBefore: read_before === 1 },
-              { after: config.tries.comesBackAfterDays, stays: config.tries.staysBackDays },
-            ),
-          }))
+          ).rows.map(
+            ({ skipped_at, done_at, done_by, read_before, written_at, flagged, looked, ...question }) => ({
+              ...question,
+              /** Something has been written for it (migrations/0017_whole_paper.sql). */
+              written: written_at !== null,
+              /** The student flagged it to come back to. */
+              flagged: flagged === 1,
+              /** The companion has replied to the working of its current try. */
+              looked: looked === 1,
+              /** Where the question stands, for its row in the paper's list (migrations/0010_question_tries.sql). */
+              state: done_at !== null ? ("done" as const) : skipped_at !== null ? ("skipped" as const) : null,
+              /** From when until when it is worth a fresh try, after its mark scheme was read (./tries-store.ts). */
+              back: backOnDesk(
+                { doneAt: done_at, doneBy: done_by, readBefore: read_before === 1 },
+                { after: config.tries.comesBackAfterDays, stays: config.tries.staysBackDays },
+              ),
+            }),
+          )
         : [];
     return {
       id: paper.id,
@@ -185,6 +214,19 @@ export function createPaperRoutes(deps: PaperDeps) {
       questions: paper.status === "cut" && paper.cut ? (JSON.parse(paper.cut) as Cut).questions : [],
       /** The paper's questions once it is kept, in its order. */
       kept,
+      /** What the student chose to do with the kept paper, or null while they have not said. */
+      way: paper.way,
+      /** Being worked straight through: the place of the question that was open last. Null otherwise. */
+      sitting: paper.way === "through" && paper.done_at === null ? { place: paper.place ?? 1 } : null,
+      /** When the student said they were done with a paper worked straight through. */
+      doneAt: paper.done_at,
+      /** The companion's review of the whole paper, once it is written. */
+      review: paper.review
+        ? readReview(
+            paper.review,
+            kept.map((question) => question.position),
+          ).review
+        : null,
       /** How the mark scheme brought for a kept paper stands, or null when none was (./scheme-store.ts). */
       scheme: paper.status === "kept" ? await schemeOfPaper(db, paper.id, now()) : null,
     };
@@ -459,9 +501,121 @@ export function createPaperRoutes(deps: PaperDeps) {
               console.error("could not queue the reading of a question", question.id, error);
             });
           }
-          return c.json(await describe({ ...paper, status: "kept", name, cut: null }));
+          const after = await find(userId, paper.id);
+          return c.json(await describe(after ?? { ...paper, status: "kept", name, cut: null }));
         },
       )
+
+      // What to do with the kept paper (board: WholeKeep). It can be said
+      // again until the paper has been worked straight through.
+      .post(
+        "/:id/way",
+        zValidator("json", wayRequest, (result, c) => {
+          if (!result.success) return c.json({ error: "bad_request" as const }, 400);
+        }),
+        async (c) => {
+          const userId = c.var.user.userId;
+          const paper = await find(userId, c.req.param("id"));
+          if (!paper) return c.json({ error: "not_found" as const }, 404);
+          if (paper.status !== "kept") return c.json({ error: "not_kept" as const }, 409);
+          const { way } = c.req.valid("json");
+          await db.query(`UPDATE papers SET way = ? WHERE id = ? AND done_at IS NULL`, [way, paper.id]);
+          const after = await find(userId, paper.id);
+          return c.json(await describe(after ?? paper));
+        },
+      )
+
+      // The question that is open, while the paper is worked straight
+      // through: where "Leave, keep my place" brings the student back to.
+      .post(
+        "/:id/place",
+        zValidator("json", placeRequest, (result, c) => {
+          if (!result.success) return c.json({ error: "bad_request" as const }, 400);
+        }),
+        async (c) => {
+          const kept = await db.query(
+            `UPDATE papers SET place = ?
+             WHERE id = ? AND user_id = ? AND way = 'through' AND done_at IS NULL RETURNING id`,
+            [c.req.valid("json").place, c.req.param("id"), c.var.user.userId],
+          );
+          if (kept.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
+          return c.json({ ok: true as const });
+        },
+      )
+
+      // "I'm done": the quiet is over. Asked twice, the first time did it.
+      .post("/:id/done", async (c) => {
+        const userId = c.var.user.userId;
+        const paper = await find(userId, c.req.param("id"));
+        if (!paper) return c.json({ error: "not_found" as const }, 404);
+        if (paper.way !== "through") return c.json({ error: "not_straight_through" as const }, 409);
+        await db.query(`UPDATE papers SET done_at = ? WHERE id = ? AND done_at IS NULL`, [
+          now().getTime(),
+          paper.id,
+        ]);
+        const after = await find(userId, paper.id);
+        return c.json(await describe(after ?? paper));
+      })
+
+      // The review of the whole paper (./review.ts). The page asks once the
+      // companion has looked at each question that was written on; what it
+      // is told of a question is its latest reply to the current try. A
+      // review that is written is kept, and asking again returns it.
+      .post("/:id/review", async (c) => {
+        const user = c.var.user;
+        const paper = await find(user.userId, c.req.param("id"));
+        if (!paper) return c.json({ error: "not_found" as const }, 404);
+        if (paper.done_at === null) return c.json({ error: "not_done" as const }, 409);
+        if (paper.review) return c.json(await describe(paper));
+
+        const { rows } = await db.query<{
+          position: number;
+          title: string | null;
+          flagged: number;
+          written_at: number | null;
+          reply: string | null;
+        }>(
+          `SELECT position, title, flagged, written_at,
+                  (SELECT answer FROM looks
+                   WHERE looks.question_id = questions.id AND looks.try_number = questions.try_number
+                   ORDER BY at DESC LIMIT 1) AS reply
+           FROM questions WHERE paper_id = ? ORDER BY position`,
+          [paper.id],
+        );
+        const questions: ReviewQuestion[] = rows.map((row) => ({
+          place: row.position,
+          title: row.title,
+          flagged: row.flagged === 1,
+          working: row.reply ? { reply: row.reply } : row.written_at !== null ? "unread" : "blank",
+        }));
+        // With no reply to go by there is nothing to write a review from.
+        if (!questions.some((question) => typeof question.working === "object")) {
+          return c.json({ error: "nothing_read" as const }, 409);
+        }
+        const places = questions.map((question) => question.place);
+        let answer = "";
+        try {
+          for await (const event of entry.stream(user, {
+            purpose: "review",
+            prepared: false,
+            request: reviewRequest(reviewInstructions, questions),
+            signal: c.req.raw.signal,
+            accept: (whole) => readReview(whole, places).review !== null,
+          })) {
+            if (event.type === "text") answer += event.text;
+          }
+        } catch (error) {
+          console.error("a review could not be written", paper.id, error);
+          return c.json({ error: "read_failed" as const }, 502);
+        }
+        await db.query(`UPDATE papers SET review = ?, reviewed_at = ? WHERE id = ? AND review IS NULL`, [
+          answer.trim(),
+          now().getTime(),
+          paper.id,
+        ]);
+        const after = await find(user.userId, paper.id);
+        return c.json(await describe(after ?? paper));
+      })
 
       // "I don't have one for this paper": the paper's questions stop saying
       // that there is no mark scheme with them (migrations/0009_paper_no_scheme.sql).

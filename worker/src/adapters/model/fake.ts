@@ -1,5 +1,6 @@
 import { EARLIER_OPENING, NUMBERS_LEFT_LINE, PHOTOGRAPHED } from "../../app/look";
 import { ENTERED_MARK, LOOK_LIST_OPENING, SHOWED_LAST_MARK, SPOKEN_MARK } from "../../app/noticing";
+import { MAX_LOOKS, REVIEW_OPENING } from "../../app/review";
 import { TURN_OPENING } from "../../app/turn";
 import type { Model, ModelEvent } from "../../ports";
 
@@ -206,6 +207,51 @@ const FAKE_NUMBER: Partial<Record<keyof typeof FAKE_SCRIPTS, string>> = {
   off_track: "number: wrong",
 };
 
+/**
+ * What the fake model writes about a whole paper (worker/src/app/review.ts),
+ * read off the request: the questions whose replies have something to look
+ * at are picked out, the first three of them, with the sentences on the
+ * WholeReview board; the others get one line each.
+ */
+export function fakeReview(request: string): string {
+  const blocks = request.split("\n\n").filter((block) => /^Q\d+/.test(block));
+  const name = (block: string) => /^Q\d+/.exec(block)?.[0] ?? "";
+  const flagged = (block: string) => block.includes("The student flagged it");
+  const toLookAt = blocks.filter((block) => /^try/m.test(block));
+  const picked = toLookAt.slice(0, MAX_LOOKS);
+  const rest = blocks.filter((block) => !picked.includes(block));
+  const said = (block: string) =>
+    block.includes("wrote nothing")
+      ? "left blank."
+      : block.includes("did not get to read")
+        ? "I didn't get to read this one."
+        : /^try/m.test(block)
+          ? "check the unit on the height."
+          : /^finish:/m.test(block)
+            ? "the method is all there; take it all the way to a number."
+            : "nothing I'd change.";
+  const lines = [toLookAt.length > 0 ? "mostly: the units when you put numbers in" : "all_good:"];
+  for (const block of picked) {
+    lines.push(
+      `look ${name(block)}: Energy with friction | Check the unit on the height, then see what it does to the answer.`,
+    );
+  }
+  // Questions that get the same words share a line; a flagged one has its own.
+  const shared = new Map<string, string[]>();
+  for (const block of rest) {
+    if (flagged(block)) continue;
+    shared.set(said(block), [...(shared.get(said(block)) ?? []), name(block)]);
+  }
+  for (const [words, names] of shared) lines.push(`rest ${names.join(" ")}: ${words}`);
+  for (const block of rest.filter(flagged)) {
+    const words = said(block);
+    lines.push(
+      `rest ${name(block)}: you flagged it while working. ${words.charAt(0).toUpperCase()}${words.slice(1)}`,
+    );
+  }
+  return lines.join("\n");
+}
+
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
 export function isFakeScript(name: string): name is FakeScript {
@@ -231,6 +277,8 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       const cutting = first?.type === "text" && first.text === "Page 1:";
       const turning = first?.type === "text" && first.text === TURN_OPENING;
       const points = first?.type === "text" && first.text.startsWith("Question ");
+      // The companion's replies to the questions of a paper, to write about the whole of it.
+      const review = first?.type === "text" && first.text.startsWith(REVIEW_OPENING) ? first.text : null;
       const pages = request.content.filter((part) => part.type === "image").length;
       // One picture and nothing else is a question whose parts are to be read (worker/src/app/parts.ts).
       const parts = request.content.length === 1 && first?.type === "image";
@@ -269,37 +317,39 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
               )),
           ...(list !== undefined && FAKE_NUMBER[script] ? [FAKE_NUMBER[script]] : []),
         ].join("\n");
-      const reply = turning
-        ? // Every page is the right way up and fills its image, as far as the fake model can tell.
-          JSON.stringify({
-            pages: Array.from({ length: pages }, () => ({
-              top: "up",
-              corners: [
-                [0, 0],
-                [100, 0],
-                [100, 100],
-                [0, 100],
-              ],
-            })),
-          })
-        : parts
-          ? // The question on the boards: two parts of three marks. "unsure_parts" has the student asked to check.
+      const reply = review
+        ? fakeReview(review)
+        : turning
+          ? // Every page is the right way up and fills its image, as far as the fake model can tell.
             JSON.stringify({
-              number: "4",
-              title: "Block on a rough incline",
-              parts: [
-                { label: "(a)", marks: 3 },
-                { label: "(b)", marks: 3 },
-              ],
-              ...(script === "unsure_parts" ? { unsure: true } : {}),
+              pages: Array.from({ length: pages }, () => ({
+                top: "up",
+                corners: [
+                  [0, 0],
+                  [100, 0],
+                  [100, 100],
+                  [0, 100],
+                ],
+              })),
             })
-          : points
-            ? FAKE_POINTS
-            : !cutting
-              ? look(photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script])
-              : script === "no_questions"
-                ? '{"questions":[]}'
-                : fakeCut(pages);
+          : parts
+            ? // The question on the boards: two parts of three marks. "unsure_parts" has the student asked to check.
+              JSON.stringify({
+                number: "4",
+                title: "Block on a rough incline",
+                parts: [
+                  { label: "(a)", marks: 3 },
+                  { label: "(b)", marks: 3 },
+                ],
+                ...(script === "unsure_parts" ? { unsure: true } : {}),
+              })
+            : points
+              ? FAKE_POINTS
+              : !cutting
+                ? look(photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script])
+                : script === "no_questions"
+                  ? '{"questions":[]}'
+                  : fakeCut(pages);
       const words = reply.split(/(?<=\s)/);
       for (const word of words) {
         signal?.throwIfAborted();
