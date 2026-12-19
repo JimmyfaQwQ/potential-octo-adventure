@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Config } from "../config";
 import type { Database, FileStore, JobQueue, ModelEvent } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
-import { deskOf, directionsOf, parseFeedback, shapeOf } from "./feedback-format";
+import { aboutWorking, deskOf, directionsOf, parseFeedback, shapeOf } from "./feedback-format";
 import {
   type LookBefore,
   type LookBeforePhotos,
@@ -12,11 +12,21 @@ import {
   type LookEvent,
   type LookList,
   lookRequest,
+  type NumbersLeft,
   readEarlierReply,
   readLookBefore,
 } from "./look";
 import { CeilingReached, type ModelEntry } from "./model-entry";
-import { dropFaded, enterNoticed, keepLook, listOf, type Stored, storedOf } from "./notice-store";
+import {
+  calculationsOf,
+  dropFaded,
+  enterNoticed,
+  enterNumber,
+  keepLook,
+  listOf,
+  type Stored,
+  storedOf,
+} from "./notice-store";
 import { listLineFilter, splitLookAnswer } from "./noticing";
 import { type QuestionPart, readLabel } from "./parts";
 import {
@@ -589,6 +599,18 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         }
         const listed = stored?.length ?? 0;
 
+        // What the companion does with a page on which only the numbers are
+        // left (docs/decisions.md, 2026-12-20): the student can go on once
+        // it has lately seen them carry enough calculations through to a
+        // right number. For a student who did not ask to be remembered
+        // nothing is counted, so it asks for the number every time.
+        let numbersLeft: NumbersLeft = "finish";
+        if (c.var.user.remembers === true) {
+          const needed = config.noticing.goesOnAfterRight;
+          const { rightInARow } = await calculationsOf(db, c.var.user.userId, needed);
+          if (rightInARow >= needed) numbersLeft = "next";
+        }
+
         const events = entry.stream(c.var.user, {
           purpose: "look",
           prepared: false,
@@ -604,6 +626,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
             scheme,
             earlier,
             list,
+            numbersLeft,
           ),
           // The student pressing Cancel closes the request, which stops the model.
           signal: c.req.raw.signal,
@@ -671,7 +694,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
                 // nothing about the working.
                 const feedback = parseFeedback(said);
                 const shape = shapeOf(feedback);
-                if (shape === "direction" || shape === "complete") {
+                if (aboutWorking(shape)) {
                   const first =
                     shape === "direction"
                       ? (deskOf(feedback.lines) ?? directionsOf(feedback.lines)[0]?.text)
@@ -699,6 +722,13 @@ export function createQuestionRoutes(deps: QuestionDeps) {
                     await enterNoticed(db, user.userId, stored, noticed, { questionId, tryNumber, at }).catch(
                       (error) => console.error("could not keep what a look adds to the list", error),
                     );
+                    // And whether the numbers the working reaches are right, which the
+                    // next page with only the numbers left is answered by.
+                    if (noticed.number) {
+                      await enterNumber(db, user.userId, noticed.number, { questionId, tryNumber, at }).catch(
+                        (error) => console.error("could not keep how a calculation came out", error),
+                      );
+                    }
                   }
                 }
                 // What the companion said about the photos is kept with the

@@ -160,6 +160,13 @@ export interface Noticed {
   again: { index: number; kind: "seen" | "gone"; what: string }[];
   /** New lines, each with what showed it. */
   fresh: { text: string; what: string }[];
+  /**
+   * Whether the working carries a calculation through to a number, and
+   * whether that number is right (docs/decisions.md, 2026-12-20): null when
+   * the answer does not say, which is how a page with no worked-out number
+   * is told.
+   */
+  number: "right" | "wrong" | null;
   /** Lines for the list that could not be used. */
   unknown: string[];
 }
@@ -181,7 +188,7 @@ const cleanWhat = (words: string) => clean(words, MAX_WHAT).replace(/[.\s]+$/, "
  * its `here:`.
  */
 export function parseNoticed(answer: string, listed: number): Noticed {
-  const noticed: Noticed = { again: [], fresh: [], unknown: [] };
+  const noticed: Noticed = { again: [], fresh: [], number: null, unknown: [] };
   let pending: string | null = null;
   const dropPending = () => {
     if (pending !== null) noticed.unknown.push(`new: ${pending}`);
@@ -226,7 +233,14 @@ export function parseNoticed(answer: string, listed: number): Noticed {
       continue;
     }
 
-    if (/^nothing:/.test(line)) continue;
+    const number = /^number:\s*(right|wrong)\b/.exec(line);
+    if (number) {
+      // One wrong number on the page makes the page's numbers wrong.
+      if (noticed.number !== "wrong") noticed.number = number[1] as "right" | "wrong";
+      continue;
+    }
+
+    if (/^(nothing|number):/.test(line)) continue;
     noticed.unknown.push(line);
   }
   dropPending();
@@ -234,7 +248,7 @@ export function parseNoticed(answer: string, listed: number): Noticed {
 }
 
 /** A line of a look's answer that is for the list and not for the student. */
-const LIST_LINE = /^(?:(?:seen|gone)\s+\d+:|new:|here:|nothing:)/;
+const LIST_LINE = /^(?:(?:seen|gone)\s+\d+:|new:|here:|nothing:|number:)/;
 
 /**
  * Takes a look's answer apart: the reply, which is everything the student
@@ -251,7 +265,7 @@ export function splitLookAnswer(answer: string, listed: number): { reply: string
 }
 
 /** How the tags of the lines for the list open. A line that starts like one of these is held back until it is clear which it is. */
-const LIST_OPENINGS = ["seen ", "gone ", "new:", "here:", "nothing:"];
+const LIST_OPENINGS = ["seen ", "gone ", "new:", "here:", "nothing:", "number:"];
 
 /** Whether the start of a line is a line for the list, is not one, or could still become one. */
 function listLineSoFar(start: string): "is" | "is not" | "open" {

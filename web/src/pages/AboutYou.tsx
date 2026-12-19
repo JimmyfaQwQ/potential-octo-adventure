@@ -26,6 +26,11 @@ import "./You.css";
  * the tries the line comes from: the question, the day, and the few words
  * the companion kept about what stood on the page.
  *
+ * Under those is how the student's calculations have come out lately, which
+ * the companion counts to know whether to ask for the number when only the
+ * numbers are left on a page (docs/decisions.md, 2026-12-20). No board draws
+ * it; it is here because it is kept, and what is kept can be read.
+ *
  * Left out because their features are not built yet: "Things you told me"
  * and "What's coming up" (the class, the level, the tests), "What these
  * words mean" (the words describe topics, which wait for the syllabus), and
@@ -49,10 +54,24 @@ interface Observation {
   evidence: Evidence[];
 }
 
+/** How the student's calculations have come out lately (worker/src/app/notice-store.ts). */
+interface Calculations {
+  rightInARow: number;
+  lastWrong: boolean;
+  /** After how many right in a row the companion stops asking for the number. */
+  goesOnAfter: number;
+}
+
 type Known =
   | { state: "loading" }
   | { state: "failed" }
-  | { state: "open"; remembers: boolean | null; observations: Observation[]; early: Observation[] };
+  | {
+      state: "open";
+      remembers: boolean | null;
+      observations: Observation[];
+      early: Observation[];
+      calculations: Calculations | null;
+    };
 
 /** The month an observation was last seen in, for a line that is fading: "October". */
 function lastSeenMonth(observation: Observation): string {
@@ -149,7 +168,13 @@ export function AboutYou() {
       const response = await api.you.$get();
       if (!response.ok) throw new Error(String(response.status));
       const you = await response.json();
-      setKnown({ state: "open", remembers: you.remembers, observations: you.observations, early: you.early });
+      setKnown({
+        state: "open",
+        remembers: you.remembers,
+        observations: you.observations,
+        early: you.early,
+        calculations: you.calculations,
+      });
     } catch {
       setKnown({ state: "failed" });
     }
@@ -182,7 +207,12 @@ export function AboutYou() {
     try {
       const response = await api.you.observations.$delete();
       if (!response.ok) throw new Error(String(response.status));
-      setKnown({ ...known, observations: [], early: [] });
+      setKnown({
+        ...known,
+        observations: [],
+        early: [],
+        calculations: known.calculations && { ...known.calculations, rightInARow: 0, lastWrong: false },
+      });
     } catch {
       setNote(drafts.notSaved);
     } finally {
@@ -194,9 +224,18 @@ export function AboutYou() {
   const toggle = (id: string) =>
     setOpen((current) => (current.includes(id) ? current.filter((each) => each !== id) : [...current, id]));
 
+  /**
+   * How the student's calculations have come out, for one the companion
+   * remembers: it is kept, so it is read here like everything else.
+   */
+  const numbers = known.state === "open" && known.remembers ? known.calculations : null;
+  const counted = numbers !== null && (numbers.rightInARow > 0 || numbers.lastWrong);
+
   /** Something is kept, whether or not it has been seen often enough to head the page. */
   const kept =
-    known.state === "open" && known.remembers && known.observations.length + known.early.length > 0;
+    known.state === "open" &&
+    known.remembers &&
+    (known.observations.length + known.early.length > 0 || counted);
 
   return (
     <div className="you-page">
@@ -282,6 +321,27 @@ export function AboutYou() {
               onToggle={toggle}
               onNotRight={(id) => void notRight(id)}
             />
+          </section>
+        )}
+
+        {numbers && (
+          <section className="you-card" aria-labelledby="you-numbers">
+            <div>
+              <h2 className="you-card-title" id="you-numbers">
+                {drafts.numbers.title}
+              </h2>
+              <p className="you-card-sub">{drafts.numbers.sub}</p>
+            </div>
+            <p className="you-says">
+              {numbers.lastWrong
+                ? drafts.numbers.lastWrong
+                : numbers.rightInARow > 0
+                  ? drafts.numbers.right(numbers.rightInARow)
+                  : drafts.numbers.none}{" "}
+              {numbers.rightInARow >= numbers.goesOnAfter
+                ? drafts.numbers.enough
+                : drafts.numbers.toGo(numbers.goesOnAfter)}
+            </p>
           </section>
         )}
 

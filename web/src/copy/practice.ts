@@ -45,6 +45,15 @@ export const fromBoards = {
   thatsItForNow: "That's it for now",
   /** Boards: PracticeComplete and FeedbackNext, "On to (b)". */
   onTo: (label: string) => `On to ${label}`,
+  /**
+   * Boards: FeedbackNext and FeedbackFinish. The buttons under what the
+   * companion says when the method is whole and only the numbers are left.
+   */
+  numbersLeft: {
+    finishAnyway: "I'll finish it anyway",
+    finishIt: "I'll finish it",
+    notThisTime: "Not this time",
+  },
   /** Board: PracticePartB. On the paper under a part's label, until something is written for it. */
   writePartHere: (label: string) => `Write your answer to ${label} here`,
   /** Board: NoScheme. */

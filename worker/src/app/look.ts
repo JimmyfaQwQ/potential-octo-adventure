@@ -1,5 +1,5 @@
 import type { ModelPart, ModelRequest } from "../ports";
-import { parseFeedback, sentencesOf, shapeOf } from "./feedback-format";
+import { aboutWorking, parseFeedback, sentencesOf, shapeOf } from "./feedback-format";
 import { describeLookList, type ListedObservation } from "./noticing";
 import type { QuestionPart } from "./parts";
 import type { SchemePart } from "./scheme";
@@ -83,6 +83,22 @@ export interface LookList {
   lines: readonly ListedObservation[];
 }
 
+/**
+ * What the companion does with a page on which the method is whole and only
+ * the numbers are left (docs/decisions.md, "伴侣对学生的了解", 2026-12-20):
+ * "next" when it has lately seen this student carry calculations through to
+ * a right number often enough, so they can go on; "finish" when it asks them
+ * to take this one all the way to a number. Which it is, is counted here
+ * (./notice-store.ts, `calculationsOf`) and not judged by the model.
+ */
+export type NumbersLeft = "next" | "finish";
+
+/** How the request says it. companion/instructions.md quotes both, and the fake model knows them. */
+export const NUMBERS_LEFT_LINE: Record<NumbersLeft, string> = {
+  next: "If only the numbers are left on this page: this student can go on.",
+  finish: "If only the numbers are left on this page: ask this student to take it all the way to a number.",
+};
+
 /** How the part of a request about an earlier try opens. The fake model knows a new try by it. */
 export const EARLIER_OPENING = "The student has tried this question before, ";
 
@@ -96,7 +112,7 @@ export function readEarlierReply(value: unknown): string | null {
   if (typeof value !== "string" || value.length > MAX_ANSWER_LENGTH) return null;
   const parsed = parseFeedback(value);
   const shape = shapeOf(parsed);
-  if (parsed.unknown.length > 0 || (shape !== "direction" && shape !== "complete")) return null;
+  if (parsed.unknown.length > 0 || !aboutWorking(shape)) return null;
   return value.trim();
 }
 
@@ -187,7 +203,9 @@ function describeScheme(scheme: readonly SchemePart[]): string {
  * 思路是否完整"); `earlier` when this is a new try and the try before it has
  * something to show; `list` when the student asked the companion to
  * remember how they work: its whole list, so that it can say what this
- * working adds and speak of the lines it may speak of (./noticing.ts).
+ * working adds and speak of the lines it may speak of (./noticing.ts);
+ * `numbersLeft` says what to do with a page on which only the numbers are
+ * left.
  */
 export function lookRequest(
   instructions: string,
@@ -198,6 +216,7 @@ export function lookRequest(
   scheme?: readonly SchemePart[] | null,
   earlier?: LookEarlier | null,
   list?: LookList | null,
+  numbersLeft?: NumbersLeft | null,
 ): ModelRequest {
   const content: ModelPart[] = [
     { type: "text", text: "The question:" },
@@ -257,6 +276,7 @@ export function lookRequest(
         : "You were not shown the earlier try.",
     });
   }
+  if (numbersLeft) content.push({ type: "text", text: NUMBERS_LEFT_LINE[numbersLeft] });
   // The list comes last and is there, empty or not, for every student who
   // asked the companion to remember: an empty list is where it starts.
   if (list) content.push({ type: "text", text: describeLookList(list.lines) });

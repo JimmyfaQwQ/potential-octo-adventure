@@ -5,6 +5,7 @@ import type { Config } from "../config";
 import type { Database } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
 import {
+  calculationsOf,
   earlyOf,
   forgetAll,
   type Observation,
@@ -72,6 +73,16 @@ export function createYouRoutes({ db, config, now }: YouDeps) {
           observations: shownOf(stored, config.noticing, now()).map(told),
           /** What it has seen in fewer questions than that. The page lists these apart. */
           early: earlyOf(stored, config.noticing, now()).map(told),
+          /**
+           * How the student's calculations have come out lately, which is
+           * kept too and so is theirs to read (docs/decisions.md,
+           * 2026-12-20): in how many tries in a row the numbers were right,
+           * whether the latest had a wrong one, and after how many right in
+           * a row the companion stops asking for the number.
+           */
+          calculations: remembers
+            ? { ...(await calculationsOf(db, userId)), goesOnAfter: config.noticing.goesOnAfterRight }
+            : null,
         });
       })
 

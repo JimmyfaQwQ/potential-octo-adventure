@@ -65,6 +65,7 @@ export async function setRemembers(db: Database, userId: string, remembers: bool
   await db.batch([
     { sql: `UPDATE users SET remembers = 0 WHERE id = ?`, params: [userId] },
     { sql: `DELETE FROM observations WHERE user_id = ?`, params: [userId] },
+    { sql: `DELETE FROM calculations WHERE user_id = ?`, params: [userId] },
   ]);
 }
 
@@ -73,7 +74,10 @@ export async function setRemembers(db: Database, userId: string, remembers: bool
  * on remembering, and the list starts again with the next look.
  */
 export async function forgetAll(db: Database, userId: string) {
-  await db.query(`DELETE FROM observations WHERE user_id = ?`, [userId]);
+  await db.batch([
+    { sql: `DELETE FROM observations WHERE user_id = ?`, params: [userId] },
+    { sql: `DELETE FROM calculations WHERE user_id = ?`, params: [userId] },
+  ]);
 }
 
 /** "Not right": the line is taken down and its evidence with it. True when there was such a line. */
@@ -271,6 +275,56 @@ export async function enterNoticed(
     statements.push(evidence(id, "seen", fresh.what));
   });
   if (statements.length > 0) await db.batch(statements);
+}
+
+/**
+ * How a student's calculations have come out lately
+ * (migrations/0016_calculations.sql).
+ */
+export interface Calculations {
+  /** In how many tries in a row, counted back from the latest, the numbers the student worked out were right. */
+  rightInARow: number;
+  /** The latest try with a worked-out number had a wrong one. */
+  lastWrong: boolean;
+}
+
+/** Counts back over the student's latest tries with a worked-out number, `over` of them at most. */
+export async function calculationsOf(db: Database, userId: string, over = 50): Promise<Calculations> {
+  const { rows } = await db.query<{ result: string }>(
+    `SELECT result FROM calculations WHERE user_id = ? ORDER BY at DESC, question_id, try_number LIMIT ?`,
+    [userId, over],
+  );
+  const firstWrong = rows.findIndex((row) => row.result !== "right");
+  return {
+    rightInARow: firstWrong < 0 ? rows.length : firstWrong,
+    lastWrong: firstWrong === 0,
+  };
+}
+
+/**
+ * Keeps what a look saw of the numbers a try's working reaches. A try has
+ * one entry. "Right" gives way to "wrong" when a later look at the try sees
+ * a wrong number, and "wrong" stays: a number the student put right after
+ * the companion pointed at it was put right with its help (docs/decisions.md,
+ * 2026-12-20: "一次作答里以伴侣第一次看到他自己算出的结果为准"). Like the list,
+ * nothing is kept unless the student still has the companion remember.
+ */
+export async function enterNumber(
+  db: Database,
+  userId: string,
+  number: "right" | "wrong",
+  look: { questionId: string; tryNumber: number; at: number },
+) {
+  await db.query(
+    `INSERT INTO calculations (question_id, try_number, user_id, result, at)
+     SELECT ?, ?, ?, ?, ?
+     WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND remembers = 1)
+       AND EXISTS (SELECT 1 FROM questions WHERE id = ? AND user_id = ?)
+     ON CONFLICT (question_id, try_number) DO UPDATE
+       SET result = excluded.result, at = excluded.at
+       WHERE calculations.result = 'right' AND excluded.result = 'wrong'`,
+    [look.questionId, look.tryNumber, userId, number, look.at, userId, look.questionId, userId],
+  );
 }
 
 /**

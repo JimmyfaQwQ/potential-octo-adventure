@@ -213,6 +213,27 @@ DRAWN_PAGES["car-right"] = [
     "½ mv² = 2.4 × 10⁵",
     "v = √(2 × 2.4 × 10⁵ / 1600) = 17 m/s",
 ]
+# Pages on which the method is whole and only the numbers are left, and pages
+# with a worked-out number that is right or wrong (scenario S21; docs/
+# milestones.md, step eight). The kettle question is made up and has two
+# parts that are both calculations, so that the first has a part after it.
+KETTLE_QUESTION = """
+<div class="question">
+  <p>An electric kettle heats 0.50 kg of water from 20 °C to 100 °C. The specific heat capacity of water is
+  4200 J kg⁻¹ K⁻¹.</p>
+  <p>(a) Calculate the energy transferred to the water. [2]</p>
+  <p>(b) The kettle has a power of 2.0 kW. Calculate the time this takes. [2]</p>
+</div>
+"""
+KETTLE_A = "(a) E = mcΔT = 0.50 × 4200 × 80 = 168 000 J"
+DRAWN_PAGES["kettle-numbers-left"] = ["(a) E = mcΔT = 0.50 × 4200 × (100 − 20)"]
+DRAWN_PAGES["kettle-right"] = [KETTLE_A]
+DRAWN_PAGES["kettle-wrong-sum"] = ["(a) E = mcΔT = 0.50 × 4200 × 80 = 16 800 J"]
+DRAWN_PAGES["kettle-wrong-unit"] = [KETTLE_A, "(b) t = E / P = 168 000 / 2.0 = 84 000 s"]
+DRAWN_PAGES["kettle-unfinished"] = [KETTLE_A, "(b) P = 2.0 kW = 2000 W"]
+DRAWN_PAGES["kettle-b-numbers-left"] = [KETTLE_A, "(b) t = E / P = 168 000 / 2000"]
+DRAWN_PAGES["heater-numbers-left"] = ["P = VI = 12 × 3.0", "E = Pt"]
+DRAWN_PAGES["heater-finished"] = ["P = VI = 12 × 3.0", "E = Pt", "E = 36 × 20 = 720 J"]
 PLAIN_PAGES = {
     "incline-slip-plain": SLIP,
     "incline-off-track-plain": OFF_TRACK,
@@ -234,6 +255,7 @@ def make_drawn_pages(page) -> None:
         "heater-question": HEATER_QUESTION,
         "car-question": CAR_QUESTION,
         "car-parts-question": CAR_PARTS_QUESTION,
+        "kettle-question": KETTLE_QUESTION,
     }.items():
         show(question)
         page.locator(".question").screenshot(path=str(HERE / f"{name}.png"))

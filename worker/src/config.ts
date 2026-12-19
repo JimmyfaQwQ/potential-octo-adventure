@@ -165,6 +165,14 @@ export interface Config {
      */
     fadesAfterDays: number;
     goesAfterDays: number;
+    /**
+     * Placeholder (docs/open.md). When only the numbers are left on a page,
+     * the companion lets a student go on once it has seen them carry a
+     * calculation through to a right number in this many tries in a row,
+     * counted back from the latest; until then it asks them to take it all
+     * the way to a number (docs/decisions.md, 2026-12-20).
+     */
+    goesOnAfterRight: number;
   };
 }
 
@@ -228,6 +236,12 @@ export function loadConfig(vars: ConfigVars): Config {
       maxWorkingPages: 6,
     },
     tries: { comesBackAfterDays: 3, staysBackDays: 14 },
-    noticing: { shownFromQuestions: 2, spokenAtMost: 3, fadesAfterDays: 42, goesAfterDays: 84 },
+    noticing: {
+      shownFromQuestions: 2,
+      spokenAtMost: 3,
+      fadesAfterDays: 42,
+      goesAfterDays: 84,
+      goesOnAfterRight: 3,
+    },
   };
 }

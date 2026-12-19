@@ -30,6 +30,16 @@ export type FeedbackLine =
   /** The page is complete. Starts with "Nothing I'd change." */
   | { tag: "complete"; text: string }
   /**
+   * The method is whole and only the numbers are left, and the student can
+   * go on (board: FeedbackNext; docs/milestones.md, step eight).
+   */
+  | { tag: "next"; text: string }
+  /**
+   * The same page, for a student the companion asks to take it all the way
+   * to a number (board: FeedbackFinish).
+   */
+  | { tag: "finish"; text: string }
+  /**
    * A short remark beside one place in the working. On a page written on
    * screen the place is the line with this printed number. On photographed
    * working `line` is 0 and `spot` says where: the page, and the marks on
@@ -73,6 +83,8 @@ export interface Spot {
 export type FeedbackShape =
   | "direction"
   | "complete"
+  | "next"
+  | "finish"
   | "unclear"
   | "empty"
   | "answer_only"
@@ -86,7 +98,7 @@ export interface ParsedFeedback {
 }
 
 const TAGGED =
-  /^(last_time|good|complete|more|desk|about_you|unclear|empty|answer_only|off_subject):\s*(.*)$/;
+  /^(last_time|good|complete|next|finish|more|desk|about_you|unclear|empty|answer_only|off_subject):\s*(.*)$/;
 // "try: ..." or, with the part of the question, "try (ii): ..." and "try (a)(i): ...".
 const TRY = /^try((?:\s*\([^()\s]{1,6}\)){0,3}):\s*(.*)$/;
 // "note 3: ..." beside a printed line number; "note 1 46 47: ..." at a place
@@ -153,6 +165,7 @@ export function shapeOf(parsed: ParsedFeedback): FeedbackShape | null {
   // possibly the line that says there are more.
   if (/^good( try){1,4}( more)?$/.test(key)) return "direction";
   if (key === "complete") return "complete";
+  if (key === "next" || key === "finish") return key;
   if (
     key === "unclear" ||
     key === "empty" ||
@@ -163,6 +176,15 @@ export function shapeOf(parsed: ParsedFeedback): FeedbackShape | null {
     return key;
   }
   return null;
+}
+
+/**
+ * Whether a reply of this shape is feedback on the working: something to
+ * look at, nothing to change, or only the numbers left. These are the
+ * replies that are kept with a try and that the next look is told of.
+ */
+export function aboutWorking(shape: FeedbackShape | null): boolean {
+  return shape === "direction" || shape === "complete" || shape === "next" || shape === "finish";
 }
 
 export interface FeedbackProblem {
@@ -181,6 +203,8 @@ const WORD_LIMITS = {
   good: 30,
   try: 40,
   complete: 30,
+  next: 30,
+  finish: 30,
   note: 8,
   desk: 8,
   about_you: 16,
@@ -253,15 +277,15 @@ export function checkFeedback(
   if (more && tries.length < MAX_TRIES) {
     form(`The more line is only for a reply that already has ${MAX_TRIES} try lines.`);
   }
-  if (notes.length > 0 && shape !== "direction" && shape !== "complete") {
-    form("Notes are only allowed with a good/try reply or a complete reply.");
+  if (notes.length > 0 && !aboutWorking(shape)) {
+    form("Notes are only allowed with a reply about the working.");
   }
   if (parsed.lines[0]?.tag === "note") form("A note comes before the line it belongs to.");
   const compared = parsed.lines.filter((line) => line.tag === "last_time");
   if (compared.length > 1) form(`There are ${compared.length} last_time lines; a reply has at most one.`);
   if (compared.length > 0 && parsed.lines[0]?.tag !== "last_time")
     form("The last_time line is the first line.");
-  if (compared.length > 0 && shape !== "direction" && shape !== "complete") {
+  if (compared.length > 0 && !aboutWorking(shape)) {
     form("A last_time line is only for a reply with feedback on the new try.");
   }
   if (compared.length > 0 && earlier === false) {
@@ -269,14 +293,14 @@ export function checkFeedback(
   }
   const abouts = parsed.lines.filter((line) => line.tag === "about_you");
   if (abouts.length > 1) form(`There are ${abouts.length} about_you lines; a reply has at most one.`);
-  if (abouts.length > 0 && shape !== "direction" && shape !== "complete") {
+  if (abouts.length > 0 && !aboutWorking(shape)) {
     form("An about_you line is only for a reply with feedback on the working.");
   }
   if (abouts.length > 0 && known === false) {
     form("An about_you line is only for a request that holds what you have noticed about the student.");
   }
   const lastSentence = parsed.lines.findLastIndex((line) =>
-    ["good", "try", "more", "complete"].includes(line.tag),
+    ["good", "try", "more", "complete", "next", "finish"].includes(line.tag),
   );
   if (abouts.length > 0 && parsed.lines.findIndex((line) => line.tag === "about_you") < lastSentence) {
     form("The about_you line comes after the sentences about the working.");

@@ -29,7 +29,7 @@ npm run eval -- --set data --runs 3
 - `--set`：测试集的文件夹名，相对 `evals/`。不写就是 `samples`。
 - `--runs`：每一页跑几次。模型每次的回答不一样，多跑几次能看出稳不稳。
 - `--reasoning`：`none`、`low`（默认）、`medium`、`high`。
-- `--only <id>`：只跑一页。
+- `--only <id>`：只跑一页；写场景的编号（比如 `S21`）就跑这个场景的所有页。
 
 密钥从 `worker/.dev.vars` 读，不出现在命令行里。跑完会打印对照页的路径，用浏览器打开那个 `report.html`。
 
@@ -67,6 +67,7 @@ npm run eval -- --set data --runs 3
 | `earlier` | 可以不填。学生再试一次这道题时，上一次的作答，照网站发的样子写：`{"when": "on Tuesday", "pages": ["incline-slip-plain.png"], "reply": "good: …\ntry: …"}`。`pages` 是上一次那一页的图（屏幕上写的不带行号，拍的不带标尺），`reply` 是伴侣上次对它说的话，没看过就不填。填了就会像产品里那样随请求发给模型，对照页上也会列出来 |
 | `known` | 可以不填。学生再试一次这道题时，伴侣对这个学生已有的、这道题也是出处之一的观察，照网站发的样子写：`[{"text": "Units tend to slip when the numbers go in.", "here": "the 85 went in as centimetres"}]`。`here` 是这道题上一次作答里看到的。填了就会随请求发给模型，对照页上也会列出来 |
 | `about` | 给看对照页的人的一句说明，不会发给模型 |
+| `numbersLeft` | 可以不填。只差算数的页面，网站让伴侣怎么回：`"next"`（这个学生可以去下一问）或 `"finish"`（请他算到底）。不填时请求里没有这一行。 |
 
 图片只收 `.jpg`、`.png`、`.webp`。iPhone 的 HEIC 和 PDF 要先转。
 

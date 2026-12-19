@@ -82,6 +82,25 @@ export const drafts = {
   earlyTitle: "Seen once so far",
   earlySub: "Too early to call these a habit.",
   /** "Delete everything you know about me", asked in place before it happens. */
+  /**
+   * How the student's calculations have come out lately, which the companion
+   * keeps count of (docs/decisions.md, 2026-12-20). No board draws it.
+   */
+  numbers: {
+    title: "Your calculations",
+    sub: "When the method is all there and only the number is left, this decides whether I ask you to finish it.",
+    none: "I haven't seen you take a calculation to a number yet.",
+    lastWrong: "The last calculation I saw you take to a number didn't come out right.",
+    right: (times: number) =>
+      times === 1
+        ? "The last calculation I saw you take to a number came out right."
+        : `The last ${times} calculations I saw you take to a number came out right.`,
+    /** What is still to come before the companion stops asking. */
+    toGo: (needed: number) =>
+      `Once ${needed} in a row come out right, I'll stop asking you to finish when only the number is left.`,
+    /** Enough have come out right. */
+    enough: "So when only the number is left, I let you go on.",
+  },
   deleteTitle: "Delete everything the companion knows about you?",
   deleteWhat: "Every line on this page goes.",
   deleteConfirm: "Delete everything",

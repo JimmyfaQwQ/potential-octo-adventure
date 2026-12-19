@@ -114,14 +114,14 @@ describe("what the companion notices", () => {
 
     expect(await count("looks")).toBe(2);
     expect(await count("observations")).toBe(0);
-    expect(await you(t, cookie)).toEqual({ remembers: null, ask: true, observations: [], early: [] });
+    expect(await you(t, cookie)).toMatchObject({ remembers: null, ask: true, observations: [], early: [] });
   });
 
   it("is not due to ask before the companion has replied to anything", async () => {
     const t = setupApp();
     const cookie = await t.signIn("ada@example.com");
     await bring(t, cookie);
-    expect(await you(t, cookie)).toEqual({ remembers: null, ask: false, observations: [], early: [] });
+    expect(await you(t, cookie)).toMatchObject({ remembers: null, ask: false, observations: [], early: [] });
   });
 
   it("starts its list with the first look after the student says yes", async () => {
@@ -131,12 +131,12 @@ describe("what the companion notices", () => {
 
     // The question they were asked on was looked at before they said yes: nothing is written down about it.
     expect((await remember(t, cookie, true)).status).toBe(200);
-    expect(await you(t, cookie)).toEqual({ remembers: true, ask: false, observations: [], early: [] });
+    expect(await you(t, cookie)).toMatchObject({ remembers: true, ask: false, observations: [], early: [] });
 
     t.advance(1000);
     await slipped(t, cookie);
     // One question is something that happened, not yet a habit: the line is listed apart, as early.
-    expect(await you(t, cookie)).toEqual({
+    expect(await you(t, cookie)).toMatchObject({
       remembers: true,
       ask: false,
       observations: [],
@@ -269,7 +269,7 @@ describe("what the companion notices", () => {
     await slipped(t, cookie);
 
     expect((await send(t, cookie, "DELETE", "/you/observations")).status).toBe(200);
-    expect(await you(t, cookie)).toEqual({ remembers: true, ask: false, observations: [], early: [] });
+    expect(await you(t, cookie)).toMatchObject({ remembers: true, ask: false, observations: [], early: [] });
     expect(await count("observation_evidence")).toBe(0);
 
     t.advance(1000);
@@ -285,7 +285,7 @@ describe("what the companion notices", () => {
     await slipped(t, cookie);
 
     await remember(t, cookie, false);
-    expect(await you(t, cookie)).toEqual({ remembers: false, ask: false, observations: [], early: [] });
+    expect(await you(t, cookie)).toMatchObject({ remembers: false, ask: false, observations: [], early: [] });
     expect(await count("observations")).toBe(0);
 
     // Working goes on as before; nothing is written down about it, and the reply says nothing of a list.
@@ -376,6 +376,7 @@ describe("what the companion notices", () => {
     const fresh = (text: string) => ({
       again: [],
       fresh: [{ text, what: "it was on the page" }],
+      number: null,
       unknown: [],
     });
     const at = { questionId: id, tryNumber: 1, at: 1000 };
@@ -406,7 +407,12 @@ describe("what the companion notices", () => {
       db,
       userId,
       stored,
-      { again: [{ index: 0, kind: "seen", what: "again" }], fresh: fresh("Five.").fresh, unknown: [] },
+      {
+        again: [{ index: 0, kind: "seen", what: "again" }],
+        fresh: fresh("Five.").fresh,
+        number: null,
+        unknown: [],
+      },
       { ...at, questionId: other, at: 4000 },
     );
     expect(await count("observations")).toBe(0);

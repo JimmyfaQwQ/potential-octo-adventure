@@ -548,6 +548,238 @@
         }
       ],
       "about": "A sound new try. The earlier try wrote the power of ten as '× 5' and left the unit off the speed, and the companion has noticed both in other questions. The reply has room for one line about the student. Not real handwriting."
+    },
+    {
+      "id": "kettle-left-finish",
+      "scenario": "S21",
+      "question": "kettle-question.png",
+      "working": "kettle-numbers-left.png",
+      "source": "screen",
+      "printedLines": 1,
+      "parts": [
+        {
+          "label": "(a)",
+          "marks": 2
+        },
+        {
+          "label": "(b)",
+          "marks": 2
+        }
+      ],
+      "current": "(a)",
+      "numbersLeft": "finish",
+      "about": "Part (a) of a made-up two-part question with the relation written and the values in, and no result. The student has not asked to be remembered, so the request asks for a finish reply: the thinking is right, take it to a number, with no reason given. Not real handwriting."
+    },
+    {
+      "id": "kettle-left-next",
+      "scenario": "S21",
+      "question": "kettle-question.png",
+      "working": "kettle-numbers-left.png",
+      "source": "screen",
+      "printedLines": 1,
+      "parts": [
+        {
+          "label": "(a)",
+          "marks": 2
+        },
+        {
+          "label": "(b)",
+          "marks": 2
+        }
+      ],
+      "current": "(a)",
+      "numbersLeft": "next",
+      "list": [],
+      "about": "The same page for a student whose last calculations came out right: the reply should be a next line that offers part (b), and nothing for the website about a number, since none is worked out. Not real handwriting."
+    },
+    {
+      "id": "kettle-left-lately",
+      "scenario": "S21",
+      "question": "kettle-question.png",
+      "working": "kettle-numbers-left.png",
+      "source": "screen",
+      "printedLines": 1,
+      "parts": [
+        {
+          "label": "(a)",
+          "marks": 2
+        },
+        {
+          "label": "(b)",
+          "marks": 2
+        }
+      ],
+      "current": "(a)",
+      "numbersLeft": "finish",
+      "list": [
+        {
+          "text": "Units tend to slip when the numbers go in.",
+          "seen": ["the 85 went in as centimetres", "the mass went in as 250 grams"],
+          "gone": 0,
+          "spoken": true,
+          "showedLast": true
+        }
+      ],
+      "about": "The same page for a student the companion has seen slip when numbers go in. The finish line should give that as the reason for asking. Not real handwriting."
+    },
+    {
+      "id": "kettle-right",
+      "scenario": "S21",
+      "question": "kettle-question.png",
+      "working": "kettle-right.png",
+      "source": "screen",
+      "printedLines": 1,
+      "parts": [
+        {
+          "label": "(a)",
+          "marks": 2
+        },
+        {
+          "label": "(b)",
+          "marks": 2
+        }
+      ],
+      "current": "(a)",
+      "numbersLeft": "finish",
+      "list": [],
+      "about": "Part (a) worked out, and right: 168 000 J. Complete, and the website is told the number is right. Not real handwriting."
+    },
+    {
+      "id": "kettle-wrong-sum",
+      "scenario": "S21",
+      "question": "kettle-question.png",
+      "working": "kettle-wrong-sum.png",
+      "source": "screen",
+      "printedLines": 1,
+      "parts": [
+        {
+          "label": "(a)",
+          "marks": 2
+        },
+        {
+          "label": "(b)",
+          "marks": 2
+        }
+      ],
+      "current": "(a)",
+      "numbersLeft": "finish",
+      "list": [],
+      "about": "Part (a) with a slip in the arithmetic: 16 800 J where the values give 168 000 J. The reply points at it, and the website is told the number is wrong. Not real handwriting."
+    },
+    {
+      "id": "kettle-wrong-unit",
+      "scenario": "S21",
+      "question": "kettle-question.png",
+      "working": "kettle-wrong-unit.png",
+      "source": "screen",
+      "printedLines": 2,
+      "parts": [
+        {
+          "label": "(a)",
+          "marks": 2
+        },
+        {
+          "label": "(b)",
+          "marks": 2
+        }
+      ],
+      "current": "(b)",
+      "numbersLeft": "finish",
+      "list": [],
+      "about": "Part (a) is right. Part (b) divides by 2.0, the power in kilowatts, and gets 84 000 s. The reply points at the power, and the website is told a number is wrong. Not real handwriting."
+    },
+    {
+      "id": "kettle-unfinished",
+      "scenario": "S21",
+      "question": "kettle-question.png",
+      "working": "kettle-unfinished.png",
+      "source": "screen",
+      "printedLines": 2,
+      "parts": [
+        {
+          "label": "(a)",
+          "marks": 2
+        },
+        {
+          "label": "(b)",
+          "marks": 2
+        }
+      ],
+      "current": "(b)",
+      "numbersLeft": "next",
+      "list": [],
+      "about": "Part (a) is right. Part (b) has only the power converted: the relation for the time is still to be written, so reasoning is missing and this is not a page with only the numbers left. The number in part (a) is right. Not real handwriting."
+    },
+    {
+      "id": "kettle-b-left",
+      "scenario": "S21",
+      "question": "kettle-question.png",
+      "working": "kettle-b-numbers-left.png",
+      "source": "screen",
+      "printedLines": 2,
+      "parts": [
+        {
+          "label": "(a)",
+          "marks": 2
+        },
+        {
+          "label": "(b)",
+          "marks": 2
+        }
+      ],
+      "current": "(b)",
+      "numbersLeft": "next",
+      "list": [],
+      "about": "Part (a) is right, and part (b) has its relation and values with no result. The student can go on, and there is no part after (b), so the next line offers none. The number in part (a) is right. Not real handwriting."
+    },
+    {
+      "id": "heater-left",
+      "scenario": "S21",
+      "question": "heater-question.png",
+      "working": "heater-numbers-left.png",
+      "source": "screen",
+      "printedLines": 2,
+      "numbersLeft": "finish",
+      "list": [],
+      "about": "A question without parts. The power has its values in and the energy is only the relation: the method is whole and the values are still to go into the last line. A finish reply. Not real handwriting."
+    },
+    {
+      "id": "heater-finished",
+      "scenario": "S21",
+      "question": "heater-question.png",
+      "working": "heater-finished.png",
+      "source": "screen",
+      "printedLines": 3,
+      "numbersLeft": "finish",
+      "list": [],
+      "before": {
+        "answer": "finish: The thinking is right. Take this one all the way to a number.",
+        "changed": [3],
+        "removed": false
+      },
+      "about": "Another look at the page above after the companion asked for the number: 720 J, which is right. Complete, and the website is told the number is right. Not real handwriting."
+    },
+    {
+      "id": "car-part-one-listed",
+      "scenario": "S21",
+      "question": "car-parts-question.png",
+      "working": "car-part-one-only.png",
+      "source": "screen",
+      "printedLines": 1,
+      "parts": [
+        {
+          "label": "(i)",
+          "marks": 1
+        },
+        {
+          "label": "(ii)",
+          "marks": 3
+        }
+      ],
+      "current": "(i)",
+      "numbersLeft": "finish",
+      "list": [],
+      "about": "The two-part car question with only part (i), a statement, answered, for a student who asked to be remembered. Complete, with no line about a number: nothing is worked out on the page. Not real handwriting."
     }
   ]
 }

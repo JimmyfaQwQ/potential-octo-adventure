@@ -71,6 +71,12 @@ export interface ManifestItem {
    * (companion/list.md) go along with such an item.
    */
   list?: { text: string; seen: string[]; gone: number; spoken?: boolean; showedLast?: boolean }[];
+  /**
+   * What the website says to do with a page on which only the numbers are
+   * left (worker/src/app/look.ts, `NumbersLeft`). Left out, the request has
+   * no line about it, as before step eight.
+   */
+  numbersLeft?: "next" | "finish";
   /** What a reviewer should know about the page. Never sent to the model. */
   about?: string;
 }

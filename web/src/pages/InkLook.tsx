@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { aboutWorking } from "worker/src/app/feedback-format";
 import { changesSince, type Note, placeNotes, type ScreenBox, sentLines } from "../canvas/notes";
 import { linesOf, renderPageImage } from "../canvas/page-image";
 import { measured } from "../canvas/typed";
@@ -185,7 +186,7 @@ export function useInkLook({
           } else {
             const { shape } = readAnswer(answer, true);
             keepNotes(notesIn(answer, true));
-            if (shape === "direction" || shape === "complete") companion.looked = true;
+            if (aboutWorking(shape)) companion.looked = true;
             // What the site said about safety is not something to say again, and a
             // page read as empty has nothing to compare the next one with.
             companion.last = shape === "safety" || shape === "empty" ? undefined : { answer, lines: sent };

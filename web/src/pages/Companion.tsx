@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { aboutYouOf, comparisonOf, directionsOf } from "worker/src/app/feedback-format";
+import { aboutWorking, aboutYouOf, comparisonOf, directionsOf } from "worker/src/app/feedback-format";
 import { api } from "../api";
 import { liftClearOfCard, type ScreenBox } from "../canvas/notes";
 import { PRODUCT_NAME } from "../config";
@@ -29,7 +29,8 @@ import {
  *
  * Boards: Practice (the button), PracticeReading and PracticeReading2 (it is
  * reading), PracticeFeedback, PracticeOffTrack and PracticeComplete (what it
- * says), PracticeNotes (its notes folded away), ReadFail, TapEmpty,
+ * says), FeedbackNext and FeedbackFinish (only the numbers are left),
+ * PracticeNotes (its notes folded away), ReadFail, TapEmpty,
  * CeilingNear and CeilingHit. "Stuck?" beside the button, and what its menu
  * opens, are drawn in ./Stuck.tsx; when each shows is decided here.
  *
@@ -664,8 +665,23 @@ export function Companion({
     if (shape === "safety") return siteCard(null, [drafts.safety], siteBack);
 
     const said = shape === "direction" ? text("good") : text(shape ?? "");
-    const ownReading =
-      corner.firstLook && corner.ownReading && (shape === "direction" || shape === "complete");
+    const ownReading = corner.firstLook && corner.ownReading && aboutWorking(shape);
+    // Boards: FeedbackNext and FeedbackFinish. The method is whole and only
+    // the numbers are left: the companion lets the student go on, or asks
+    // for the number. Each card has two answers and nothing else, one that
+    // goes back to the page to work it out and one that goes on: to the next
+    // part, or, on the last part, out of the question as "That's it for
+    // now" does (docs/decisions.md, 2026-12-20).
+    const numbersLeft = shape === "next" || shape === "finish";
+    const onward = nextPart && onNextPart;
+    const goOn = () => {
+      if (onward) {
+        backToIt();
+        onward();
+      } else {
+        void thatsIt();
+      }
+    };
     const directions = directionsOf(lines);
     // Board: PracticeRedoFeedback. On a new try, what the companion says of the try before it comes first, beside its dot.
     const compared = comparisonOf(lines);
@@ -738,7 +754,27 @@ export function Companion({
             </p>
           )}
           <div className="companion-actions">
-            {backButton}
+            {!numbersLeft && backButton}
+            {shape === "next" && (
+              <>
+                <button className="companion-primary" type="button" onClick={goOn}>
+                  {onward ? fromBoards.onTo(nextPart) : fromBoards.thatsItForNow}
+                </button>
+                <button className="companion-link" type="button" onClick={backToIt}>
+                  {fromBoards.numbersLeft.finishAnyway}
+                </button>
+              </>
+            )}
+            {shape === "finish" && (
+              <>
+                <button className="companion-primary" type="button" onClick={backToIt}>
+                  {fromBoards.numbersLeft.finishIt}
+                </button>
+                <button className="companion-link" type="button" onClick={goOn}>
+                  {fromBoards.numbersLeft.notThisTime}
+                </button>
+              </>
+            )}
             {lookAgain}
             {short && (
               <button className="companion-secondary" type="button" onClick={() => setCardSize("full")}>

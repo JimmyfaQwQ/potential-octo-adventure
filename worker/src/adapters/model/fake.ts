@@ -1,4 +1,4 @@
-import { EARLIER_OPENING, PHOTOGRAPHED } from "../../app/look";
+import { EARLIER_OPENING, NUMBERS_LEFT_LINE, PHOTOGRAPHED } from "../../app/look";
 import { ENTERED_MARK, LOOK_LIST_OPENING, SHOWED_LAST_MARK, SPOKEN_MARK } from "../../app/noticing";
 import { TURN_OPENING } from "../../app/turn";
 import type { Model, ModelEvent } from "../../ports";
@@ -33,6 +33,13 @@ export const FAKE_SCRIPTS = {
     "complete: Nothing I'd change. The balance comes first, the units carry through, and the answer has a sensible number of figures.",
     "note 4: clear all the way down",
   ],
+  /**
+   * FeedbackFinish: only the numbers are left, and the student is asked for
+   * the number. When the request says the student can go on, the fake model
+   * says `FAKE_NEXT` in its place, and when its list has the one line it
+   * knows, marked as one to speak of, `FAKE_FINISH_LATELY`.
+   */
+  numbers_left: ["finish: The thinking is right. Take this one all the way to a number."],
   /** ReadFail: the first sentence arrives, then the provider fails. */
   fail: ["good: You wrote the energy balance before touching the numbers."],
   /** For reading a question's parts: the model was unsure. A look answers as "direction". */
@@ -181,6 +188,24 @@ export function fakeForList(list: string, points: boolean): string[] {
   ];
 }
 
+/** FeedbackNext: only the numbers are left, and the student can go on. */
+export const FAKE_NEXT = "next: Method's all there. What's left is the calculator. On to (b)?";
+
+/** FeedbackFinish, as the board has it: the reason is a line of the list. */
+export const FAKE_FINISH_LATELY =
+  "finish: The thinking is right. Lately the mistakes have come when the numbers go in, so take this one all the way to a number.";
+
+/**
+ * What the fake model tells the website about the numbers on the page, for
+ * a request that carries its list: the page of "complete" ends on a right
+ * number, and the page of "off_track" on a wrong one. The other pages have
+ * no worked-out number.
+ */
+const FAKE_NUMBER: Partial<Record<keyof typeof FAKE_SCRIPTS, string>> = {
+  complete: "number: right",
+  off_track: "number: wrong",
+};
+
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
 export function isFakeScript(name: string): name is FakeScript {
@@ -223,16 +248,26 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       const list = request.content.flatMap((part) =>
         part.type === "text" && part.text.startsWith(LOOK_LIST_OPENING) ? [part.text] : [],
       )[0];
+      // What the request says to do with a page on which only the numbers are left.
+      const goesOn = request.content.some(
+        (part) => part.type === "text" && part.text === NUMBERS_LEFT_LINE.next,
+      );
+      const spokenOf = new RegExp(`${FAKE_OBSERVATION.replace(/\./g, "\\.")}.*${SPOKEN_MARK}`).test(
+        list ?? "",
+      );
+      const numbersLeft = [goesOn ? FAKE_NEXT : spokenOf ? FAKE_FINISH_LATELY : FAKE_SCRIPTS.numbers_left[0]];
       const look = (lines: readonly string[]) =>
         [
           ...(earlier === undefined ? [] : [fakeComparison(earlier)]),
-          ...lines,
-          ...(list === undefined || script === "fail"
+          ...(script === "numbers_left" ? numbersLeft : lines),
+          // A page with only the numbers left says nothing about the one line the fake model knows.
+          ...(list === undefined || script === "fail" || script === "numbers_left"
             ? []
             : fakeForList(
                 list,
                 lines.some((line) => line.startsWith("try")),
               )),
+          ...(list !== undefined && FAKE_NUMBER[script] ? [FAKE_NUMBER[script]] : []),
         ].join("\n");
       const reply = turning
         ? // Every page is the right way up and fills its image, as far as the fake model can tell.

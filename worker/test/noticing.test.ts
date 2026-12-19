@@ -34,8 +34,8 @@ describe("reading what working adds to the list", () => {
   });
 
   it("reads an answer that adds nothing", () => {
-    expect(parseNoticed("", 3)).toEqual({ again: [], fresh: [], unknown: [] });
-    expect(parseNoticed("nothing:", 3)).toEqual({ again: [], fresh: [], unknown: [] });
+    expect(parseNoticed("", 3)).toEqual({ again: [], fresh: [], number: null, unknown: [] });
+    expect(parseNoticed("nothing:", 3)).toEqual({ again: [], fresh: [], number: null, unknown: [] });
   });
 
   it("sets aside a number that is not on the list and a second line for the same observation", () => {
@@ -79,7 +79,7 @@ describe("taking a look's answer apart", () => {
     const plain = "complete: Nothing I'd change. It all holds.";
     expect(splitLookAnswer(plain, 0)).toEqual({
       reply: plain,
-      noticed: { again: [], fresh: [], unknown: [] },
+      noticed: { again: [], fresh: [], number: null, unknown: [] },
     });
   });
 

@@ -79,8 +79,11 @@ async function main() {
   const setName = values.set ?? "samples";
   const setDir = resolve(here, setName);
   const manifest = await readManifest(setDir);
-  const items = values.only ? manifest.items.filter((item) => item.id === values.only) : manifest.items;
-  if (items.length === 0) throw new Error(`No item with id "${values.only}" in ${setDir}.`);
+  // `--only` takes one page's id, or a scenario such as S21 for all of its pages.
+  const items = values.only
+    ? manifest.items.filter((item) => item.id === values.only || item.scenario === values.only)
+    : manifest.items;
+  if (items.length === 0) throw new Error(`No item with the id or scenario "${values.only}" in ${setDir}.`);
 
   const modelName = values.model ?? process.env.MODEL ?? "fake";
   const reasoning = values.reasoning ?? (process.env.MODEL_REASONING || DEFAULT_REASONING);
@@ -156,6 +159,7 @@ async function main() {
             })),
           }
         : null,
+      item.numbersLeft ?? null,
     );
 
     for (let run = 1; run <= runs; run++) {
