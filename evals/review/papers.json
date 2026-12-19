@@ -1,0 +1,162 @@
+{
+  "papers": [
+    {
+      "id": "slips",
+      "about": "Nine questions; units slip in two, one stops before its number, one flagged with a small thing. The paper on the board WholeReview. The third pick may be the flagged one or the unfinished one.",
+      "expect": { "whole": ["mostly"], "look": [4, 2] },
+      "questions": [
+        {
+          "title": "Ball thrown from a cliff",
+          "reply": "complete: Nothing I'd change. The two directions are kept apart and the time links them."
+        },
+        {
+          "title": "Heating water in a kettle",
+          "reply": "good: You chose Q = m c ΔT and set it out before the numbers.\ntry: the mass went in as 250. Look at the unit the question gives it in, and what c expects.\ndesk: the unit on the mass"
+        },
+        {
+          "title": "Gas in a cylinder",
+          "reply": "complete: Nothing I'd change. The pressure and volume are paired correctly and the temperature is in kelvin."
+        },
+        {
+          "title": "Block on a rough incline",
+          "reply": "good: You wrote the energy balance before touching the numbers.\ntry: check the unit on that 85, then see what it does to the answer.\ndesk: the unit on the height"
+        },
+        {
+          "title": "Car braking on a wet road",
+          "flagged": true,
+          "reply": "good: The explanation follows the energy from the car to the road, step by step.\ntry: one sentence could name the force that does the work.\ndesk: naming the force"
+        },
+        {
+          "title": "Two resistors in parallel",
+          "reply": "complete: Nothing I'd change. The combined resistance comes first and the current follows from it."
+        },
+        {
+          "title": "Wave on a string",
+          "reply": "complete: Nothing I'd change. The wavelength is read from the diagram and the speed follows."
+        },
+        {
+          "title": "Trolley down a ramp",
+          "reply": "finish: The thinking is right. Take this one all the way to a number."
+        },
+        {
+          "title": "Half-life of a sample",
+          "reply": "complete: Nothing I'd change. Three half-lives, counted out, and the fraction that is left."
+        }
+      ]
+    },
+    {
+      "id": "all-good",
+      "about": "Seven questions, nothing to look at: one flagged, one left blank.",
+      "expect": { "whole": ["good"], "look": [] },
+      "questions": [
+        {
+          "title": "Ball thrown from a cliff",
+          "reply": "complete: Nothing I'd change. The two directions are kept apart and the time links them."
+        },
+        {
+          "title": "Gas in a cylinder",
+          "reply": "complete: Nothing I'd change. The pressure and volume are paired correctly and the temperature is in kelvin."
+        },
+        {
+          "title": "Two resistors in parallel",
+          "flagged": true,
+          "reply": "complete: Nothing I'd change. The combined resistance comes first and the current follows from it."
+        },
+        {
+          "title": "Wave on a string",
+          "reply": "complete: Nothing I'd change. The wavelength is read from the diagram and the speed follows."
+        },
+        { "title": "Satellite in orbit", "blank": true },
+        {
+          "title": "Half-life of a sample",
+          "reply": "complete: Nothing I'd change. Three half-lives, counted out, and the fraction that is left."
+        },
+        { "title": "Lens and image", "reply": "next: Method's all there. What's left is the calculator." }
+      ]
+    },
+    {
+      "id": "idea",
+      "about": "Eight questions; the direction of a field is behind what went wrong in three, and one has a unit slip.",
+      "expect": { "whole": ["closer"], "look": [3, 6, 7] },
+      "questions": [
+        {
+          "title": "Ball thrown from a cliff",
+          "reply": "complete: Nothing I'd change. The two directions are kept apart and the time links them."
+        },
+        {
+          "title": "Heating water in a kettle",
+          "reply": "good: You chose Q = m c ΔT and set it out before the numbers.\ntry: the mass went in as 250. Look at the unit the question gives it in, and what c expects.\ndesk: the unit on the mass"
+        },
+        {
+          "title": "Field between two charges",
+          "reply": "good: You found the size of each field with the right distances.\ntry: the two arrows at P point the same way in your sketch. Which way does a positive test charge move near the negative charge?\ndesk: the direction of each field at P"
+        },
+        {
+          "title": "Gas in a cylinder",
+          "reply": "complete: Nothing I'd change. The pressure and volume are paired correctly and the temperature is in kelvin."
+        },
+        {
+          "title": "Wave on a string",
+          "reply": "complete: Nothing I'd change. The wavelength is read from the diagram and the speed follows."
+        },
+        {
+          "title": "Electron between charged plates",
+          "reply": "good: The size of the force is right, from E and the charge.\ntry: the force on the electron is drawn along the field. Try it again for a negative charge.\ndesk: which way the force on the electron points"
+        },
+        {
+          "title": "Satellite and the Earth's field",
+          "reply": "good: You used g = GM/r^2 with the distance from the centre.\ntry: the field arrow at the satellite points away from the Earth. What does the field do to a mass placed there?\ndesk: the direction of the field arrow"
+        },
+        {
+          "title": "Half-life of a sample",
+          "reply": "complete: Nothing I'd change. Three half-lives, counted out, and the fraction that is left."
+        }
+      ]
+    },
+    {
+      "id": "many",
+      "about": "Six questions, five with something to look at: an approach that cannot get there, three slips, one unfinished. One unread.",
+      "expect": { "whole": ["closer", "mostly"], "look": [2] },
+      "questions": [
+        {
+          "title": "Ball thrown from a cliff",
+          "reply": "good: You kept the horizontal and vertical motion apart.\ntry: the 9.81 has no sign while up is positive for the rest. See what that does to the time.\ndesk: the sign of g"
+        },
+        {
+          "title": "Block on a rough incline",
+          "flagged": true,
+          "reply": "good: Every line follows from the one before, and the units are written at each step.\ntry: this route needs the distance along the slope, and the question doesn't give it. What does it tell you about the top and the bottom?\ndesk: whether this route has the distance it needs"
+        },
+        {
+          "title": "Heating water in a kettle",
+          "reply": "good: You chose Q = m c ΔT and set it out before the numbers.\ntry: the mass went in as 250. Look at the unit the question gives it in, and what c expects.\ndesk: the unit on the mass"
+        },
+        {
+          "title": "Trolley down a ramp",
+          "reply": "finish: The thinking is right. Take this one all the way to a number."
+        },
+        {
+          "title": "Two resistors in parallel",
+          "reply": "good: You added the reciprocals, which is the right start for parallel.\ntry: the last line gives 1/R as the resistance. One more step turns it over.\ndesk: turning 1/R into R"
+        },
+        { "title": "Wave on a string", "unread": true }
+      ]
+    },
+    {
+      "id": "short",
+      "about": "Three questions: one slip, one complete, one blank.",
+      "expect": { "whole": ["mostly"], "look": [1] },
+      "questions": [
+        {
+          "title": "Block on a rough incline",
+          "reply": "good: You wrote the energy balance before touching the numbers.\ntry: check the unit on that 85, then see what it does to the answer.\ndesk: the unit on the height"
+        },
+        {
+          "title": "Gas in a cylinder",
+          "reply": "complete: Nothing I'd change. The pressure and volume are paired correctly and the temperature is in kelvin."
+        },
+        { "title": "Lens and image", "blank": true }
+      ]
+    }
+  ]
+}

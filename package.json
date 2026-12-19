@@ -32,7 +32,8 @@
     "eval:scheme": "npm run eval:scheme --workspace evals --",
     "eval:looks": "npm run eval:looks --workspace evals --",
     "eval:inlook": "npm run eval:inlook --workspace evals --",
-    "eval:speak": "npm run eval:speak --workspace evals --"
+    "eval:speak": "npm run eval:speak --workspace evals --",
+    "eval:review": "npm run eval:review --workspace evals --"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
