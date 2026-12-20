@@ -127,6 +127,24 @@ export interface InkPageOf {
 }
 
 export function useInkPage(questionId: string, { tryNumber, begin }: InkPageOf): OpenInkPage | null {
+  return useInkPageAt(
+    localKeyOf(questionId, tryNumber),
+    `/api/questions/${questionId}/page?try=${tryNumber}`,
+    begin,
+  );
+}
+
+/**
+ * A page of ink kept at `url`, with its copy in this browser under
+ * `localKey`: a question's page, or a topic's page in the notebook
+ * (pages/TopicPage.tsx). The page is fetched from `url` and saved to it
+ * with PUT.
+ */
+export function useInkPageAt(
+  localKey: string,
+  url: string,
+  begin?: () => Promise<boolean>,
+): OpenInkPage | null {
   const [open, setOpen] = useState<Omit<OpenInkPage, "changed"> | null>(null);
   const pageRef = useRef<{
     page: InkPage;
@@ -139,8 +157,6 @@ export function useInkPage(questionId: string, { tryNumber, begin }: InkPageOf):
   const version = useRef(0);
   /** True when the stored page is from a newer build: nothing this tab holds may replace it. */
   const frozen = useRef(false);
-  const localKey = localKeyOf(questionId, tryNumber);
-  const url = `/api/questions/${questionId}/page?try=${tryNumber}`;
   /** Read when a save goes out, so that the try having started does not open the page again. */
   const beginRef = useRef(begin);
   beginRef.current = begin;

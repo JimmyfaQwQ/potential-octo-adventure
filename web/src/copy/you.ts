@@ -9,10 +9,11 @@
  */
 
 export const fromBoards = {
-  /** The bar at the top of every page that is not a question (boards: AboutYou, Settings). */
+  /** The bar at the top of every page that is not a question (boards: AboutYou, Settings, Learn). */
   nav: {
     label: "Main",
     practice: "Practice",
+    learn: "Learn",
     you: "You",
   },
 

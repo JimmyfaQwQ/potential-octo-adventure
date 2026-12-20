@@ -4,7 +4,9 @@ import { AboutYou } from "./pages/AboutYou";
 import { BuildCheck } from "./pages/BuildCheck";
 import { Desk } from "./pages/Desk";
 import { DevInk } from "./pages/DevInk";
+import { Explore } from "./pages/Explore";
 import { Landing } from "./pages/Landing";
+import { Learn } from "./pages/Learn";
 import { MarkSchemePage } from "./pages/MarkSchemePage";
 import { PaperPage } from "./pages/PaperPage";
 import { PaperReview } from "./pages/PaperReview";
@@ -12,6 +14,8 @@ import { QuestionPage } from "./pages/QuestionPage";
 import { Settings } from "./pages/Settings";
 import { SignUp } from "./pages/SignUp";
 import { SignUpCode } from "./pages/SignUpCode";
+import { Syllabus } from "./pages/Syllabus";
+import { TopicPage } from "./pages/TopicPage";
 import { useSession } from "./session";
 
 /**
@@ -111,6 +115,38 @@ export function App() {
         element={
           <SignedInOnly>
             <PaperReview />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/learn"
+        element={
+          <SignedInOnly>
+            <Learn />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/learn/syllabus"
+        element={
+          <SignedInOnly>
+            <Syllabus />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/learn/explore/:id"
+        element={
+          <SignedInOnly>
+            <Explore />
+          </SignedInOnly>
+        }
+      />
+      <Route
+        path="/learn/topics/:topic"
+        element={
+          <SignedInOnly>
+            <TopicPage />
           </SignedInOnly>
         }
       />

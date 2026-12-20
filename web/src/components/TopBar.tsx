@@ -5,14 +5,10 @@ import "./TopBar.css";
 
 /**
  * The bar at the top of the pages that are not a question: the product's
- * name, and the way between the desk and what the companion knows (boards:
- * PracticeHome, AboutYou, Settings).
- *
- * The boards list three places: Practice, Learn and You. Learn is not built,
- * so it is not listed; it comes back with its page (docs/decisions.md: a
- * menu lists what is built).
+ * name, and the way between the desk, the notebook and what the companion
+ * knows (boards: PracticeHome, Learn, AboutYou, Settings).
  */
-export function TopBar({ current }: { current: "practice" | "you" }) {
+export function TopBar({ current }: { current: "practice" | "learn" | "you" }) {
   const { nav } = fromBoards;
   return (
     <header className="top-bar">
@@ -20,6 +16,9 @@ export function TopBar({ current }: { current: "practice" | "you" }) {
       <nav className="top-bar-nav" aria-label={nav.label}>
         <Link to="/desk" aria-current={current === "practice" ? "page" : undefined}>
           {nav.practice}
+        </Link>
+        <Link to="/learn" aria-current={current === "learn" ? "page" : undefined}>
+          {nav.learn}
         </Link>
         <Link to="/you" aria-current={current === "you" ? "page" : undefined}>
           {nav.you}
