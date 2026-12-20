@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Config } from "../config";
 import type { Database } from "../ports";
 import { requireSession, type SessionEnv } from "./auth";
+import { forgetPictures } from "./learn";
 import {
   calculationsOf,
   earlyOf,
@@ -113,6 +114,8 @@ export function createYouRoutes({ db, config, now }: YouDeps) {
       // "Delete everything you know about me".
       .delete("/observations", async (c) => {
         await forgetAll(db, c.var.user.userId);
+        // The pictures from exploring are things the companion knows too.
+        await forgetPictures(db, c.var.user.userId);
         return c.json({ ok: true as const });
       })
   );

@@ -4,6 +4,8 @@
  * the backend writes these values down.
  */
 
+import { SYLLABUS, type SyllabusGroup } from "./syllabus";
+
 /** How eagerly feedback is prepared ahead of a tap (docs/spec.md, "等待"). */
 export type Eagerness = "on_tap" | "frugal" | "eager";
 
@@ -174,6 +176,25 @@ export interface Config {
      */
     goesOnAfterRight: number;
   };
+
+  /** Exploring a topic (docs/milestones.md, step ten). */
+  learn: {
+    /**
+     * Placeholder (docs/open.md). How many questions an exploration has. The
+     * design says three to five; the page shows "2 of 4" from the first
+     * question on, so the number is fixed before it starts.
+     */
+    questionsPerExploration: number;
+    /**
+     * Placeholder (docs/open.md). How many explorations a student can start
+     * in one of their days. Exploring is counted apart from the day's looks
+     * (docs/decisions.md, 2026-12-20).
+     */
+    explorationsPerDay: number;
+  };
+
+  /** Placeholder (docs/open.md): the topics a student picks from, as drawn on the Syllabus board. */
+  syllabus: SyllabusGroup[];
 }
 
 /** The settings that come from the environment (wrangler vars and secrets). */
@@ -243,5 +264,7 @@ export function loadConfig(vars: ConfigVars): Config {
       goesAfterDays: 84,
       goesOnAfterRight: 3,
     },
+    learn: { questionsPerExploration: 4, explorationsPerDay: 10 },
+    syllabus: SYLLABUS,
   };
 }

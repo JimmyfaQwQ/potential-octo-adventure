@@ -2,6 +2,8 @@
 // top of the repository because it is public and the eval scripts read it too.
 // So is the file that tells the model how to cut a paper into questions.
 import cutting from "../../companion/cutting.md?raw";
+// And the file that tells the companion how to ask about a topic and write the picture.
+import exploreInstructions from "../../companion/explore.md?raw";
 import instructions from "../../companion/instructions.md?raw";
 // And the file that follows it for a student who asked the companion to
 // remember how they work: how to keep its list about them.
@@ -108,6 +110,7 @@ function build(env: WorkerEnv) {
       listInstructions,
       turning,
       reviewInstructions,
+      exploreInstructions,
       clientAddress,
     }),
   };

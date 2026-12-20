@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Config } from "../config";
 import type { Ports } from "../ports";
 import { createAuthRoutes } from "./auth";
+import { createLearnRoutes } from "./learn";
 import { createModelEntry } from "./model-entry";
 import { createPaperRoutes } from "./papers";
 import { createQuestionRoutes } from "./questions";
@@ -34,6 +35,8 @@ export interface AppDeps {
   turning: string;
   /** companion/review.md, whole: how the companion writes about a whole paper. */
   reviewInstructions: string;
+  /** companion/explore.md, whole: how the companion asks about a topic and writes the picture. */
+  exploreInstructions: string;
   /** The clock. Tests replace it to move between days. */
   now?: () => Date;
   /**
@@ -50,6 +53,7 @@ export function createApp({
   listInstructions,
   turning,
   reviewInstructions,
+  exploreInstructions,
   now = () => new Date(),
   clientAddress = () => null,
 }: AppDeps) {
@@ -111,6 +115,11 @@ export function createApp({
       )
       // What the companion knows about the student, and whether it remembers.
       .route("/you", createYouRoutes({ db: ports.db, config, now }))
+      // Learn: the syllabus, exploring a topic, and the topic's page.
+      .route(
+        "/learn",
+        createLearnRoutes({ db: ports.db, files: ports.files, entry, exploreInstructions, config, now }),
+      )
       .notFound((c) => c.json({ error: "not_found" as const }, 404))
   );
 }

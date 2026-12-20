@@ -1,3 +1,4 @@
+import { EXPLORE_OPENING, PICTURE_LINE } from "../../app/explore";
 import { EARLIER_OPENING, NUMBERS_LEFT_LINE, PHOTOGRAPHED } from "../../app/look";
 import { ENTERED_MARK, LOOK_LIST_OPENING, SHOWED_LAST_MARK, SPOKEN_MARK } from "../../app/noticing";
 import { MAX_LOOKS, REVIEW_OPENING } from "../../app/review";
@@ -252,6 +253,55 @@ export function fakeReview(request: string): string {
   return lines.join("\n");
 }
 
+/** The questions the fake model asks in an exploration, whatever the topic: the first is the one on the ExploreText board. */
+const FAKE_ASKS: [string, string[]][] = [
+  [
+    "A metal spoon and a wooden spoon have lain in the same room all night. You pick up both. Which one is at the higher temperature?",
+    ["the wooden one", "the metal one", "neither: they are the same"],
+  ],
+  [
+    "You hold one end of each spoon in a cup of hot tea. Which handle warms your fingers first?",
+    ["the metal one", "the wooden one", "both at the same moment"],
+  ],
+  [
+    "One ice cube sits on a metal plate and another on a wooden board, both at room temperature. Which melts first?",
+    ["the one on the metal plate", "the one on the wooden board", "both together"],
+  ],
+  [
+    "You wrap an ice cube in a wool sock and leave a bare one beside it. What does the sock do?",
+    ["it warms the ice, so it melts sooner", "it slows the heat getting in, so it melts later"],
+  ],
+];
+
+/** The picture on the ExploreEnd board, and the one the fake model gives when it is told of a picture before. */
+const FAKE_PICTURE = [
+  `picture: You're clear that with no force, things move in a straight line. "Centripetal force" seems to sit in your picture as a separate force on the ball, alongside the tension. It's the tension itself doing that job. A lot of people hold it this way at first.`,
+  `from: You picked "along the tangent" when the string snapped.`,
+  `from: You wrote: "the centripetal force pulls it in and balances the tension."`,
+  "from: You counted three forces on the ball.",
+];
+const FAKE_PICTURE_AGAIN = [
+  "picture: The straight line with no force is still steady. Since last time the tension has become the thing that does the pulling in: you no longer count a separate force for it.",
+  `from: You picked "the tension" when asked what pulls the ball inward.`,
+  "from: You counted two forces on the ball.",
+];
+
+/**
+ * What the fake model says in an exploration (worker/src/app/explore.ts):
+ * the question the request asks for by its number, or the picture once
+ * every question is answered.
+ */
+export function fakeExplore(request: string): string {
+  if (request.endsWith(PICTURE_LINE)) {
+    return (request.includes("The picture you gave them last time") ? FAKE_PICTURE_AGAIN : FAKE_PICTURE).join(
+      "\n",
+    );
+  }
+  const place = Number(/Write question (\d+) of/.exec(request)?.[1] ?? 1);
+  const [question, options] = FAKE_ASKS[(place - 1) % FAKE_ASKS.length] ?? ["", []];
+  return [`ask: ${question}`, ...options.map((option) => `option: ${option}`)].join("\n");
+}
+
 export type FakeScript = keyof typeof FAKE_SCRIPTS;
 
 export function isFakeScript(name: string): name is FakeScript {
@@ -279,6 +329,8 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
       const points = first?.type === "text" && first.text.startsWith("Question ");
       // The companion's replies to the questions of a paper, to write about the whole of it.
       const review = first?.type === "text" && first.text.startsWith(REVIEW_OPENING) ? first.text : null;
+      // An exploration of a topic: the next question, or the picture at its end.
+      const exploring = first?.type === "text" && first.text.startsWith(EXPLORE_OPENING) ? first.text : null;
       const pages = request.content.filter((part) => part.type === "image").length;
       // One picture and nothing else is a question whose parts are to be read (worker/src/app/parts.ts).
       const parts = request.content.length === 1 && first?.type === "image";
@@ -319,37 +371,39 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
         ].join("\n");
       const reply = review
         ? fakeReview(review)
-        : turning
-          ? // Every page is the right way up and fills its image, as far as the fake model can tell.
-            JSON.stringify({
-              pages: Array.from({ length: pages }, () => ({
-                top: "up",
-                corners: [
-                  [0, 0],
-                  [100, 0],
-                  [100, 100],
-                  [0, 100],
-                ],
-              })),
-            })
-          : parts
-            ? // The question on the boards: two parts of three marks. "unsure_parts" has the student asked to check.
+        : exploring
+          ? fakeExplore(exploring)
+          : turning
+            ? // Every page is the right way up and fills its image, as far as the fake model can tell.
               JSON.stringify({
-                number: "4",
-                title: "Block on a rough incline",
-                parts: [
-                  { label: "(a)", marks: 3 },
-                  { label: "(b)", marks: 3 },
-                ],
-                ...(script === "unsure_parts" ? { unsure: true } : {}),
+                pages: Array.from({ length: pages }, () => ({
+                  top: "up",
+                  corners: [
+                    [0, 0],
+                    [100, 0],
+                    [100, 100],
+                    [0, 100],
+                  ],
+                })),
               })
-            : points
-              ? FAKE_POINTS
-              : !cutting
-                ? look(photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script])
-                : script === "no_questions"
-                  ? '{"questions":[]}'
-                  : fakeCut(pages);
+            : parts
+              ? // The question on the boards: two parts of three marks. "unsure_parts" has the student asked to check.
+                JSON.stringify({
+                  number: "4",
+                  title: "Block on a rough incline",
+                  parts: [
+                    { label: "(a)", marks: 3 },
+                    { label: "(b)", marks: 3 },
+                  ],
+                  ...(script === "unsure_parts" ? { unsure: true } : {}),
+                })
+              : points
+                ? FAKE_POINTS
+                : !cutting
+                  ? look(photographed ? fakeAboutPhotos(FAKE_SCRIPTS[script]) : FAKE_SCRIPTS[script])
+                  : script === "no_questions"
+                    ? '{"questions":[]}'
+                    : fakeCut(pages);
       const words = reply.split(/(?<=\s)/);
       for (const word of words) {
         signal?.throwIfAborted();

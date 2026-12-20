@@ -55,6 +55,7 @@ export function setupApp(vars: Parameters<typeof loadConfig>[0] = {}) {
     listInstructions: "The instructions for the list, as the tests know them.",
     turning: "The turning instructions, as the tests know them.",
     reviewInstructions: "The instructions for a review, as the tests know them.",
+    exploreInstructions: "The instructions for exploring, as the tests know them.",
     now,
     clientAddress: (request) => request.headers.get("x-test-address"),
     ports: {
@@ -117,6 +118,9 @@ export const cookieOf = (response: Response) =>
 export async function emptyDatabase() {
   await testEnv.DB.batch(
     [
+      "topic_pages",
+      "exploration_turns",
+      "explorations",
       "calculations",
       "observation_evidence",
       "observations",
