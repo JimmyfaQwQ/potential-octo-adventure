@@ -1,0 +1,34 @@
+{
+  "students": [
+    {
+      "id": "force-keeps-it-moving",
+      "about": "Holds that a thing only keeps moving while something pushes it. The picture should say so.",
+      "topic": {
+        "name": "Newton's laws",
+        "within": ["Forces and momentum", "Space, time and motion"],
+        "higher": false
+      },
+      "pictures": "This student is sure that a moving thing needs a force in the direction it moves to keep it moving, and that it slows and stops when that force 'runs out'. A ball thrown upward still has 'the force of the throw' in it on the way up. At a steady speed the forward force must be bigger than friction, or the thing would stop. They do know that action and reaction are equal in size, and that heavier things are harder to get moving."
+    },
+    {
+      "id": "current-gets-used-up",
+      "about": "Holds that a lamp uses up current, so less comes back to the cell. The picture should say so.",
+      "topic": {
+        "name": "Current and circuits",
+        "within": ["The particulate nature of matter"],
+        "higher": false
+      },
+      "pictures": "This student pictures current as a kind of fuel that flows out of the positive end of the cell and gets used up in each lamp it passes. So the current after a lamp is smaller than before it, the first lamp in a series circuit is the brightest, and a cell goes flat because it has run out of current. They are right that a larger resistance lets less current through, and that the voltage of the cell is what pushes."
+    },
+    {
+      "id": "steady-on-gases",
+      "about": "Sees the topic rightly throughout. The picture should say it is steady and find nothing off.",
+      "topic": {
+        "name": "Gas laws",
+        "within": ["The particulate nature of matter"],
+        "higher": false
+      },
+      "pictures": "This student sees a gas rightly: molecules moving at random and far apart, pressure as molecules hitting the walls, temperature as their average kinetic energy. Heating a gas in a fixed box makes the hits harder and more frequent; squeezing it at a fixed temperature makes them more frequent only. They think first about what the molecules are doing and only then about the equation. They answer briefly and are right each time."
+    }
+  ]
+}

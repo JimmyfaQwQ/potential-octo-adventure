@@ -15,7 +15,8 @@
     "eval:looks": "tsx noticing/looks.ts",
     "eval:inlook": "tsx noticing/inlook.ts",
     "eval:speak": "tsx noticing/speak.ts",
-    "eval:review": "tsx review/ask.ts"
+    "eval:review": "tsx review/ask.ts",
+    "eval:explore": "tsx explore/ask.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
