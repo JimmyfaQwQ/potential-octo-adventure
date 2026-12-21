@@ -41,6 +41,8 @@ export const fromBoards = {
   /** The words the page puts before the companion's one direction. */
   oneThingToTry: "One thing to try:",
   backToIt: "Back to it",
+  /** Boards: PracticeFeedback, PaperFeedback, MarkSchemeView. Starts an exploration of the topic the part is on. */
+  exploreConcept: "Explore this concept",
   /** Board: PracticeComplete. */
   thatsItForNow: "That's it for now",
   /** Boards: PracticeComplete and FeedbackNext, "On to (b)". */

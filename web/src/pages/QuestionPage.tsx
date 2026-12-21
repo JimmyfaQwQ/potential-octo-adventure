@@ -22,6 +22,7 @@ import { fromBoards as paperCopy, drafts as paperDrafts } from "../copy/paper";
 import { drafts, firstMilestone, fromBoards } from "../copy/practice";
 import type { EarlierForLook } from "../look";
 import { usePageTitle } from "../page-title";
+import type { QuestionTopics } from "../topics";
 import { dayOf, momentOf } from "../when";
 import { Companion } from "./Companion";
 import { useInkLook } from "./InkLook";
@@ -149,6 +150,8 @@ export function QuestionPage() {
   usePageTitle(createdAt === undefined ? undefined : deskDrafts.rowLabel(momentOf(createdAt)));
   /** The question's parts, or null while none have been read. */
   const [parts, setParts] = useState<Part[] | null>(null);
+  /** The topic of the syllabus each part is on (../topics.ts). */
+  const [topics, setTopics] = useState<QuestionTopics>({});
   /** How the reading of the parts stands (worker/migrations/0007_question_parts.sql). */
   const [read, setRead] = useState<string>();
   /** The part the student is on, as the page of working has it. It is the first until they pick another. */
@@ -235,6 +238,7 @@ export function QuestionPage() {
       if (!response.ok) return;
       const question = await response.json();
       setParts(question.parts);
+      setTopics(question.topics);
       setRead(question.read);
       setTitle(question.title);
       setScheme(question.scheme);
@@ -292,6 +296,7 @@ export function QuestionPage() {
         setCeilingReached(question.ceilingReached);
         setCreatedAt(question.createdAt);
         setParts(question.parts);
+        setTopics(question.topics);
         setRead(question.read);
         setTitle(question.title);
         setScheme(question.scheme);
@@ -617,6 +622,7 @@ export function QuestionPage() {
                   questionId: id,
                   ceilingReached,
                   parts: parts ?? NO_PARTS,
+                  topics,
                   onCurrentPart: setCurrentPart,
                   onStartedParts: setStartedParts,
                   goToPart,
@@ -701,6 +707,8 @@ export interface PaperProps {
   ceilingReached: boolean;
   /** The question's parts; empty while none have been read, and for a question without parts. */
   parts: Part[];
+  /** The topic of the syllabus each part is on, for the companion's "Explore this concept". */
+  topics: QuestionTopics;
   /** Told which part the student is on, when the page opens and whenever it changes. */
   onCurrentPart: (label: string | undefined) => void;
   /** Told which parts have something written under them. */
@@ -1057,6 +1065,7 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
           ceilingReached={props.ceilingReached}
           cornerTaken={penCard}
           currentPart={current}
+          topics={props.topics}
           nextPart={nextPart}
           onNextPart={nextPart ? () => goTo(nextPart) : undefined}
           scheme={props.scheme}

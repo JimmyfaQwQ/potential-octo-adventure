@@ -197,6 +197,7 @@ export function PhotoWorking(props: PhotoWorkingProps) {
           cornerTaken={false}
           lookNow={lookNow}
           currentPart={current}
+          topics={props.topics}
           nextPart={nextPart}
           onNextPart={nextPart ? () => goTo(nextPart) : undefined}
           scheme={props.scheme}

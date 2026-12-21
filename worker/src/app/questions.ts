@@ -91,6 +91,9 @@ const TO_LOOK_AT_MAX = 200;
 /** "Flag to come back", while a paper is worked straight through (migrations/0017_whole_paper.sql). */
 const flagRequest = z.object({ flagged: z.boolean() });
 
+/** Ending a try by the mark scheme: the part the student was on, when the page knows it. */
+const endRequest = z.object({ part: z.string().max(24).optional() });
+
 /** The try the browser saw as the current one when the student started on a clean page. */
 const tryRequest = z.object({ after: z.number().int().min(1) });
 
@@ -468,24 +471,29 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       // ("看完整评分标准：先确认，结束本次作答"). Refused while the question's
       // marking has not been found on any pages: there is nothing to show.
       // Asking again for a try that has ended changes nothing.
-      .post("/:id/end", async (c) => {
-        const id = c.req.param("id");
-        if (!(await owns(c.var.user.userId, id))) return c.json({ error: "not_found" as const }, 404);
-        if (!(await schemeShownOf(db, c.var.user.userId, id))) {
-          return c.json({ error: "no_mark_scheme" as const }, 409);
-        }
-        // The page says which part the student was on, when it knows: the page
-        // beside the mark scheme offers a closer look at that part's topic.
-        const sent = (await c.req.json().catch(() => null)) as { part?: unknown } | null;
-        const part = readLabel(sent?.part) || null;
-        await db.query(
-          `UPDATE questions
+      .post(
+        "/:id/end",
+        zValidator("json", endRequest, (result, c) => {
+          if (!result.success) return c.json({ error: "bad_request" as const }, 400);
+        }),
+        async (c) => {
+          const id = c.req.param("id");
+          if (!(await owns(c.var.user.userId, id))) return c.json({ error: "not_found" as const }, 404);
+          if (!(await schemeShownOf(db, c.var.user.userId, id))) {
+            return c.json({ error: "no_mark_scheme" as const }, 409);
+          }
+          // The page says which part the student was on, when it knows: the page
+          // beside the mark scheme offers a closer look at that part's topic.
+          const part = readLabel(c.req.valid("json").part) || null;
+          await db.query(
+            `UPDATE questions
            SET done_at = ?, done_by = 'mark_scheme', skipped_at = NULL, on_part = COALESCE(?, on_part)
            WHERE id = ? AND user_id = ? AND done_at IS NULL`,
-          [now().getTime(), part, id, c.var.user.userId],
-        );
-        return c.json({ ok: true as const });
-      })
+            [now().getTime(), part, id, c.var.user.userId],
+          );
+          return c.json({ ok: true as const });
+        },
+      )
 
       // "That's it for now", pressed after the companion said there was
       // nothing to change in the question's last part: the question is done

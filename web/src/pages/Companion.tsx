@@ -4,8 +4,11 @@ import { aboutWorking, aboutYouOf, comparisonOf, directionsOf } from "worker/src
 import { api } from "../api";
 import { liftClearOfCard, type ScreenBox } from "../canvas/notes";
 import { PRODUCT_NAME } from "../config";
+import { drafts as learnDrafts } from "../copy/learn";
 import { changedFromBoards, drafts, fromBoards } from "../copy/practice";
+import { startExploring } from "../learn";
 import { readAnswer } from "../look";
+import { type QuestionTopics, topicOfPart } from "../topics";
 import "./Companion.css";
 import { IssueNumber } from "./IssueNumber";
 import type { LookSource } from "./look-source";
@@ -69,7 +72,9 @@ type Corner =
   /** Just skipped (board: PracticeSkip). */
   | { at: "skipped" }
   /** A skip did not go through, or the mark scheme could not be fetched. The site says so. */
-  | { at: "stuck-failed" };
+  | { at: "stuck-failed" }
+  /** "Explore this concept" could not start: the day's explorations are used up, or the companion failed. */
+  | { at: "explore-failed"; enough: boolean };
 
 /** Kept in this browser: the day the site last gave its "a few more times today" heads-up. */
 const NEAR_SAID = "ceiling-near-said";
@@ -111,6 +116,8 @@ export interface CompanionProps {
   lookNow?: number;
   /** The part of the question the student is on, when it has parts: its line of the mark scheme is the one shown. */
   currentPart?: string;
+  /** The topic of the syllabus each part is on (../topics.ts): where "Explore this concept" leads. */
+  topics?: QuestionTopics;
   /** The part after the one the student is on, when the question has one. */
   nextPart?: string;
   /** Starts that part on the page. */
@@ -165,6 +172,7 @@ export function Companion({
   cornerTaken,
   lookNow,
   currentPart,
+  topics,
   nextPart,
   onNextPart,
   scheme,
@@ -198,6 +206,8 @@ export function Companion({
   const cancel = useRef<AbortController | null>(null);
   /** "Show it" has been pressed and the try is being ended. */
   const [ending, setEnding] = useState(false);
+  /** "Explore this concept" has been pressed and the companion is writing the first question. */
+  const [exploring, setExploring] = useState(false);
   /**
    * How far into each part's marking points the student has been shown, by
    * the part's label. The card opens again on the line they left it at:
@@ -403,13 +413,33 @@ export function Companion({
     setEnding(true);
     try {
       if (!(await started())) throw new Error("the try could not be started");
-      const response = await api.questions[":id"].end.$post({ param: { id: questionId } });
+      const response = await api.questions[":id"].end.$post({
+        param: { id: questionId },
+        json: { part: currentPart },
+      });
       if (!response.ok) throw new Error("the try could not be ended");
       navigate(`/questions/${questionId}/mark-scheme`);
     } catch {
       setEnding(false);
       setCorner({ at: "stuck-failed" });
     }
+  }
+
+  /**
+   * Boards: PracticeFeedback, PaperFeedback, "Explore this concept". Beside
+   * a direction, a way to the idea behind the part: an exploration of the
+   * topic that part is on (docs/milestones.md, step eleven). The question
+   * stays on the desk as it is, with what there is to look at; the topic's
+   * page lists it, which is the way back.
+   */
+  const exploreTopic = topicOfPart(topics ?? {}, currentPart);
+  async function explore() {
+    if (!exploreTopic || exploring) return;
+    setExploring(true);
+    const begun = await startExploring(exploreTopic);
+    setExploring(false);
+    if (begun.is === "started") leave(`/learn/explore/${begun.exploration.id}`);
+    else setCorner({ at: "explore-failed", enough: begun.is === "enough" });
   }
 
   /**
@@ -575,6 +605,9 @@ export function Companion({
     }
 
     if (corner.at === "stuck-failed") return siteCard(null, [drafts.stuckFailed], siteBack);
+    if (corner.at === "explore-failed") {
+      return siteCard(null, [corner.enough ? learnDrafts.enoughToday : learnDrafts.startFailed], siteBack);
+    }
 
     if (corner.at === "reading") {
       const first = readAnswer(corner.answer, false).lines.find(
@@ -768,6 +801,17 @@ export function Companion({
           )}
           <div className="companion-actions">
             {!numbersLeft && backButton}
+            {shape === "direction" && exploreTopic && (
+              <button
+                className="companion-secondary"
+                type="button"
+                aria-busy={exploring}
+                onClick={() => void explore()}
+              >
+                {exploring && <span aria-hidden="true" className="corner-dot companion-exploring" />}
+                {fromBoards.exploreConcept}
+              </button>
+            )}
             {shape === "next" && (
               <>
                 <button className="companion-primary" type="button" onClick={goOn}>

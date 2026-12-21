@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import type { ShownStrip } from "worker/src/app/scheme-store";
 import { api } from "../api";
 import { renderPageImage } from "../canvas/page-image";
@@ -7,8 +7,11 @@ import { measured } from "../canvas/typed";
 import { useInkPage } from "../canvas/useInkPage";
 import { SiteNote } from "../components/SiteNote";
 import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
+import { drafts as learnDrafts } from "../copy/learn";
 import { drafts, fromBoards } from "../copy/practice";
+import { startExploring } from "../learn";
 import { usePageTitle } from "../page-title";
+import { topicOfPart } from "../topics";
 import { momentOf } from "../when";
 import { LeaveAsking, LeaveLink } from "./ProfileAsk";
 import { FIRST_MARK_Y } from "./QuestionPage";
@@ -34,8 +37,9 @@ import "./MarkSchemePage.css";
  * owner asked for the way into another try to be on it (docs/decisions.md,
  * 2026-12-18).
  *
- * Left out because its feature is not built yet: "Explore this concept"
- * (Learn), which the board has in the companion's card.
+ * Also at the foot is the board's "Explore this concept": an exploration
+ * of the topic the part the student was on belongs to, when the question
+ * was read with one (docs/milestones.md, step eleven).
  */
 export function MarkSchemePage() {
   const { id = "" } = useParams();
@@ -53,6 +57,26 @@ export function MarkSchemePage() {
   const [tryNumber, setTryNumber] = useState(1);
   /** The question is still to come back to the desk. */
   const [comesBack, setComesBack] = useState(false);
+  /** The topic of the part the student was on when the try ended: where "Explore this concept" leads. */
+  const [exploreTopic, setExploreTopic] = useState<string | null>(null);
+  /** The companion is writing the first question of that exploration. */
+  const [exploring, setExploring] = useState(false);
+  /** Said by the site when the exploration could not start. */
+  const [exploreNote, setExploreNote] = useState<string>();
+  const navigate = useNavigate();
+
+  async function explore() {
+    if (!exploreTopic || exploring) return;
+    setExploring(true);
+    setExploreNote(undefined);
+    const begun = await startExploring(exploreTopic);
+    if (begun.is === "started") {
+      navigate(`/learn/explore/${begun.exploration.id}`, { state: begun.exploration });
+      return;
+    }
+    setExploring(false);
+    setExploreNote(begun.is === "enough" ? learnDrafts.enoughToday : learnDrafts.startFailed);
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is how "Try again" asks once more
   useEffect(() => {
@@ -75,6 +99,7 @@ export function MarkSchemePage() {
       setPhotos(question.onPaper ? question.working.pages : []);
       setTryNumber(question.try);
       setComesBack(question.back !== null && Date.now() < question.back.from);
+      setExploreTopic(topicOfPart(question.topics, question.onPart));
       setState("found");
     })().catch(() => current && setState("failed"));
     return () => {
@@ -138,12 +163,24 @@ export function MarkSchemePage() {
               {strips.map((strip) => (
                 <Strip key={`${strip.page}:${strip.from}`} questionId={id} strip={strip} />
               ))}
+              {exploreNote && <SiteNote>{exploreNote}</SiteNote>}
               <div className="scheme-view-foot">
                 {comesBack && (
                   <div className="scheme-view-said">
                     <span className="corner-dot" aria-hidden="true" />
                     <p>{markSchemeView.comesBack}</p>
                   </div>
+                )}
+                {exploreTopic && (
+                  <button
+                    className="button-quiet"
+                    type="button"
+                    aria-busy={exploring}
+                    disabled={exploring}
+                    onClick={() => void explore()}
+                  >
+                    {fromBoards.exploreConcept}
+                  </button>
                 )}
                 <Link className="button-primary" to={`/questions/${id}?again`}>
                   {fromBoards.again.tryAgain}
