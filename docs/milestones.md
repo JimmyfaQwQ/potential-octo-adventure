@@ -371,6 +371,55 @@
 
 - 在 staging 上走通：顶栏有 Learn；新账号的 Learn 页只有标题和大类入口；从大纲选一个知识点；一屏一问答完，其中一问加一句话；自画像出来，"What this is based on" 列的是刚才的回答；点 "Looks right" 到知识点页，自画像在纸上；在纸上写一行，刷新还在；回 Learn 页，"Your pages" 里有这一页和自画像的前一两句，大纲上这个知识点带圆点；"Explore again" 再探一次，新的自画像换上，上一次的在 "Earlier pictures"；点 "That's not how I think about it"，它从页上撤下。
 
+## 第十一步：给带来的题标上知识点，把做题和 Learn 连起来
+
+一个学生带来的题，伴侣读它的时候顺带认出它考的是大纲上的哪个知识点。有了这一项，画板上从题连到知识点的几处就接得上：做题时伴侣指出一处之后可以去探这个概念；Learn 页建议他看这个知识点；知识点页列出他带来过的这类题；整张卷子的回顾问他要不要帮忙。
+
+- 读题时标知识点：读小问的那一次调用多读一项，请求里带着大纲的清单。每个小问标一个知识点，没有小问的题整道标一个。标到清单里合得上的最细一层（"Circular motion" 合得上就标它，合不上再标 "Forces and momentum"）；清单里没有合得上的就留空。存的是知识点的 id，和学生的页用的是同一个，名字以后改了也对得上。
+- 留空的题和小问：下面几处在它身上都不出现，别的照旧。
+- 做题反馈上的 "Explore this concept"：伴侣说了有要看的地方、当前小问有知识点时，卡片底部那一排多这一个按钮，在屏幕上写的和在纸上做的都有。点了开始这个知识点的探一探；题留在桌面上，照常带着 "To look at: …"。
+- 草稿和评分标准并排的那一页底部的卡片上也有 "Explore this concept"。
+- 知识点页右栏多一段 "Questions you've brought on this"，在 "Earlier pictures" 上面：每道题一行，写着题的名字和带来的日子，点了打开那道题。学生从探一探出来到了这一页，从这里回得到刚才那道题。
+- Learn 页的建议：标题下面多一排 "What do you want to look at?"，列出伴侣最近在他的题里指出过要看的地方的知识点，每个下面一句 "From a question you brought on Monday"。点了和从大纲里点这个知识点一样。有这一排时，下面那句改回画板原文 "Or pick from the whole syllabus"。
+- 回顾页第三种回应：写回顾的那一次调用拿到每道题的知识点；第一句是 "Maybe look closer into …" 时，它另外说出这个想法属于哪个知识点。说得出时，句子后面接 "Want me to help?"，下面是 "Yes, help me" 和 "Not now"："Yes, help me" 开始那个知识点的探一探，"Not now" 收起这一问和两个按钮。说不出时照现在的样子。
+
+大纲的清单还是占位（`open.md`）。对着官方 guide 核过之后清单变了的话，已经标过的题要重读一遍。
+
+对应的画板：`PracticeFeedback`、`PaperFeedback`、`MarkSchemeView`（"Explore this concept"）、`Topic`（"Questions you've brought on this"）、`Learn`（"What do you want to look at?" 里来自题的那一种、"Or pick from the whole syllabus"）、`WholeReview`（"Want me to help?" 和两个按钮）。
+
+### 这一步里 agent 自己加的（2026-12-21 随这一步整体通过，没有逐条定过）
+
+- 标在小问上。场景：一道大题的 (a)(b) 问斜面上的受力，(c) 问滑到底时的动能；学生在 (c) 代错了数，伴侣指出来，这时 "Explore this concept" 去的是 "Work, energy and power"。整道题只标一个的话，去的会是 "Forces and momentum"。没选的做法：整道题标一个，少读一项，跨知识点的大题会指错。第一件里看到按小问标不准的话，退回整道题标一个，先停下来说。
+- 用读题的那一档模型（`openai:gpt-6.1-terra`），和读小问在同一次调用里。第一件先看它；它标不准，再看和学生打交道的那一档（`openai:gpt-6.2-sol`）。更小的一档不看：第二步量过，它做不好切题。
+- "Explore this concept" 照画板放在卡片底部那一排，和 "Back to it" 并排。`decisions.md` 说那一排只放这次作答接下来做什么的按钮；去探这个概念算其中一种。
+- Learn 页的建议最多 3 个（占位，写在配置里），一个知识点只出现一次，最近的排前。学生在伴侣指出那一处之后探过这个知识点，它就不再建议。
+- 那一句里的日子：今天写 "today"，一周之内写星期几，再早写日期。画板只画了 "Monday"，别的写法是 agent 起草的。
+- 一个知识点下面有更细的知识点时，它的页也列出标在那些细知识点上的题。
+- 并排那一页上的 "Explore this concept" 去的是作答结束时所在那一问的知识点。
+- 从 "Explore this concept" 和 "Yes, help me" 开始的探一探，和从大纲点进去的是同一种，算进一天 10 次。
+- "Not now" 记在这一份回顾上，再打开回顾页时不再问。
+- 任务的顺序：先不带界面看模型标得对不对；再做指令文件、存和取；然后是知识点页的那一段和 Learn 页的建议；然后是两处 "Explore this concept"；然后是回顾页；最后部署走一遍。界面的每一件做完都能单独停下：后面的几处没做，前面的照样能用。
+- 第一件怎么看：从 `evals/data/read/` 已有的题目图里挑二十道左右，选择题、大题、手机拍的都有，照产品里的样子发给模型。看三件事：标的知识点对不对；跨知识点的大题，各小问分不分得开；加了这一项之后，原来读的题名、小问和分值变没变。标得对不对由 agent 对着题读，结果出成一页，项目所有者想看可以翻。
+- 回顾那一处，开做之前用 `evals/review/` 里编出来的卷子看一次：伴侣说的知识点和它那句话对不对得上。
+- 调模型的花费估计一共约 1 美元：第一件约 0.3（terra 不行、换 sol 再看一遍的话约 0.6），回顾那一次约 0.05，staging 走一遍约 0.3。累计到 2 美元停下来说。
+
+### 这一步不做
+
+- 给已经带来的题补标：这一步之前带来的题没有知识点，上面几处在它们身上不出现
+- 学生改掉标错的知识点
+- 探一探知道学生是从哪道题来的、照伴侣指出的那一处来问
+- Learn 页另外两种建议：班上在学的（等首页那四问）、到了该再探的；伴侣的那一句话和 "Inspire me"
+- 知识点的四档状态词、首页的状态和今天的计划、卷子的建议顺序、考试范围
+- 给评分标准的给分点标知识点；公开索引的其余字段（题型、command term）；数据卡片
+- 卡片上的 "Didn't help"；卡住菜单的 "Read about this"；知识点页的 "Where to read more"
+- 对着官方 guide 核大纲的清单（等项目所有者）
+- 窄屏和手机上的样子
+
+### 做完的标准
+
+- 第一件回答了这个问题：读小问的那一次调用，能不能同时把知识点标对，跨知识点的大题分不分得开。
+- 在 staging 上走通：新账号带一道题，做的时候留一处疏漏，点 Show my working，卡片上有 "Explore this concept"；点了进到这道题那个知识点的探一探；探完到知识点页，右栏 "Questions you've brought on this" 里有这道题，点了回到它。再带一道别的知识点的题，留一处疏漏，不去探；回 Learn 页，"What do you want to look at?" 里有这个知识点和 "From a question you brought on …"，下面是 "Or pick from the whole syllabus"。带一份卷子一口气做，让两道题在同一个想法上出错；回顾页第一句后面有 "Want me to help?"，点 "Yes, help me" 进到那个知识点的探一探。
+
 ## 之后
 
 再往后等这几步做完再排。
