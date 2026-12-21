@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { api } from "../api";
 import { SiteNote } from "../components/SiteNote";
 import { TopBar } from "../components/TopBar";
 import { drafts, fromBoards } from "../copy/learn";
 import { fromBoards as youCopy } from "../copy/you";
-import { firstSentences, pageDay } from "../learn";
+import { firstSentences, pageDay, startExploring } from "../learn";
 import { usePageTitle } from "../page-title";
+import { dayOf } from "../when";
 import "./Learn.css";
 
 /**
@@ -15,15 +16,21 @@ import "./Learn.css";
  * sentences of the picture the companion gave last (docs/spec.md, "学习板块").
  * A new student sees the same page with only the way into the syllabus.
  *
- * Left out because their features are not built (docs/milestones.md, step
- * ten): the companion's sentence at the top and "Inspire me" (they need a
- * word for where each topic stands), the suggested topics (where the class
- * is, a question that was brought, a page due another look), and the
- * strange questions.
+ * Above the way into the syllabus are the topics the companion lately
+ * pointed at something in, in questions the student brought
+ * (docs/milestones.md, step eleven). Tapping one starts an exploration of
+ * it, as picking it from the syllabus does.
+ *
+ * Left out because their features are not built: the companion's sentence
+ * at the top and "Inspire me" (they need a word for where each topic
+ * stands), the other suggested topics (where the class is, a page due
+ * another look), and the strange questions.
  */
 
 /** The syllabus and the student's pages, as the backend tells them (worker/src/app/learn.ts). */
 export interface LearnData {
+  /** Topics from questions the student brought, the latest first. */
+  suggested: { topic: string; name: string; broughtAt: number }[];
   groups: {
     id: string;
     name: string;
@@ -67,6 +74,23 @@ export function Learn() {
   const [attempt, setAttempt] = useState(0);
   const data = useLearn(attempt);
   const { learn } = fromBoards;
+  const navigate = useNavigate();
+  /** The topic an exploration is being started for. */
+  const [starting, setStarting] = useState<string | null>(null);
+  const [note, setNote] = useState<string>();
+
+  async function start(topic: string) {
+    if (starting) return;
+    setStarting(topic);
+    setNote(undefined);
+    const started = await startExploring(topic);
+    if (started.is === "started") {
+      navigate(`/learn/explore/${started.exploration.id}`, { state: started.exploration });
+      return;
+    }
+    setStarting(null);
+    setNote(started.is === "enough" ? drafts.enoughToday : drafts.startFailed);
+  }
 
   return (
     <div className="learn-page">
@@ -87,7 +111,42 @@ export function Learn() {
           <>
             <section className="learn-pick">
               <h1 className="learn-title">{learn.title}</h1>
-              <div className="learn-pick-from">{drafts.pickFrom}</div>
+              {starting && (
+                <p className="sr-only" role="status">
+                  {drafts.thinking}
+                </p>
+              )}
+              {note && <SiteNote>{note}</SiteNote>}
+              {data.suggested.map((each) => {
+                const day = dayOf(each.broughtAt);
+                return (
+                  <button
+                    className="learn-suggested"
+                    type="button"
+                    key={each.topic}
+                    onClick={() => void start(each.topic)}
+                    disabled={starting !== null && starting !== each.topic}
+                    aria-busy={starting === each.topic}
+                  >
+                    <span className="learn-suggested-name">
+                      {starting === each.topic && (
+                        <span aria-hidden="true" className="learn-has-page learn-thinking" />
+                      )}
+                      {each.name}
+                    </span>
+                    <span className="learn-suggested-why">
+                      {day ? learn.fromQuestion(day) : drafts.fromQuestionToday}
+                    </span>
+                  </button>
+                );
+              })}
+              <div
+                className={
+                  data.suggested.length > 0 ? "learn-pick-from learn-pick-from-after" : "learn-pick-from"
+                }
+              >
+                {data.suggested.length > 0 ? learn.orPick : drafts.pickFrom}
+              </div>
               <div className="learn-groups">
                 {data.groups.map((group) => (
                   <Link className="learn-pill" key={group.id} to={`/learn/syllabus#${group.id}`}>

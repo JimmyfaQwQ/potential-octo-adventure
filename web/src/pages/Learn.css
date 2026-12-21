@@ -38,6 +38,52 @@
   color: var(--color-text-secondary);
 }
 
+/* After the suggested topics, the board sets this line a little further down. */
+.learn-pick-from-after {
+  margin-top: 10px;
+}
+
+/* A suggested topic: its name, and where the suggestion comes from. One line high, so its corners are a line's. */
+.learn-suggested {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: var(--size-tap);
+  padding: 14px 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-line);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.learn-suggested:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.learn-suggested[aria-busy="true"] {
+  border-color: var(--color-companion);
+  background: var(--color-companion-surface);
+}
+
+.learn-suggested-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.learn-suggested-why {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
 .learn-groups,
 .syllabus-topics {
   display: flex;
@@ -641,6 +687,32 @@
   font-weight: 600;
 }
 
+/* A question brought on this topic: its name, and the day under it. */
+.topic-question {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--size-tap);
+  padding: 8px 0;
+  text-decoration: none;
+}
+
+.topic-question-name {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.topic-question:hover .topic-question-name {
+  text-decoration: underline;
+}
+
+.topic-question-day {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
 .topic-earlier {
   margin: 0;
   padding: 6px 0;
@@ -671,6 +743,8 @@
 }
 
 .learn-pill:focus-visible,
+.learn-suggested:focus-visible,
+.topic-question:focus-visible,
 .explore-option:focus-visible,
 .explore-next:focus-visible,
 .explore-not-how:focus-visible,

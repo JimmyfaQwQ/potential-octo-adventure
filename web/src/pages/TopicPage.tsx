@@ -16,7 +16,7 @@ import { Toolbar } from "../components/Toolbar";
 import { TopBar } from "../components/TopBar";
 import { drafts, fromBoards } from "../copy/learn";
 import { drafts as practiceDrafts } from "../copy/practice";
-import { firstSentences, startExploring } from "../learn";
+import { firstSentences, pageDay, startExploring } from "../learn";
 import { usePageTitle } from "../page-title";
 import { dateOf } from "../when";
 import "./Learn.css";
@@ -25,7 +25,9 @@ import "./Learn.css";
  * Board: Topic. A topic's page in the student's notebook (docs/spec.md,
  * "学习板块"): the same dotted paper as a question's page, with the picture
  * the companion gave last pinned on it, and room for the student to go on
- * writing. Beside the paper are the pictures from earlier explorations.
+ * writing. Beside the paper are the questions the student has brought on
+ * the topic, each a way back to it, and the pictures from earlier
+ * explorations.
  * "Explore again" starts a new exploration of the topic; its picture takes
  * the place of this one, which joins the earlier ones.
  *
@@ -35,8 +37,7 @@ import "./Learn.css";
  * Left out because their features are not built (docs/milestones.md, step
  * ten): what the student drew while exploring, "Another way to see it", the
  * companion's dot and "Show my working" on this page, and in the column
- * beside it "Where to read more", "In exams", "Questions you've brought on
- * this" and the strange question.
+ * beside it "Where to read more", "In exams" and the strange question.
  */
 
 /** A topic's page as the backend tells it (worker/src/app/learn.ts). */
@@ -44,6 +45,8 @@ interface TopicData {
   topic: { id: string; name: string };
   picture: { exploration: string; text: string; at: number } | null;
   earlier: { text: string; at: number }[];
+  /** The questions brought on this topic or a narrower one inside it, the latest first. */
+  questions: { id: string; title: string | null; broughtAt: number }[];
   written: boolean;
 }
 
@@ -276,16 +279,29 @@ function Topic({ id }: { id: string }) {
               )
             }
           />
-          {data.earlier.length > 0 && (
+          {(data.questions.length > 0 || data.earlier.length > 0) && (
             <aside className="topic-aside">
-              <section className="topic-aside-card">
-                <h2 className="topic-aside-title">{topic.earlier}</h2>
-                {data.earlier.map((each) => (
-                  <p className="topic-earlier" key={each.at}>
-                    {topic.earlierLine(dateOf(each.at), firstSentences(each.text))}
-                  </p>
-                ))}
-              </section>
+              {data.questions.length > 0 && (
+                <section className="topic-aside-card">
+                  <h2 className="topic-aside-title">{topic.questions}</h2>
+                  {data.questions.map((each) => (
+                    <Link className="topic-question" key={each.id} to={`/questions/${each.id}`}>
+                      <span className="topic-question-name">{each.title ?? drafts.untitled}</span>
+                      <span className="topic-question-day">{pageDay(each.broughtAt)}</span>
+                    </Link>
+                  ))}
+                </section>
+              )}
+              {data.earlier.length > 0 && (
+                <section className="topic-aside-card">
+                  <h2 className="topic-aside-title">{topic.earlier}</h2>
+                  {data.earlier.map((each) => (
+                    <p className="topic-earlier" key={each.at}>
+                      {topic.earlierLine(dateOf(each.at), firstSentences(each.text))}
+                    </p>
+                  ))}
+                </section>
+              )}
             </aside>
           )}
         </div>

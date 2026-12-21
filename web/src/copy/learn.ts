@@ -13,6 +13,9 @@ export const fromBoards = {
   /** Board: Learn. */
   learn: {
     title: "What do you want to look at?",
+    /** Under a suggested topic: "From a question you brought on Monday". */
+    fromQuestion: (day: string) => `From a question you brought on ${day}`,
+    orPick: "Or pick from the whole syllabus",
     pages: "Your pages",
   },
 
@@ -62,6 +65,7 @@ export const fromBoards = {
     /** "How you picture it right now · 7 December" */
     picture: (day: string) => `How you picture it right now · ${day}`,
     notHow: "That's not how I think about it",
+    questions: "Questions you've brought on this",
     earlier: "Earlier pictures",
     /** "12 November: the ball "wants to fly outward", and something has to hold it back." */
     earlierLine: (day: string, words: string) => `${day}: ${words}`,
@@ -76,12 +80,16 @@ export const fromBoards = {
 export const drafts = {
   /**
    * The Learn board has suggested topics first and then "Or pick from the
-   * whole syllabus". Suggestions are not built, so there is nothing for the
+   * whole syllabus". A student with no suggested topic has nothing for the
    * "Or" to follow (docs/decisions.md: a sentence says what works today).
    */
   pickFrom: "Pick from the whole syllabus",
   /** A page's day when it is from today. */
   today: "Today",
+  /** Under a suggested topic whose question was brought today: the board only draws "on Monday". */
+  fromQuestionToday: "From a question you brought today",
+  /** A question on a topic's page whose name has not been read. */
+  untitled: "A question you brought",
   /** Read out while the companion writes the first question, the next one, or the picture. */
   thinking: "Thinking of a question",
   picturing: "Putting the picture together",
