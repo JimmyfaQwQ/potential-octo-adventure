@@ -93,6 +93,15 @@ export const SYLLABUS: SyllabusGroup[] = [
   },
 ];
 
+/** A topic's id together with the ids of the narrower topics inside it. A part has only its own. */
+export function topicsWithin(syllabus: readonly SyllabusGroup[], id: string): string[] {
+  for (const group of syllabus) {
+    const topic = group.topics.find((each) => each.id === id);
+    if (topic) return [id, ...(topic.parts ?? []).map((part) => part.id)];
+  }
+  return [id];
+}
+
 /** A topic as it is found in the syllabus: its name and what it is part of, the nearest first. */
 export interface FoundTopic {
   id: string;

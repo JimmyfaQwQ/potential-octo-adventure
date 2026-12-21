@@ -14,6 +14,7 @@
 import type { Strip } from "worker/src/app/cut";
 import type { QuestionPart, ReadQuestion } from "worker/src/app/parts";
 import type { SchemePart } from "worker/src/app/scheme";
+import { findTopic, type SyllabusGroup } from "worker/src/syllabus";
 import type { PageInfo } from "../cut/report";
 
 export interface PartsResult {
@@ -42,6 +43,8 @@ export interface PartsRun {
   model: string;
   reasoning: string;
   results: PartsResult[];
+  /** The syllabus the topics were chosen from. Runs from before step eleven have none. */
+  syllabus?: SyllabusGroup[];
 }
 
 interface Call {
@@ -135,8 +138,19 @@ function page(title: string, body: string): string {
   );
 }
 
-/** The parts read, one per row, each beside what the paper prints at that place. */
-function partsTable(read: QuestionPart[], printed: QuestionPart[] | null): string {
+/** A topic by its name and what it is part of, or a dash for a part left without one. */
+function topicName(id: string | undefined, syllabus: SyllabusGroup[]): string {
+  const found = id ? findTopic(syllabus, id) : null;
+  return found ? escapeHtml(`${found.name} (${found.within[0] ?? ""})`) : "—";
+}
+
+/** The parts read, one per row, each beside what the paper prints at that place, and the topic named for it. */
+function partsTable(
+  read: QuestionPart[],
+  printed: QuestionPart[] | null,
+  topics: Record<string, string>,
+  syllabus: SyllabusGroup[],
+): string {
   const rows = Array.from({ length: Math.max(read.length, printed?.length ?? 0) }, (_, index) => {
     const mine = read[index];
     const theirs = printed?.[index];
@@ -149,12 +163,12 @@ function partsTable(read: QuestionPart[], printed: QuestionPart[] | null): strin
       (printed === null
         ? ""
         : `<td>${theirs ? escapeHtml(theirs.label) : "—"}</td><td>${theirs ? marksOf(theirs.marks) : "—"}</td>`) +
-      `</tr>`
+      `<td>${mine ? topicName(topics[mine.label], syllabus) : "—"}</td></tr>`
     );
   }).join("");
   return (
-    `<table><tr><th colspan="2">read</th>${printed === null ? "" : `<th colspan="2">printed</th>`}</tr>` +
-    `${rows || `<tr><td colspan="${printed === null ? 2 : 4}">no parts</td></tr>`}</table>`
+    `<table><tr><th colspan="2">read</th>${printed === null ? "" : `<th colspan="2">printed</th>`}<th>topic</th></tr>` +
+    `${rows || `<tr><td colspan="${printed === null ? 2 : 4}">no parts</td><td>${topicName(topics[""], syllabus)}</td></tr>`}</table>`
   );
 }
 
@@ -190,7 +204,7 @@ export function buildPartsReport(run: PartsRun): string {
         (read
           ? `<p>Number read: <b>${read.number === null ? "none" : escapeHtml(read.number)}</b> · ` +
             `name: <b>${escapeHtml(read.title) || "none"}</b>${read.unsure ? " · the model was unsure" : ""}</p>` +
-            partsTable(read.parts, result.printed)
+            partsTable(read.parts, result.printed, read.topics ?? {}, run.syllabus ?? [])
           : "") +
         `<details><summary>The reply as it came</summary><pre>${escapeHtml(result.answer)}</pre></details></div></section>`
       );

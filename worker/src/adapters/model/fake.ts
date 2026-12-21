@@ -392,8 +392,8 @@ export function fakeModel({ script = "direction", wordDelayMs = 0 }: FakeModelOp
                   number: "4",
                   title: "Block on a rough incline",
                   parts: [
-                    { label: "(a)", marks: 3 },
-                    { label: "(b)", marks: 3 },
+                    { label: "(a)", marks: 3, topic: "newtons-laws" },
+                    { label: "(b)", marks: 3, topic: "work-energy-and-power" },
                   ],
                   ...(script === "unsure_parts" ? { unsure: true } : {}),
                 })

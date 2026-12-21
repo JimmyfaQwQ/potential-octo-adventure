@@ -10,6 +10,10 @@
  * and the cost, compares the reply with what the paper prints (truth.json,
  * made by truth.py) and writes a page for a person to look through.
  *
+ * Since step eleven the same reply names the topic of the syllabus each
+ * part is on. Nothing printed says which topic is right, so the page shows
+ * each part's topic beside the picture for a person to judge.
+ *
  * First make the pictures with questions.py and the truth with truth.py
  * (see their headers). Then:
  *
@@ -76,7 +80,8 @@ async function main() {
   const modelName = values.model ?? process.env.MODEL_READING ?? process.env.MODEL ?? "fake";
   const reasoning = values.reasoning ?? (process.env.MODEL_REASONING || DEFAULT_REASONING);
   const model = selectModel(modelName, { ...process.env, MODEL_REASONING: reasoning });
-  const price = loadConfig({}).prices[model.id];
+  const { prices, syllabus } = loadConfig({});
+  const price = prices[model.id];
   const runs = Number(values.runs);
   const instructions = await readFile(join(evalsDir, "../companion/parts.md"), "utf8");
 
@@ -121,7 +126,7 @@ async function main() {
           mediaType: "image/jpeg" as const,
           data: new Uint8Array(await readFile(join(dir, question.file))),
         };
-        for await (const event of model.stream(partsRequest(instructions, image))) {
+        for await (const event of model.stream(partsRequest(instructions, image, syllabus))) {
           if (event.type === "text") {
             result.answer += event.text;
           } else {
@@ -135,7 +140,7 @@ async function main() {
             }
           }
         }
-        result.read = parseParts(result.answer);
+        result.read = parseParts(result.answer, syllabus);
       } catch (error) {
         result.error = error instanceof Error ? error.message : String(error);
       }
@@ -157,7 +162,7 @@ async function main() {
     for (let start = 0; start < waiting.length; start += SIDE_BY_SIDE) {
       await Promise.all(waiting.slice(start, start + SIDE_BY_SIDE).map(readOne));
       // Written after every few, so a later failure does not lose what is already paid for.
-      const record: PartsRun = { id, model: model.id, reasoning, results };
+      const record: PartsRun = { id, model: model.id, reasoning, results, syllabus };
       await writeFile(join(outDir, "results.json"), `${JSON.stringify(record, null, 2)}\n`);
       await writeFile(join(outDir, "report.html"), buildPartsReport(record));
     }

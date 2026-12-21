@@ -1,11 +1,13 @@
 import type { Database, FileStore } from "../ports";
+import type { SyllabusGroup } from "../syllabus";
 import type { ModelEntry } from "./model-entry";
 import { parseParts, partsRequest } from "./parts";
 
 /**
  * Reads a question once it has been brought: shows its picture to the model
  * and keeps the short name, the parts and the marks it reads
- * (docs/milestones.md, step three).
+ * (docs/milestones.md, step three), and the topic of the syllabus each
+ * part is on (step eleven).
  *
  * This runs as a background job (ports/queue.ts, `read_question`), so the
  * question opens at once and what is read arrives a few seconds later. The
@@ -25,12 +27,14 @@ export interface ReadQuestionDeps {
   entry: ModelEntry;
   /** companion/parts.md, whole. */
   parts: string;
+  /** The syllabus the topics are chosen from. */
+  config: { syllabus: readonly SyllabusGroup[] };
 }
 
 type ImageType = "image/jpeg" | "image/png" | "image/webp";
 
 export async function readQuestion(questionId: string, deps: ReadQuestionDeps): Promise<void> {
-  const { db, files, entry, parts } = deps;
+  const { db, files, entry, parts, config } = deps;
 
   const taken = await db.query<{ user_id: string; image_key: string }>(
     `UPDATE questions SET read_status = 'reading'
@@ -60,17 +64,21 @@ export async function readQuestion(questionId: string, deps: ReadQuestionDeps): 
       {
         purpose: "parts",
         prepared: false,
-        request: partsRequest(parts, {
-          mediaType: picture.contentType as ImageType,
-          data: new Uint8Array(await new Response(picture.body).arrayBuffer()),
-        }),
+        request: partsRequest(
+          parts,
+          {
+            mediaType: picture.contentType as ImageType,
+            data: new Uint8Array(await new Response(picture.body).arrayBuffer()),
+          },
+          config.syllabus,
+        ),
       },
     );
     for await (const event of events) {
       if (event.type === "text") answer += event.text;
     }
 
-    const read = parseParts(answer);
+    const read = parseParts(answer, config.syllabus);
     if (!read) {
       console.error("a question's parts could not be read", questionId);
       await fail();
@@ -79,11 +87,12 @@ export async function readQuestion(questionId: string, deps: ReadQuestionDeps): 
     // A question cut from a paper already has the number the cutting read; a lone photo gets this one.
     await db.query(
       `UPDATE questions
-       SET title = ?, parts = ?, number = COALESCE(NULLIF(number, ''), ?), read_status = ?
+       SET title = ?, parts = ?, topics = ?, number = COALESCE(NULLIF(number, ''), ?), read_status = ?
        WHERE id = ? AND read_status = 'reading'`,
       [
         read.title === "" ? null : read.title.slice(0, 120),
         JSON.stringify(read.parts),
+        JSON.stringify(read.topics),
         read.number,
         read.unsure ? "unsure" : "read",
         questionId,

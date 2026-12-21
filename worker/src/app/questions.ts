@@ -29,6 +29,7 @@ import {
 } from "./notice-store";
 import { listLineFilter, splitLookAnswer } from "./noticing";
 import { type QuestionPart, readLabel } from "./parts";
+import { storedTopics, topicOfPart } from "./question-topics";
 import {
   schemeKeysOf,
   schemeOfQuestion,
@@ -226,6 +227,8 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           number: string | null;
           title: string | null;
           parts: string | null;
+          topics: string | null;
+          on_part: string | null;
           read_status: ReadStatus;
           paper_id: string | null;
           no_scheme: number | null;
@@ -241,6 +244,7 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           paper_done_at: number | null;
         }>(
           `SELECT questions.id, questions.created_at, questions.number, questions.title, questions.parts,
+                  questions.topics, questions.on_part,
                   questions.read_status, questions.paper_id, papers.no_scheme,
                   questions.skipped_at, questions.done_at, questions.done_by, questions.on_paper,
                   questions.try_number, ${READ_BEFORE} AS read_before,
@@ -295,6 +299,10 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           title: row.title,
           /** Null until the question has been read; empty for a question without parts. */
           parts: storedParts(row.parts),
+          /** The topic of the syllabus each part is on, by the part's label (./question-topics.ts). */
+          topics: storedTopics(row.topics),
+          /** The part the student was on when the companion last looked, or when they asked for the mark scheme. */
+          onPart: row.on_part,
           read: row.read_status,
           /** How the question's mark scheme stands, or null when it has none (./scheme-store.ts). */
           scheme,
@@ -466,10 +474,15 @@ export function createQuestionRoutes(deps: QuestionDeps) {
         if (!(await schemeShownOf(db, c.var.user.userId, id))) {
           return c.json({ error: "no_mark_scheme" as const }, 409);
         }
+        // The page says which part the student was on, when it knows: the page
+        // beside the mark scheme offers a closer look at that part's topic.
+        const sent = (await c.req.json().catch(() => null)) as { part?: unknown } | null;
+        const part = readLabel(sent?.part) || null;
         await db.query(
-          `UPDATE questions SET done_at = ?, done_by = 'mark_scheme', skipped_at = NULL
+          `UPDATE questions
+           SET done_at = ?, done_by = 'mark_scheme', skipped_at = NULL, on_part = COALESCE(?, on_part)
            WHERE id = ? AND user_id = ? AND done_at IS NULL`,
-          [now().getTime(), id, c.var.user.userId],
+          [now().getTime(), part, id, c.var.user.userId],
         );
         return c.json({ ok: true as const });
       })
@@ -537,10 +550,16 @@ export function createQuestionRoutes(deps: QuestionDeps) {
       // lines are kept here and are not passed on (./noticing.ts). The
       // reply streams back as one LookEvent per line.
       .post("/:id/look", async (c) => {
-        const { rows } = await db.query<{ image_key: string; parts: string | null; try_number: number }>(
-          `SELECT image_key, parts, try_number FROM questions WHERE id = ? AND user_id = ?`,
-          [c.req.param("id"), c.var.user.userId],
-        );
+        const { rows } = await db.query<{
+          image_key: string;
+          parts: string | null;
+          topics: string | null;
+          try_number: number;
+        }>(`SELECT image_key, parts, topics, try_number FROM questions WHERE id = ? AND user_id = ?`, [
+          c.req.param("id"),
+          c.var.user.userId,
+        ]);
+        const topics = storedTopics(rows[0]?.topics ?? null);
         const photo = rows[0] ? await files.get(rows[0].image_key) : null;
         if (!photo) return c.json({ error: "not_found" as const }, 404);
 
@@ -754,12 +773,26 @@ export function createQuestionRoutes(deps: QuestionDeps) {
                     shape === "direction"
                       ? (deskOf(feedback.lines) ?? directionsOf(feedback.lines)[0]?.text)
                       : undefined;
+                  // The part the student is on is kept with it, and, when the
+                  // companion pointed at something, the topic of that part and
+                  // the time (migrations/0019_question_topics.sql).
+                  const pointed = shape === "direction" ? topicOfPart(topics, current) : null;
                   await db
-                    .query(`UPDATE questions SET to_look_at = ? WHERE id = ? AND user_id = ?`, [
-                      first?.slice(0, TO_LOOK_AT_MAX) ?? null,
-                      questionId,
-                      user.userId,
-                    ])
+                    .query(
+                      `UPDATE questions
+                       SET to_look_at = ?, on_part = ?,
+                           pointed_topic = COALESCE(?, pointed_topic),
+                           pointed_at = COALESCE(?, pointed_at)
+                       WHERE id = ? AND user_id = ?`,
+                      [
+                        first?.slice(0, TO_LOOK_AT_MAX) ?? null,
+                        current,
+                        pointed,
+                        pointed ? now().getTime() : null,
+                        questionId,
+                        user.userId,
+                      ],
+                    )
                     .catch((error) => console.error("could not keep what is left to look at", error));
                   // Every reply about the working is kept with its try: the page that
                   // asks whether to remember waits for the first one, and a try that

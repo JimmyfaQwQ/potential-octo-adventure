@@ -191,6 +191,12 @@ export interface Config {
      * (docs/decisions.md, 2026-12-20).
      */
     explorationsPerDay: number;
+    /**
+     * Placeholder (docs/open.md). How many topics the Learn page suggests at
+     * most from the questions the student brought (docs/milestones.md, step
+     * eleven). The board shows three.
+     */
+    suggestedTopics: number;
   };
 
   /** Placeholder (docs/open.md): the topics a student picks from, as drawn on the Syllabus board. */
@@ -264,7 +270,7 @@ export function loadConfig(vars: ConfigVars): Config {
       goesAfterDays: 84,
       goesOnAfterRight: 3,
     },
-    learn: { questionsPerExploration: 4, explorationsPerDay: 10 },
+    learn: { questionsPerExploration: 4, explorationsPerDay: 10, suggestedTopics: 3 },
     syllabus: SYLLABUS,
   };
 }

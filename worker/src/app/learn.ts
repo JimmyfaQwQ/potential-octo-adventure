@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Config } from "../config";
 import type { Database, FileStore } from "../ports";
-import { findTopic } from "../syllabus";
+import { findTopic, topicsWithin } from "../syllabus";
 import { requireSession, type SessionEnv } from "./auth";
 import {
   type ExploreTurn,
@@ -15,6 +15,7 @@ import {
 } from "./explore";
 import { localDay, type ModelEntry } from "./model-entry";
 import { remembersOf, shownOf, storedOf } from "./notice-store";
+import { storedTopics } from "./question-topics";
 
 /**
  * Learn: the syllabus, exploring a topic, and the topic's page
@@ -27,6 +28,11 @@ import { remembersOf, shownOf, storedOf } from "./notice-store";
  * from the moment it is given, and the student can take it down ("That's
  * not how I think about it"). A topic has a page once it has a picture that
  * stands, or once the student has written on it.
+ *
+ * Since step eleven a question the student brought is read with the topic
+ * each of its parts is on (./parts.ts). The Learn page suggests the topics
+ * the companion lately pointed at something in, and a topic's page lists
+ * the questions brought on it.
  *
  * Everything here is the signed-in student's own: no route takes a user id.
  */
@@ -245,7 +251,7 @@ export function createLearnRoutes({ db, files, entry, exploreInstructions, confi
       // with the picture that stands on it.
       .get("/", async (c) => {
         const userId = c.var.user.userId;
-        const [pictures, written] = await Promise.all([
+        const [pictures, written, pointed, explored] = await Promise.all([
           db.query<{ topic: string; picture: string; pictured_at: number }>(
             `SELECT topic, picture, pictured_at FROM explorations
              WHERE user_id = ? AND picture IS NOT NULL AND taken_down_at IS NULL
@@ -256,7 +262,30 @@ export function createLearnRoutes({ db, files, entry, exploreInstructions, confi
             `SELECT topic, written_at FROM topic_pages WHERE user_id = ?`,
             [userId],
           ),
+          // The questions the companion pointed at something in, the latest first.
+          db.query<{ pointed_topic: string; pointed_at: number; created_at: number }>(
+            `SELECT pointed_topic, pointed_at, created_at FROM questions
+             WHERE user_id = ? AND pointed_topic IS NOT NULL AND pointed_at IS NOT NULL
+             ORDER BY pointed_at DESC`,
+            [userId],
+          ),
+          // When the student last finished exploring each topic.
+          db.query<{ topic: string; at: number }>(
+            `SELECT topic, MAX(pictured_at) AS at FROM explorations
+             WHERE user_id = ? AND pictured_at IS NOT NULL GROUP BY topic`,
+            [userId],
+          ),
         ]);
+        // A topic is suggested once, by the latest question that points to
+        // it, until the student has explored it since.
+        const exploredAt = new Map(explored.rows.map((row) => [row.topic, row.at]));
+        const suggested: { topic: string; name: string; broughtAt: number }[] = [];
+        for (const row of pointed.rows) {
+          const found = findTopic(syllabus, row.pointed_topic);
+          if (!found || suggested.some((each) => each.topic === found.id)) continue;
+          if ((exploredAt.get(found.id) ?? 0) > row.pointed_at) continue;
+          suggested.push({ topic: found.id, name: found.name, broughtAt: row.created_at });
+        }
         const pages = new Map<string, { picture: string | null; at: number }>();
         for (const row of pictures.rows) {
           // The first row of a topic is its latest picture.
@@ -268,6 +297,8 @@ export function createLearnRoutes({ db, files, entry, exploreInstructions, confi
           else pages.set(row.topic, { picture: null, at: row.written_at });
         }
         return c.json({
+          /** Topics from questions the student brought (board: Learn, "What do you want to look at?"). */
+          suggested: suggested.slice(0, config.learn.suggestedTopics),
           groups: syllabus.map((group) => ({
             id: group.id,
             name: group.name,
@@ -396,20 +427,31 @@ export function createLearnRoutes({ db, files, entry, exploreInstructions, confi
         return c.json({ ok: true as const });
       })
 
-      // A topic's page: the picture that stands on it now, and the ones before it.
+      // A topic's page: the picture that stands on it now, the ones before it,
+      // and the questions the student brought on the topic or on a narrower
+      // one inside it, the latest first.
       .get("/topics/:topic", async (c) => {
         const userId = c.var.user.userId;
         const topic = findTopic(syllabus, c.req.param("topic"));
         if (!topic) return c.json({ error: "not_found" as const }, 404);
-        const [pictures, written] = await Promise.all([
+        const [pictures, written, brought] = await Promise.all([
           standing(userId, topic.id),
           db.query(`SELECT 1 FROM topic_pages WHERE user_id = ? AND topic = ?`, [userId, topic.id]),
+          db.query<{ id: string; title: string | null; created_at: number; topics: string }>(
+            `SELECT id, title, created_at, topics FROM questions
+             WHERE user_id = ? AND topics IS NOT NULL ORDER BY created_at DESC, id`,
+            [userId],
+          ),
         ]);
+        const within = new Set(topicsWithin(syllabus, topic.id));
         const [latest, ...before] = pictures;
         return c.json({
           topic: { id: topic.id, name: topic.name },
           picture: latest ? { exploration: latest.id, text: latest.picture, at: latest.pictured_at } : null,
           earlier: before.map((each) => ({ text: each.picture, at: each.pictured_at })),
+          questions: brought.rows
+            .filter((row) => Object.values(storedTopics(row.topics)).some((id) => within.has(id)))
+            .map((row) => ({ id: row.id, title: row.title, broughtAt: row.created_at })),
           written: written.rows.length > 0,
         });
       })

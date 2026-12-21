@@ -20,6 +20,7 @@ interface Exploration {
 }
 
 interface Learn {
+  suggested: { topic: string; name: string; broughtAt: number }[];
   groups: {
     id: string;
     topics: { id: string; page: boolean; parts: { id: string; page: boolean }[] }[];
@@ -31,6 +32,7 @@ interface Topic {
   topic: { id: string; name: string };
   picture: { exploration: string; text: string; at: number } | null;
   earlier: { text: string; at: number }[];
+  questions: { id: string; title: string | null; broughtAt: number }[];
   written: boolean;
 }
 
@@ -204,5 +206,61 @@ describe("exploring a topic", () => {
     expect((await t.get(`/learn/explorations/${done.id}`, bob)).status).toBe(404);
     expect((await topicOf(t, bob, "kinematics")).picture).toBeNull();
     expect((await t.get("/learn")).status).toBe(401);
+  });
+});
+
+describe("the topic a brought question is on", () => {
+  // The first bytes are what make a file a JPEG or a PNG; the rest is filler.
+  const photo = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  const page = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+
+  it("is read with its parts, suggested once the companion points at something, and listed on the topic's page", async () => {
+    const t = setupApp();
+    const cookie = await t.signIn("ada@example.org");
+    const brought = await t.request("/questions", {
+      method: "POST",
+      headers: { Cookie: cookie, "Content-Type": "image/jpeg" },
+      body: photo,
+    });
+    const { id } = (await brought.json()) as { id: string };
+
+    // The fake model reads two parts, each on a topic of its own.
+    const question = (await (await t.get(`/questions/${id}`, cookie)).json()) as {
+      topics: Record<string, string>;
+      onPart: string | null;
+    };
+    expect(question.topics).toEqual({ "(a)": "newtons-laws", "(b)": "work-energy-and-power" });
+    expect((await learn(t, cookie)).suggested).toEqual([]);
+
+    // The companion points at something while the student is on (b).
+    t.advance(60_000);
+    const form = new FormData();
+    form.set("page", new Blob([page], { type: "image/png" }), "page.png");
+    form.set("part", "(b)");
+    const looked = await t.request(`/questions/${id}/look`, {
+      method: "POST",
+      headers: { Cookie: cookie },
+      body: form,
+    });
+    expect(looked.status).toBe(200);
+    await looked.text();
+
+    const after = (await (await t.get(`/questions/${id}`, cookie)).json()) as { onPart: string | null };
+    expect(after.onPart).toBe("(b)");
+    expect((await learn(t, cookie)).suggested.map((each) => [each.topic, each.name])).toEqual([
+      ["work-energy-and-power", "Work, energy and power"],
+    ]);
+
+    // A wider topic's page lists a question on a narrower topic inside it.
+    expect((await topicOf(t, cookie, "forces-and-momentum")).questions.map((each) => each.id)).toEqual([id]);
+    expect((await topicOf(t, cookie, "work-energy-and-power")).questions).toEqual([
+      { id, title: "Block on a rough incline", broughtAt: expect.any(Number) },
+    ]);
+    expect((await topicOf(t, cookie, "fission")).questions).toEqual([]);
+
+    // Once the student has explored the topic since, it is no longer suggested.
+    t.advance(60_000);
+    await explore(t, cookie, "work-energy-and-power");
+    expect((await learn(t, cookie)).suggested).toEqual([]);
   });
 });
