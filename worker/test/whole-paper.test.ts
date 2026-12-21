@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { readReview } from "../src/app/review";
+import { readReview, reviewRequest } from "../src/app/review";
 import { emptyDatabase, setupApp } from "./helpers";
 
 /**
@@ -211,5 +211,80 @@ describe("reading a review", () => {
     const { review, problems } = readReview("all_good:\nrest Q1 Q2 Q3: nothing I'd change.", places);
     expect(review?.whole).toEqual({ kind: "good" });
     expect(problems).toEqual(["Q4 is not spoken of."]);
+  });
+
+  it("keeps the topic named for an idea when a question of the paper is on it", () => {
+    const answer = [
+      "closer: the direction of a field",
+      "topic: electric-and-magnetic-fields",
+      "look Q3: Field direction | Try the arrow at P again for a negative test charge.",
+      "rest Q1 Q2 Q4: nothing I'd change.",
+    ].join("\n");
+    const named = readReview(answer, places, ["kinematics", "electric-and-magnetic-fields"]);
+    expect(named.problems).toEqual([]);
+    expect(named.review?.whole).toEqual({
+      kind: "closer",
+      text: "the direction of a field",
+      topic: "electric-and-magnetic-fields",
+    });
+
+    // A topic no question is on is left out, and the review is still shown without the offer.
+    const elsewhere = readReview(answer, places, ["kinematics"]);
+    expect(elsewhere.review?.whole).toEqual({ kind: "closer", text: "the direction of a field" });
+    expect(elsewhere.problems).toHaveLength(1);
+
+    // A slip is not an idea to explore: a topic after `mostly:` is not kept.
+    const slip = readReview(answer.replace("closer:", "mostly:"), places, ["electric-and-magnetic-fields"]);
+    expect(slip.review?.whole).toEqual({ kind: "mostly", text: "the direction of a field" });
+  });
+
+  it("tells the companion which topic each question is on", () => {
+    const request = reviewRequest("the instructions", [
+      {
+        place: 1,
+        title: "Field between two charges",
+        flagged: false,
+        topics: [{ id: "electric-and-magnetic-fields", name: "Electric and magnetic fields" }],
+        working: "blank",
+      },
+      {
+        place: 2,
+        title: "Block on a rough incline",
+        flagged: false,
+        topics: [
+          { id: "newtons-laws", name: "Newton's laws" },
+          { id: "work-energy-and-power", name: "Work, energy and power" },
+        ],
+        working: "blank",
+      },
+      { place: 3, title: null, flagged: false, topics: [], working: "blank" },
+    ]);
+    const [text] = request.content.flatMap((part) => (part.type === "text" ? [part.text] : []));
+    expect(text).toContain(
+      'Q1, "Field between two charges"\nTopic: Electric and magnetic fields (electric-and-magnetic-fields)\n',
+    );
+    expect(text).toContain(
+      "Topics of its parts: Newton's laws (newtons-laws); Work, energy and power (work-energy-and-power)",
+    );
+    expect(text).toContain("Q3\nThe student wrote nothing for it.");
+  });
+});
+
+describe("the review's offer to explore an idea", () => {
+  it("is put away with Not now", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.org");
+    const bob = await t.signIn("bob@example.org");
+    const made = await t.post("/papers", { pages: 1 }, { Cookie: ada });
+    const { id } = (await made.json()) as { id: string };
+
+    expect(((await (await t.get(`/papers/${id}`, ada)).json()) as { helpPutAway: boolean }).helpPutAway).toBe(
+      false,
+    );
+    expect((await t.post(`/papers/${id}/review/not-now`, {}, { Cookie: bob })).status).toBe(404);
+    expect((await t.post(`/papers/${id}/review/not-now`, {}, { Cookie: ada })).status).toBe(200);
+    expect(((await (await t.get(`/papers/${id}`, ada)).json()) as { helpPutAway: boolean }).helpPutAway).toBe(
+      true,
+    );
   });
 });

@@ -3,10 +3,12 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Config } from "../config";
 import type { Database, FileStore, JobQueue } from "../ports";
+import { findTopic } from "../syllabus";
 import { requireSession, type SessionEnv } from "./auth";
 import type { Cut } from "./cut";
 import type { ModelEntry } from "./model-entry";
 import { askTurns, MAX_SMALL_BYTES, readPageUpload, takePages } from "./pages-in";
+import { storedTopics } from "./question-topics";
 import { sniff } from "./questions";
 import { type ReviewQuestion, readReview, reviewRequest } from "./review";
 import { schemeKeysOf, schemeOfPaper } from "./scheme-store";
@@ -98,6 +100,7 @@ interface PaperRow {
   place: number | null;
   done_at: number | null;
   review: string | null;
+  help_put_away_at: number | null;
 }
 
 export function createPaperRoutes(deps: PaperDeps) {
@@ -111,7 +114,8 @@ export function createPaperRoutes(deps: PaperDeps) {
 
   async function find(userId: string, id: string): Promise<PaperRow | null> {
     const { rows } = await db.query<PaperRow>(
-      `SELECT id, page_count, status, created_at, cut, read_started_at, name, way, place, done_at, review
+      `SELECT id, page_count, status, created_at, cut, read_started_at, name, way, place, done_at, review,
+              help_put_away_at
        FROM papers WHERE id = ? AND user_id = ?`,
       [id, userId],
     );
@@ -180,16 +184,29 @@ export function createPaperRoutes(deps: PaperDeps) {
               looked: number;
               /** Its current try, counted from 1. */
               try: number;
+              topics: string | null;
             }>(
               `SELECT id, position, number, words, marks, skipped_at, done_at, done_by,
                       ${READ_BEFORE} AS read_before, written_at, flagged, ${LOOKED} AS looked,
-                      try_number AS try
+                      try_number AS try, topics
                FROM questions WHERE paper_id = ? ORDER BY position`,
               [paper.id],
             )
           ).rows.map(
-            ({ skipped_at, done_at, done_by, read_before, written_at, flagged, looked, ...question }) => ({
+            ({
+              skipped_at,
+              done_at,
+              done_by,
+              read_before,
+              written_at,
+              flagged,
+              looked,
+              topics,
+              ...question
+            }) => ({
               ...question,
+              /** The topics of the syllabus its parts are on, each once (./question-topics.ts). */
+              topics: [...new Set(Object.values(storedTopics(topics)))],
               /** Something has been written for it (migrations/0017_whole_paper.sql). */
               written: written_at !== null,
               /** The student flagged it to come back to. */
@@ -228,8 +245,11 @@ export function createPaperRoutes(deps: PaperDeps) {
         ? readReview(
             paper.review,
             kept.map((question) => question.position),
+            kept.flatMap((question) => question.topics),
           ).review
         : null,
+      /** The student answered "Not now" to the review's offer to explore an idea (migrations/0020_review_help.sql). */
+      helpPutAway: paper.help_put_away_at !== null,
       /** How the mark scheme brought for a kept paper stands, or null when none was (./scheme-store.ts). */
       scheme: paper.status === "kept" ? await schemeOfPaper(db, paper.id, now()) : null,
     };
@@ -577,8 +597,9 @@ export function createPaperRoutes(deps: PaperDeps) {
           flagged: number;
           written_at: number | null;
           reply: string | null;
+          topics: string | null;
         }>(
-          `SELECT position, title, flagged, written_at,
+          `SELECT position, title, flagged, written_at, topics,
                   (SELECT answer FROM looks
                    WHERE looks.question_id = questions.id AND looks.try_number = questions.try_number
                    ORDER BY at DESC LIMIT 1) AS reply
@@ -589,6 +610,10 @@ export function createPaperRoutes(deps: PaperDeps) {
           place: row.position,
           title: row.title,
           flagged: row.flagged === 1,
+          topics: [...new Set(Object.values(storedTopics(row.topics)))].flatMap((id) => {
+            const found = findTopic(config.syllabus, id);
+            return found ? [{ id, name: found.name }] : [];
+          }),
           working: row.reply ? { reply: row.reply } : row.written_at !== null ? "unread" : "blank",
         }));
         // With no reply to go by there is nothing to write a review from.
@@ -596,6 +621,7 @@ export function createPaperRoutes(deps: PaperDeps) {
           return c.json({ error: "nothing_read" as const }, 409);
         }
         const places = questions.map((question) => question.place);
+        const topics = questions.flatMap((question) => question.topics.map((topic) => topic.id));
         let answer = "";
         try {
           for await (const event of entry.stream(user, {
@@ -603,7 +629,7 @@ export function createPaperRoutes(deps: PaperDeps) {
             prepared: false,
             request: reviewRequest(reviewInstructions, questions),
             signal: c.req.raw.signal,
-            accept: (whole) => readReview(whole, places).review !== null,
+            accept: (whole) => readReview(whole, places, topics).review !== null,
           })) {
             if (event.type === "text") answer += event.text;
           }
@@ -618,6 +644,18 @@ export function createPaperRoutes(deps: PaperDeps) {
         ]);
         const after = await find(user.userId, paper.id);
         return c.json(await describe(after ?? paper));
+      })
+
+      // "Not now", to the review's offer to explore the idea that went wrong:
+      // the offer is put away for this review.
+      .post("/:id/review/not-now", async (c) => {
+        const put = await db.query(
+          `UPDATE papers SET help_put_away_at = COALESCE(help_put_away_at, ?)
+           WHERE id = ? AND user_id = ? RETURNING id`,
+          [now().getTime(), c.req.param("id"), c.var.user.userId],
+        );
+        if (put.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
+        return c.json({ ok: true as const });
       })
 
       // "I don't have one for this paper": the paper's questions stop saying

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import type { Review } from "worker/src/app/review";
 import { api } from "../api";
 import { SiteNote } from "../components/SiteNote";
 import { TopBar } from "../components/TopBar";
 import { drafts as deskDrafts } from "../copy/desk";
+import { drafts as learnDrafts } from "../copy/learn";
 import { changedFromBoards, drafts, fromBoards } from "../copy/paper";
+import { startExploring } from "../learn";
 import { usePageTitle } from "../page-title";
 import { lookAtSaved } from "./saved-look";
 import "./WholePaper.css";
@@ -28,6 +30,8 @@ interface Paper {
   doneAt: number | null;
   kept: Kept[];
   review: Review | null;
+  /** The student answered "Not now" to the offer to explore an idea. */
+  helpPutAway: boolean;
 }
 
 /** How far the companion has got with a paper it is looking at. */
@@ -120,10 +124,14 @@ function reviewOf(id: string): Run {
  * each a link to the question with the companion's reply open on it, and
  * one line on each of the others, folded away.
  *
- * Left out because their features are not built: "Want me to help?" with
- * its two buttons (exploring an idea), "See the mark scheme next to my
- * working" (the page that lays the two side by side shows one question
- * whose try has ended) and "Count my own marks".
+ * When an idea is what went wrong and the companion named the topic it
+ * belongs to, its sentence ends with "Want me to help?": "Yes, help me"
+ * starts an exploration of that topic, "Not now" puts the offer away for
+ * this review (docs/milestones.md, step eleven).
+ *
+ * Left out because their features are not built: "See the mark scheme next
+ * to my working" (the page that lays the two side by side shows one
+ * question whose try has ended) and "Count my own marks".
  */
 export function PaperReview() {
   const { id = "" } = useParams();
@@ -132,6 +140,13 @@ export function PaperReview() {
   /** Goes up on "Try again". */
   const [attempt, setAttempt] = useState(0);
   const paper = outcome?.is === "reviewed" ? outcome.paper : null;
+  const navigate = useNavigate();
+  /** "Not now" has been pressed on this page. */
+  const [putAway, setPutAway] = useState(false);
+  /** "Yes, help me" has been pressed and the companion is writing the first question. */
+  const [helping, setHelping] = useState(false);
+  /** Said by the site when the exploration could not start. */
+  const [helpNote, setHelpNote] = useState<string>();
   usePageTitle(paper?.name ? drafts.reviewTitle(paper.name) : undefined);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is how "Try again" asks once more
@@ -152,6 +167,28 @@ export function PaperReview() {
   if (outcome?.is === "away") return <Navigate to={`/papers/${id}`} replace />;
 
   const review = paper?.review ?? null;
+  /** The topic the companion offers to explore, while the offer stands. */
+  const helpTopic =
+    review?.whole.kind === "closer" && !paper?.helpPutAway && !putAway ? (review.whole.topic ?? null) : null;
+
+  async function help() {
+    if (!helpTopic || helping) return;
+    setHelping(true);
+    setHelpNote(undefined);
+    const begun = await startExploring(helpTopic);
+    if (begun.is === "started") {
+      navigate(`/learn/explore/${begun.exploration.id}`, { state: begun.exploration });
+      return;
+    }
+    setHelping(false);
+    setHelpNote(begun.is === "enough" ? learnDrafts.enoughToday : learnDrafts.startFailed);
+  }
+
+  function notNow() {
+    setPutAway(true);
+    // If the backend did not hear, the offer is simply made again next time.
+    api.papers[":id"].review["not-now"].$post({ param: { id } }).catch(() => undefined);
+  }
   const question = (place: number) => paper?.kept.find((each) => each.position === place);
   const numberOf = (place: number) => question(place)?.number || drafts.place(place);
 
@@ -201,13 +238,32 @@ export function PaperReview() {
                   {copy.title}
                 </h1>
               </div>
-              <p className="review-whole-said">
-                {review.whole.kind === "good"
-                  ? copy.good
-                  : review.whole.kind === "mostly"
-                    ? copy.mostly(review.whole.text)
-                    : changedFromBoards.closer(review.whole.text)}
-              </p>
+              {helpTopic && review.whole.kind === "closer" ? (
+                <div className="review-help">
+                  <p className="review-whole-said">{copy.closerHelp(review.whole.text)}</p>
+                  <button
+                    className="review-help-yes"
+                    type="button"
+                    aria-busy={helping}
+                    disabled={helping}
+                    onClick={() => void help()}
+                  >
+                    {copy.helpYes}
+                  </button>
+                  <button className="review-help-no" type="button" disabled={helping} onClick={notNow}>
+                    {copy.helpNotNow}
+                  </button>
+                </div>
+              ) : (
+                <p className="review-whole-said">
+                  {review.whole.kind === "good"
+                    ? copy.good
+                    : review.whole.kind === "mostly"
+                      ? copy.mostly(review.whole.text)
+                      : changedFromBoards.closer(review.whole.text)}
+                </p>
+              )}
+              {helpNote && <SiteNote>{helpNote}</SiteNote>}
             </section>
 
             {review.look.length > 0 && (

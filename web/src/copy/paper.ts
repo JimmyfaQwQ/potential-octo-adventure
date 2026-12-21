@@ -42,6 +42,10 @@ export const fromBoards = {
     title: "The whole paper, in short",
     good: "You're good with this.",
     mostly: (what: string) => `You're mostly good to go. Just keep in mind ${what}.`,
+    /** With a topic to explore the idea in. */
+    closerHelp: (what: string) => `Maybe look closer into ${what}. Want me to help?`,
+    helpYes: "Yes, help me",
+    helpNotNow: "Not now",
     onlyThree: "If you only look at three",
     /** "The other six". */
     others: (count: number) => `The other ${numberWord(count)}`,
@@ -53,7 +57,8 @@ export const changedFromBoards = {
   /**
    * Board: WholeReview has "Maybe look closer into the direction of a field.
    * Want me to help?" with "Yes, help me", which leads to exploring the
-   * idea. Exploring is not built, so the sentence stops before the offer.
+   * idea. When the companion named no topic to explore it in, or the
+   * student answered "Not now", the sentence stops before the offer.
    */
   closer: (what: string) => `Maybe look closer into ${what}.`,
 };
