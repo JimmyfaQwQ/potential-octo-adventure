@@ -104,6 +104,8 @@ export interface InkSurfaceProps {
   onSelect: (selection: Selection) => void;
   /** Called after the page's ink or typing changed. */
   onChange: () => void;
+  /** One drag of the eraser has rubbed something out. Told once a drag, after the last `onChange` of it. */
+  onErased?: () => void;
   /** Called with "pen", "mouse" or "touch" whenever a pointer goes down. */
   onPointerKind?: (kind: string) => void;
   /** Called when the student starts and stops typing a line. */
@@ -748,7 +750,10 @@ export function InkSurface(props: InkSurfaceProps) {
         typed.record(page, current.typedBefore, current.inkErased > 0);
       }
       // Told again now that the step is in the history, so Undo is offered.
-      if (current.erased) changed();
+      if (current.erased) {
+        changed();
+        latest.current.onErased?.();
+      }
     } else if (current?.kind === "lasso" && !cancelled) {
       // A tap on empty paper leaves a "loop" of one or two points: nothing is picked.
       onSelect({

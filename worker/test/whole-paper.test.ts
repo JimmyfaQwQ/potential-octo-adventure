@@ -103,8 +103,12 @@ describe("a paper worked straight through", () => {
     const [first, second] = questions as [string, string, string];
 
     // Not straight through: an ordinary question.
-    const before = (await (await t.get(`/questions/${second}`, ada)).json()) as { sitting: unknown };
+    const before = (await (await t.get(`/questions/${second}`, ada)).json()) as {
+      sitting: unknown;
+      checkIn: boolean;
+    };
     expect(before.sitting).toBeNull();
+    expect(before.checkIn).toBe(true);
 
     await t.post(`/papers/${id}/way`, { way: "through" }, { Cookie: ada });
     await write(t, ada, first);
@@ -113,7 +117,12 @@ describe("a paper worked straight through", () => {
       headers: { Cookie: ada, "Content-Type": "application/json" },
       body: JSON.stringify({ flagged: true }),
     });
-    const told = (await (await t.get(`/questions/${second}`, ada)).json()) as { sitting: unknown };
+    const told = (await (await t.get(`/questions/${second}`, ada)).json()) as {
+      sitting: unknown;
+      checkIn: boolean;
+    };
+    // The companion says nothing until the student is done.
+    expect(told.checkIn).toBe(false);
     expect(told.sitting).toMatchObject({
       place: 2,
       flagged: true,

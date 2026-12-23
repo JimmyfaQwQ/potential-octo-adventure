@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useBringWorking, type WorkingView } from "../bring/working";
 import { useInkPage } from "../canvas/useInkPage";
 import { SiteNote } from "../components/SiteNote";
+import { CHECK_IN } from "../config";
 import { drafts, fourthStep, fromBoards } from "../copy/practice";
 import { dayOf } from "../when";
 import { Companion } from "./Companion";
@@ -196,6 +197,8 @@ export function PhotoWorking(props: PhotoWorkingProps) {
           ceilingReached={props.ceilingReached}
           cornerTaken={false}
           lookNow={lookNow}
+          checkIn={props.onCheckedIn && { pauseMs: CHECK_IN.onPaperPauseMs, onAsked: props.onCheckedIn }}
+          onSnap={bring.addPage}
           currentPart={current}
           topics={props.topics}
           nextPart={nextPart}

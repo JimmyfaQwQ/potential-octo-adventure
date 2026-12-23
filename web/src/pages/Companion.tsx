@@ -9,6 +9,7 @@ import { changedFromBoards, drafts, fromBoards } from "../copy/practice";
 import { startExploring } from "../learn";
 import { readAnswer } from "../look";
 import { type QuestionTopics, topicOfPart } from "../topics";
+import { watchForPause } from "./check-in";
 import "./Companion.css";
 import { IssueNumber } from "./IssueNumber";
 import type { LookSource } from "./look-source";
@@ -31,7 +32,8 @@ import {
  * Each of those sends itself and draws the companion's notes its own way.
  *
  * Boards: Practice (the button), PracticeReading and PracticeReading2 (it is
- * reading), PracticeFeedback, PracticeOffTrack and PracticeComplete (what it
+ * reading), PracticeCheckin (it asks how it is going), PracticeFeedback,
+ * PracticeOffTrack and PracticeComplete (what it
  * says), FeedbackNext and FeedbackFinish (only the numbers are left),
  * PracticeNotes (its notes folded away), ReadFail, TapEmpty,
  * CeilingNear and CeilingHit. "Stuck?" beside the button, and what its menu
@@ -61,6 +63,8 @@ type Corner =
   | { at: "ceiling" }
   /** Nothing on the page: the companion asks instead of reading. No look is used. */
   | { at: "empty" }
+  /** The student has paused, and the companion asks how it is going (board: PracticeCheckin). No look is used. */
+  | { at: "check-in" }
   /** Nothing changed since the last look: its words are shown again. No look is used. */
   | { at: "same"; answer: string }
   /** The Stuck menu is open (board: PracticeStuckOpen). */
@@ -114,6 +118,15 @@ export interface CompanionProps {
    * "在纸上作答时，从按下快门开始读").
    */
   lookNow?: number;
+  /**
+   * Set while the companion may still ask "How's it going?" on this
+   * question: after how long a pause, and what to do once it has asked.
+   */
+  checkIn?: { pauseMs: number; onAsked: () => void };
+  /** Goes up with every change to a page written on screen: a student who writes on has answered the question. */
+  changes?: number;
+  /** On paper, the check-in's third answer: opens the chooser for a photo ("Snap what I have"). */
+  onSnap?: () => void;
   /** The part of the question the student is on, when it has parts: its line of the mark scheme is the one shown. */
   currentPart?: string;
   /** The topic of the syllabus each part is on (../topics.ts): where "Explore this concept" leads. */
@@ -171,6 +184,9 @@ export function Companion({
   ceilingReached,
   cornerTaken,
   lookNow,
+  checkIn,
+  changes,
+  onSnap,
   currentPart,
   topics,
   nextPart,
@@ -232,6 +248,8 @@ export function Companion({
   const cornerRef = useRef<HTMLDivElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const lastState = useRef<Corner["at"] | undefined>(undefined);
+  /** The corner has just changed without the student pressing anything in it: the focus stays where it is. */
+  const byItself = useRef(false);
   useLayoutEffect(() => {
     const element = cornerRef.current;
     if (!element) return;
@@ -249,7 +267,9 @@ export function Companion({
     // it, and only on a real change of state: not when the page first opens.
     const changed = lastState.current !== undefined && lastState.current !== corner.at;
     lastState.current = corner.at;
-    if (!changed) return;
+    const unasked = byItself.current;
+    byItself.current = false;
+    if (!changed || unasked) return;
     const lost = document.activeElement === null || document.activeElement === document.body;
     if (!lost) return;
     // A card takes the focus itself, without scrolling: focusing its button
@@ -377,6 +397,37 @@ export function Companion({
       window.removeEventListener("pointerdown", onPress, true);
     };
   }, [menuOpen]);
+
+  // "How's it going?" (docs/spec.md, "伴侣的角落"): asked when the student has
+  // paused, only while the corner has nothing else in it.
+  const idle = corner.at === "idle";
+  const pauseMs = checkIn?.pauseMs;
+  const onAsked = useRef(checkIn?.onAsked);
+  onAsked.current = checkIn?.onAsked;
+  useEffect(() => {
+    if (!idle || pauseMs === undefined) return;
+    return watchForPause(pauseMs, () => {
+      byItself.current = true;
+      setCorner({ at: "check-in" });
+      onAsked.current?.();
+    });
+  }, [idle, pauseMs]);
+
+  // The question goes by itself once the student writes on ("学生继续写就自动消失").
+  // Typing changes the page only when the line is finished, so its keys are heard too.
+  const asking = corner.at === "check-in";
+  const changesWhenAsked = useRef(changes);
+  if (!asking) changesWhenAsked.current = changes;
+  useEffect(() => {
+    if (!asking) return;
+    const goAway = () => {
+      byItself.current = true;
+      setCorner({ at: "idle" });
+    };
+    if (changes !== changesWhenAsked.current) goAway();
+    window.addEventListener("input", goAway);
+    return () => window.removeEventListener("input", goAway);
+  }, [asking, changes]);
 
   // The student wrote on a question they had just skipped: it is not skipped any more, and the card that said so goes.
   useEffect(() => {
@@ -552,6 +603,35 @@ export function Companion({
     </div>
   );
 
+  /** Board: PracticeCheckin. */
+  const checkInCard = (
+    <div className="empty-bubble-row">
+      <div className="empty-bubble">
+        <p className="check-in-question">{fromBoards.checkIn.question}</p>
+        <div className="companion-actions">
+          <button className="empty-bubble-answer" type="button" onClick={backToIt}>
+            {fromBoards.checkIn.fine}
+          </button>
+          <button className="empty-bubble-answer" type="button" onClick={() => setCorner({ at: "stuck" })}>
+            {fromBoards.checkIn.aBitStuck}
+          </button>
+          <button
+            className="empty-bubble-answer"
+            type="button"
+            onClick={() => {
+              if (!onSnap) return void show();
+              backToIt();
+              onSnap();
+            }}
+          >
+            {onSnap ? fromBoards.checkIn.snap : fromBoards.checkIn.haveALook}
+          </button>
+        </div>
+      </div>
+      <span className="corner-dot corner-dot-large" aria-hidden="true" />
+    </div>
+  );
+
   function cornerContent() {
     if (corner.at === "idle") return cornerButtons(false);
 
@@ -665,6 +745,7 @@ export function Companion({
     }
 
     if (corner.at === "empty") return emptyCard;
+    if (corner.at === "check-in") return checkInCard;
 
     if (corner.at === "same") {
       // Board: SamePage. The direction is what the student was left with; a

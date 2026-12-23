@@ -245,14 +245,18 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           flagged: number;
           way: string | null;
           paper_done_at: number | null;
+          checked_in_at: number | null;
+          checks_in: number;
         }>(
           `SELECT questions.id, questions.created_at, questions.number, questions.title, questions.parts,
                   questions.topics, questions.on_part,
                   questions.read_status, questions.paper_id, papers.no_scheme,
                   questions.skipped_at, questions.done_at, questions.done_by, questions.on_paper,
                   questions.try_number, ${READ_BEFORE} AS read_before,
-                  questions.position, questions.flagged, papers.way, papers.done_at AS paper_done_at
-           FROM questions LEFT JOIN papers ON papers.id = questions.paper_id
+                  questions.position, questions.flagged, papers.way, papers.done_at AS paper_done_at,
+                  questions.checked_in_at, users.checks_in
+           FROM questions JOIN users ON users.id = questions.user_id
+                LEFT JOIN papers ON papers.id = questions.paper_id
            WHERE questions.id = ? AND questions.user_id = ?`,
           [c.req.param("id"), c.var.user.userId],
         );
@@ -337,6 +341,12 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           ),
           /** Reading the whole mark scheme on this try would bring the question back in a few days: it has not come back before. */
           wouldComeBack: row.read_before !== 1,
+          /**
+           * Whether the companion may still ask "How's it going?" here: at most
+           * once a question, not while a paper is worked straight through, and
+           * not when the student has switched it off in Settings.
+           */
+          checkIn: row.checks_in === 1 && row.checked_in_at === null && sitting === null,
         });
       })
 
@@ -464,6 +474,16 @@ export function createQuestionRoutes(deps: QuestionDeps) {
           [c.req.param("id"), c.var.user.userId],
         );
         if (back.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
+        return c.json({ ok: true as const });
+      })
+
+      // The companion has just asked "How's it going?" (migrations/0021_check_in.sql).
+      .post("/:id/checked-in", async (c) => {
+        const asked = await db.query(
+          `UPDATE questions SET checked_in_at = COALESCE(checked_in_at, ?) WHERE id = ? AND user_id = ? RETURNING id`,
+          [now().getTime(), c.req.param("id"), c.var.user.userId],
+        );
+        if (asked.rows.length === 0) return c.json({ error: "not_found" as const }, 404);
         return c.json({ ok: true as const });
       })
 

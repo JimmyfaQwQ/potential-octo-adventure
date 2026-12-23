@@ -33,6 +33,7 @@ export interface YouDeps {
 }
 
 const remembersRequest = z.object({ remembers: z.boolean() });
+const checksInRequest = z.object({ checksIn: z.boolean() });
 
 export function createYouRoutes({ db, config, now }: YouDeps) {
   return (
@@ -65,7 +66,12 @@ export function createYouRoutes({ db, config, now }: YouDeps) {
                 [userId],
               )
             : null;
+        const { rows } = await db.query<{ checks_in: number }>(`SELECT checks_in FROM users WHERE id = ?`, [
+          userId,
+        ]);
         return c.json({
+          /** "Check in when I pause" in Settings (migrations/0021_check_in.sql). */
+          checksIn: rows[0]?.checks_in !== 0,
           /** Null while the student has not been asked. */
           remembers,
           /** The student has not been asked yet, and it is time to: the page asks when they leave a question. */
@@ -100,6 +106,22 @@ export function createYouRoutes({ db, config, now }: YouDeps) {
           const { remembers } = c.req.valid("json");
           await setRemembers(db, userId, remembers);
           return c.json({ remembers });
+        },
+      )
+
+      // "Check in when I pause" in Settings: whether the companion asks "How's it going?".
+      .put(
+        "/checks-in",
+        zValidator("json", checksInRequest, (result, c) => {
+          if (!result.success) return c.json({ error: "bad_request" as const }, 400);
+        }),
+        async (c) => {
+          const { checksIn } = c.req.valid("json");
+          await db.query(`UPDATE users SET checks_in = ? WHERE id = ?`, [
+            checksIn ? 1 : 0,
+            c.var.user.userId,
+          ]);
+          return c.json({ checksIn });
         },
       )
 

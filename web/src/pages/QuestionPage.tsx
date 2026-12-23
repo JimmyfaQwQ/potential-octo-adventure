@@ -17,6 +17,7 @@ import {
 import { type OpenInkPage, useInkPage } from "../canvas/useInkPage";
 import { SiteNote } from "../components/SiteNote";
 import { Toolbar } from "../components/Toolbar";
+import { CHECK_IN } from "../config";
 import { fromBoards as deskCopy, drafts as deskDrafts } from "../copy/desk";
 import { fromBoards as paperCopy, drafts as paperDrafts } from "../copy/paper";
 import { drafts, firstMilestone, fromBoards } from "../copy/practice";
@@ -25,6 +26,7 @@ import { usePageTitle } from "../page-title";
 import type { QuestionTopics } from "../topics";
 import { dayOf, momentOf } from "../when";
 import { Companion } from "./Companion";
+import { recentErasings } from "./check-in";
 import { useInkLook } from "./InkLook";
 import { PhotoWorking } from "./PhotoWorking";
 import { LeaveAsking, LeaveLink } from "./ProfileAsk";
@@ -207,6 +209,14 @@ export function QuestionPage() {
   }, [peeking]);
   /** Reading the whole mark scheme on this try would bring the question back to the desk in a few days. */
   const [wouldComeBack, setWouldComeBack] = useState(false);
+  /** The companion may still ask "How's it going?" on this question (./check-in.ts). */
+  const [checkIn, setCheckIn] = useState(false);
+  /** It has asked: not again on this question, on any device. */
+  const checkedIn = useCallback(() => {
+    setCheckIn(false);
+    // If it did not reach the backend, the question may be asked once more another day.
+    api.questions[":id"]["checked-in"].$post({ param: { id } }).catch(() => undefined);
+  }, [id]);
   /** "On paper" or "On screen" as chosen on a clean page, to be kept with the try once it is started. */
   const chosenMode = useRef<boolean | null>(null);
   /** Whether the student is working on this question on paper. */
@@ -303,6 +313,7 @@ export function QuestionPage() {
         setSchemeFound(question.schemeFound);
         setPaper(question.paper);
         setSitting(question.sitting);
+        setCheckIn(question.checkIn);
         // Where "Leave, keep my place" brings the student back to.
         if (question.sitting && question.paper) {
           api.papers[":id"].place
@@ -652,6 +663,7 @@ export function QuestionPage() {
                   onSeeBoth: earlier && !peeking ? () => setPeeking(true) : undefined,
                   onDone: sitting ? () => void imDone() : undefined,
                   openOnLast: wantsSaid,
+                  onCheckedIn: checkIn ? checkedIn : undefined,
                 };
                 const key = `${id}:${tryOnPage.number}`;
                 return onPaper ? (
@@ -748,6 +760,8 @@ export interface PaperProps {
   onDone?: () => void;
   /** Opens the companion's card on what it said about this working while the page was closed. */
   openOnLast?: boolean;
+  /** Set while the companion may still ask "How's it going?" on this question: told once it has. */
+  onCheckedIn?: () => void;
 }
 
 /** A paper being worked straight through, as a question's page is told of it (worker/src/app/questions.ts). */
@@ -799,8 +813,17 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
   const { questionId } = props;
   const { skippedAt, skip, takeUp } = useSkip(questionId, props.skippedAt);
 
+  // The companion asks how it is going sooner when the student keeps rubbing things out (./check-in.ts).
+  const rubbedOutAt = useRef<number[]>([]);
+  const [rubbingOut, setRubbingOut] = useState(false);
+  const rubbedOut = useCallback(() => {
+    rubbedOutAt.current = recentErasings(rubbedOutAt.current, Date.now());
+    setRubbingOut(rubbedOutAt.current.length >= CHECK_IN.erasings);
+  }, []);
+
   /** The ink or the typing changed, here or on the surface: save it and refresh what depends on it. */
   const onChange = useCallback(() => {
+    setRubbingOut(false);
     setCanUndo(page.canUndo());
     setEmpty(page.isEmpty() && typed.lines.length === 0);
     setChanges((count) => count + 1);
@@ -822,7 +845,8 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
     setSelection(NOTHING_SELECTED);
     setRevision((value) => value + 1);
     onChange();
-  }, [page, typed, selection, onChange]);
+    rubbedOut();
+  }, [page, typed, selection, onChange, rubbedOut]);
 
   const pickTool = useCallback((next: Tool) => {
     setTool(next);
@@ -1034,6 +1058,7 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
         selection={selection}
         onSelect={setSelection}
         onChange={onChange}
+        onErased={rubbedOut}
         onPointerKind={onPointerKind}
         onTyping={setTyping}
         typingLabel={drafts.typingLabel}
@@ -1064,6 +1089,13 @@ function Working(props: PaperProps & { ink: OpenInkPage }) {
           working={look}
           ceilingReached={props.ceilingReached}
           cornerTaken={penCard}
+          changes={changes}
+          checkIn={
+            props.onCheckedIn && {
+              pauseMs: rubbingOut ? CHECK_IN.afterErasingMs : CHECK_IN.pauseMs,
+              onAsked: props.onCheckedIn,
+            }
+          }
           currentPart={current}
           topics={props.topics}
           nextPart={nextPart}

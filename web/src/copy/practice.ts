@@ -73,6 +73,14 @@ export const fromBoards = {
     aBitStuck: "A bit stuck",
     justThinking: "Just thinking",
   },
+  /** Board: PracticeCheckin. On paper the third answer is the one in the note beside the board Paper. */
+  checkIn: {
+    question: "How's it going?",
+    fine: "Fine",
+    aBitStuck: "A bit stuck",
+    haveALook: "Have a look",
+    snap: "Snap what I have",
+  },
   /**
    * Boards: PracticeStuckOpen (the button beside "Show my working" and the
    * menu it opens), StuckMenu ("Ends this try.") and StuckEarly ("Reading…",

@@ -59,6 +59,8 @@ export const fromBoards = {
     companion: "The companion",
     remembers: "The companion remembers how you work",
     remembersSub: "Turning it off deletes what it knows about you.",
+    checksIn: "Check in when I pause",
+    checksInSub: 'The companion asks "How\'s it going?" at most once a question.',
     you: "You",
   },
 };

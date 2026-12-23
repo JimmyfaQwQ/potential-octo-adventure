@@ -11,13 +11,13 @@ import "./You.css";
 
 /**
  * Board: Settings, reached from "What I know about you". Of the board's
- * rows two are here: whether the companion remembers how the student works
- * (docs/spec.md, "设置": "是否记下学生做法的开关（关闭即清空）"), and who is signed
- * in, with "Sign out", which sat in the desk's header until this page
+ * rows three are here: whether the companion remembers how the student works
+ * (docs/spec.md, "设置": "是否记下学生做法的开关（关闭即清空）"), whether it asks
+ * "How's it going?" when they pause, and who is signed in, with "Sign out", which sat in the desk's header until this page
  * existed.
  *
  * The other rows wait for what they switch: where the student usually
- * writes, the calculator, the phone used as a camera, the check-in, tests
+ * writes, the calculator, the phone used as a camera, tests
  * that have come back, what happens after the last exam, and deleting
  * everything with the account.
  */
@@ -27,6 +27,8 @@ export function Settings() {
   const { session, signOut } = useSession();
   /** Whether the companion remembers; undefined until the backend has said. */
   const [remembers, setRemembers] = useState<boolean>();
+  /** Whether it checks in when the student pauses; undefined until the backend has said. */
+  const [checksIn, setChecksIn] = useState<boolean>();
   const [note, setNote] = useState<string>();
 
   useEffect(() => {
@@ -37,7 +39,9 @@ export function Settings() {
         if (!response.ok) throw new Error(String(response.status));
         const you = await response.json();
         // A student who has not been asked yet is not remembered.
-        if (current) setRemembers(you.remembers === true);
+        if (!current) return;
+        setRemembers(you.remembers === true);
+        setChecksIn(you.checksIn);
       })
       .catch(() => current && setNote(drafts.failed));
     return () => {
@@ -54,6 +58,18 @@ export function Settings() {
       if (!response.ok) throw new Error(String(response.status));
     } catch {
       setRemembers(!on);
+      setNote(drafts.notSaved);
+    }
+  }
+
+  async function checkIn(on: boolean) {
+    setNote(undefined);
+    setChecksIn(on);
+    try {
+      const response = await api.you["checks-in"].$put({ json: { checksIn: on } });
+      if (!response.ok) throw new Error(String(response.status));
+    } catch {
+      setChecksIn(!on);
       setNote(drafts.notSaved);
     }
   }
@@ -76,19 +92,14 @@ export function Settings() {
               <div className="settings-row-name">{settings.remembers}</div>
               <div className="settings-row-sub">{settings.remembersSub}</div>
             </div>
-            <button
-              className="settings-switch"
-              type="button"
-              role="switch"
-              aria-checked={remembers === true}
-              aria-label={settings.remembers}
-              disabled={remembers === undefined}
-              onClick={() => void remember(!remembers)}
-            >
-              <span className="settings-switch-track">
-                <span className="settings-switch-knob" />
-              </span>
-            </button>
+            <Switch name={settings.remembers} on={remembers} onSwitch={(on) => void remember(on)} />
+          </div>
+          <div className="settings-row">
+            <div className="settings-row-words">
+              <div className="settings-row-name">{settings.checksIn}</div>
+              <div className="settings-row-sub">{settings.checksInSub}</div>
+            </div>
+            <Switch name={settings.checksIn} on={checksIn} onSwitch={(on) => void checkIn(on)} />
           </div>
         </section>
         <section className="settings-card" aria-labelledby="settings-you">
@@ -106,5 +117,24 @@ export function Settings() {
         </section>
       </main>
     </div>
+  );
+}
+
+/** One switch of the page. `on` is undefined until the backend has said how it stands. */
+function Switch(props: { name: string; on: boolean | undefined; onSwitch: (on: boolean) => void }) {
+  return (
+    <button
+      className="settings-switch"
+      type="button"
+      role="switch"
+      aria-checked={props.on === true}
+      aria-label={props.name}
+      disabled={props.on === undefined}
+      onClick={() => props.onSwitch(!props.on)}
+    >
+      <span className="settings-switch-track">
+        <span className="settings-switch-knob" />
+      </span>
+    </button>
   );
 }
