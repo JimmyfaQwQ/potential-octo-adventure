@@ -365,6 +365,7 @@ describe("keeping a paper", () => {
           kept: true,
           pageCount: 3,
           questionCount: 3,
+          savedForMock: false,
           doneCount: 0,
           createdAt: expect.any(Number),
         },

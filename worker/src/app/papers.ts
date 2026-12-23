@@ -38,12 +38,15 @@ import { backOnDesk, pageKey as inkKey, LOOKED, READ_BEFORE, tryKeys } from "./t
  * questions are rows in `questions` like any other, in the paper's order,
  * and the pages are deleted.
  *
- * A kept paper is then worked in one of two ways, which the student picks
+ * A kept paper is then used in one of three ways, which the student picks
  * once (migrations/0017_whole_paper.sql; board: WholeKeep). A bit at a time
  * is the list of its questions. Straight through, the questions are worked
  * one after another with the companion quiet, until the student says they
  * are done; the companion then looks at each question, and writes about the
- * whole paper from its replies (./review.ts; board: WholeReview).
+ * whole paper from its replies (./review.ts; board: WholeReview). Saved for
+ * a mock, the paper is put away unseen: until the student opens it, which
+ * is choosing Straight through for it, nothing here tells what its
+ * questions are (docs/milestones.md, step thirteen; board: MockSaved).
  *
  * A paper belongs to one student. Every route here looks rows up by id and
  * owner together, so another student's id answers "not found" exactly like
@@ -66,8 +69,11 @@ export interface PaperDeps {
 
 const startRequest = z.object({ pages: z.number().int().min(1) });
 
-/** What the student does with a kept paper (migrations/0017_whole_paper.sql). */
-const wayRequest = z.object({ way: z.enum(["through", "steps"]) });
+/**
+ * What the student does with a kept paper: the two ways of
+ * migrations/0017_whole_paper.sql, and "mock", saved unseen for later.
+ */
+const wayRequest = z.object({ way: z.enum(["through", "steps", "mock"]) });
 const placeRequest = z.object({ place: z.number().int().min(1) });
 
 /** A guard, not a design limit: a multiple-choice paper has 25 to 40 questions. */
@@ -96,7 +102,7 @@ interface PaperRow {
   cut: string | null;
   read_started_at: number | null;
   name: string | null;
-  way: "through" | "steps" | null;
+  way: "through" | "steps" | "mock" | null;
   place: number | null;
   done_at: number | null;
   review: string | null;
@@ -167,7 +173,7 @@ export function createPaperRoutes(deps: PaperDeps) {
       [paper.id],
     );
     const kept =
-      paper.status === "kept"
+      paper.status === "kept" && paper.way !== "mock"
         ? (
             await db.query<{
               id: string;
@@ -232,7 +238,7 @@ export function createPaperRoutes(deps: PaperDeps) {
       pages: rows,
       /** What the model found, while the student is checking it. */
       questions: paper.status === "cut" && paper.cut ? (JSON.parse(paper.cut) as Cut).questions : [],
-      /** The paper's questions once it is kept, in its order. */
+      /** The paper's questions once it is kept, in its order. None while it is saved for a mock: it is unseen. */
       kept,
       /** What the student chose to do with the kept paper, or null while they have not said. */
       way: paper.way,
@@ -269,8 +275,9 @@ export function createPaperRoutes(deps: PaperDeps) {
           created_at: number;
           question_count: number;
           done_count: number;
+          way: PaperRow["way"];
         }>(
-          `SELECT id, name, status, page_count, created_at,
+          `SELECT id, name, status, page_count, created_at, way,
                   (SELECT COUNT(*) FROM questions WHERE questions.paper_id = papers.id) AS question_count,
                   (SELECT COUNT(*) FROM questions
                    WHERE questions.paper_id = papers.id AND questions.done_at IS NOT NULL) AS done_count
@@ -286,6 +293,8 @@ export function createPaperRoutes(deps: PaperDeps) {
             questionCount: row.question_count,
             /** How many of its questions are done (board: DeskPaper, "4 of 9 done."). */
             doneCount: row.done_count,
+            /** Put away unseen until the student opens it (board: PracticeHome, "Saved for a mock"). */
+            savedForMock: row.way === "mock",
             createdAt: row.created_at,
           })),
         });
@@ -530,7 +539,9 @@ export function createPaperRoutes(deps: PaperDeps) {
       )
 
       // What to do with the kept paper (board: WholeKeep). It can be said
-      // again until the paper has been worked straight through.
+      // again until the paper has been worked straight through. Saving it
+      // for a mock is only for a paper whose questions were not opened yet;
+      // "Open it and start" (board: MockSaved) says "through" here.
       .post(
         "/:id/way",
         zValidator("json", wayRequest, (result, c) => {
@@ -542,6 +553,9 @@ export function createPaperRoutes(deps: PaperDeps) {
           if (!paper) return c.json({ error: "not_found" as const }, 404);
           if (paper.status !== "kept") return c.json({ error: "not_kept" as const }, 409);
           const { way } = c.req.valid("json");
+          if (way === "mock" && paper.way !== null && paper.way !== "mock") {
+            return c.json({ error: "already_open" as const }, 409);
+          }
           await db.query(`UPDATE papers SET way = ? WHERE id = ? AND done_at IS NULL`, [way, paper.id]);
           const after = await find(userId, paper.id);
           return c.json(await describe(after ?? paper));

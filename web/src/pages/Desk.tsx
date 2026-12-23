@@ -38,6 +38,8 @@ interface DeskQuestion {
     questionCount: number;
     /** How many of its questions are done. */
     doneCount: number;
+    /** Put away unseen until the student opens it. */
+    savedForMock: boolean;
   };
 }
 
@@ -101,9 +103,11 @@ function earlierOf(question: DeskQuestion, since: number): string {
  * clean page. Left alone for two weeks, it goes back under Earlier. Earlier
  * says how many times a question was tried, when that is more than once.
  *
+ * Between the two is "Saved for a mock": papers put away unseen. A row there
+ * leads to the card that asks before it opens the paper (./PaperPage.tsx).
+ *
  * Left out because their features are not built yet: the QR code, and the
- * sections "With your teacher" and "Saved for a mock". "Sign out" is on the
- * Settings page.
+ * section "With your teacher". "Sign out" is on the Settings page.
  */
 export function Desk() {
   const navigate = useNavigate();
@@ -238,9 +242,12 @@ export function Desk() {
     }
   }
 
-  // Which rows are on the desk and which are under "Earlier", latest first.
+  // Which rows are on the desk, which are saved for a mock, and which are under "Earlier", latest first.
   const now = Date.now();
-  const onDesk = questions?.filter((question) => earlierSince(question, now) === null) ?? [];
+  const saved = questions?.filter((question) => question.paper?.savedForMock) ?? [];
+  const onDesk =
+    questions?.filter((question) => !question.paper?.savedForMock && earlierSince(question, now) === null) ??
+    [];
   const earlier = (questions ?? [])
     .flatMap((question) => {
       const since = earlierSince(question, now);
@@ -382,6 +389,27 @@ export function Desk() {
                       {aboutOf(question) && <span className="desk-row-about">{aboutOf(question)}</span>}
                     </Link>
                   )}
+                  {deleteButton(question)}
+                </div>
+              ),
+            )}
+          </section>
+        )}
+
+        {saved.length > 0 && (
+          <section className="desk-list" aria-labelledby="saved-for-a-mock">
+            <h2 className="desk-list-title" id="saved-for-a-mock">
+              {copy.savedForMock}
+            </h2>
+            {saved.map((question) =>
+              confirming === question.id ? (
+                confirm(question)
+              ) : (
+                <div className="desk-row desk-saved-row" key={question.id}>
+                  <Link className="desk-saved-open" to={`/papers/${question.id}`}>
+                    <span className="desk-saved-name">{question.paper?.name}</span>
+                    <span className="desk-row-about">{copy.hiddenUntilOpened}</span>
+                  </Link>
                   {deleteButton(question)}
                 </div>
               ),

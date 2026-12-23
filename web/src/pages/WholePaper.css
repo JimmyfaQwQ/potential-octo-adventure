@@ -1,7 +1,7 @@
 /*
- * A whole paper: what to do with it, working it straight through, and the
- * page that looks at it afterwards. Values are the boards': WholeKeep,
- * WholeScreen and WholeReview.
+ * A whole paper: what to do with it, saving it for a mock, working it
+ * straight through, and the page that looks at it afterwards. Values are the
+ * boards': WholeKeep, MockSaved, WholeScreen and WholeReview.
  */
 
 /* Board: WholeKeep. One card, in the middle of the paper's page. */
@@ -77,6 +77,74 @@
   font-size: 15px;
   line-height: 1.45;
   color: var(--color-text-soft);
+}
+
+/* Board: MockSaved. The card is 480px wide, inside the page's own padding. */
+.paper-main.mock-saved-main {
+  max-width: 560px;
+}
+
+.mock-saved {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 18px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mock-saved-title {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.mock-saved-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--color-text-soft);
+}
+
+.mock-saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mock-saved-open,
+.mock-saved-keep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 48px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mock-saved-open {
+  padding: 0 22px;
+  border: 0;
+  background: var(--color-text);
+  color: var(--color-surface);
+}
+
+.mock-saved-open:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.mock-saved-keep {
+  padding: 0 18px;
+  border: 1.5px solid var(--color-control-border);
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
 /* In a kept paper's list: the way to the companion's page about the whole paper. */

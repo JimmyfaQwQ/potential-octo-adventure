@@ -450,6 +450,34 @@
 
 - 在本地走通：停够时间气泡出来，三个回答各去各的地方；继续写它就消失；刷新后不再问；反复擦除也会问；在纸上那一种能打开传照片；Settings 关掉之后不再问。
 
+## 第十三步：把卷子留着模考
+
+学生带来一张没做过的卷子，想过几周当模考做：先收起来，网站不把题目给他看，到时候打开直接开始做（2026-12-23 定）。
+
+- 选用法的那一页多一项 "Save for a mock"。
+- 选了之后是 `MockSaved` 那张卡片："Still hidden. Once you open it, you can't use it as an unseen paper."，两个按钮："Open it and start" 进一口气做完的第一题；"Keep it hidden" 回书桌。
+- 书桌上多一区 "Saved for a mock"，在 "On your desk" 和 "Earlier" 之间：卷子的名字和 "Hidden until you open it"。点开是同一张卡片，这就是打开前的那次确认。
+- 收着的时候，网站上别处也看不到它的题：后端不把题目列表交给页面，知识点页的 "Questions you've brought on this" 也不列。
+- 打开之后就是一张一口气做的卷子，从那以后不能再收回去。
+
+对应的画板：`WholeKeep`、`MockSaved`、`PracticeHome`（"Saved for a mock" 那一区）。
+
+### 这一步里 agent 自己加的（建议，项目所有者没有逐条定过）
+
+- 书桌上那一行能点开，也有 Delete，和别的行一样。画板上那一行点不了，也没画从哪里打开。
+- 打开之后只有一口气做这一种，照 `MockSaved` 的按钮。`WholeStart`（"Before you start"）照旧不出现。
+- 选过别的用法的卷子不能再留着模考：题目已经给他看过了。
+
+### 这一步不做
+
+- 伴侣在合适的一天提出来做（等考试那一块）、计时
+- 切题的那一页照旧露出题目：学生要核对切得对不对
+- 收着的时候带评分标准
+
+### 做完的标准
+
+- 在 staging 上走通：带一张卷子，选 "Save for a mock"；书桌上它在单独一区，题目不给看；点开先确认，"Keep it hidden" 回书桌；再点开，"Open it and start" 进第一题，伴侣安静；"Leave, keep my place" 之后它在 "On your desk" 里，点它回到那道题。
+
 ## 搁置的草稿：探一探问到点子上，探完之后有下一步
 
 这一节是 agent 2026-12-21 写的建议，没有批。写完之后项目所有者对探一探这个形式本身提出了疑虑（`decisions.md` 的“探一探”一节），2026-12-23 把探一探搁置了（`PROGRESS.md` 的“以后再说”）。捡起来时先定方向，再重写这一节。

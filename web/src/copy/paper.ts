@@ -3,7 +3,7 @@
  * that looks at it afterwards (docs/milestones.md, step nine).
  *
  * `fromBoards` is copied word for word from the boards (WholeKeep,
- * WholeStart, WholeScreen, WholeReview) and must not be changed without
+ * WholeStart, MockSaved, WholeScreen, WholeReview) and must not be changed without
  * asking.
  *
  * `changedFromBoards` holds sentences a board has that promise something
@@ -26,6 +26,14 @@ export const fromBoards = {
       /** The sentence the board WholeStart has for this way, which is what it does today. */
       text: "One question, a word from me, then the next. Stop whenever you like.",
     },
+    mock: { title: "Save for a mock", text: "A practice exam for later. I hide it until you open it." },
+  },
+  /** Board: MockSaved. */
+  mock: {
+    saved: "Saved for a mock",
+    hidden: "Still hidden. Once you open it, you can't use it as an unseen paper.",
+    open: "Open it and start",
+    keep: "Keep it hidden",
   },
   /** Board: WholeScreen. */
   screen: {

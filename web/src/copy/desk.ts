@@ -37,6 +37,9 @@ export const fromBoards = {
     tries: (tries: number, ago: string) => `${tries} tries · ${ago}`,
     /** Board: DeskPaper. A paper's second line; what the board says after it belongs to ways of using a paper that are not built. */
     paperDone: (done: number, questions: number) => `${done} of ${questions} done.`,
+    /** Board: PracticeHome. The section of papers put away unseen, and what each says. */
+    savedForMock: "Saved for a mock",
+    hiddenUntilOpened: "Hidden until you open it",
   },
   question: {
     back: "‹ Your desk",

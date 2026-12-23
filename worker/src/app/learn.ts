@@ -438,8 +438,11 @@ export function createLearnRoutes({ db, files, entry, exploreInstructions, confi
           standing(userId, topic.id),
           db.query(`SELECT 1 FROM topic_pages WHERE user_id = ? AND topic = ?`, [userId, topic.id]),
           db.query<{ id: string; title: string | null; created_at: number; topics: string }>(
+            // A paper saved for a mock is unseen, so its questions are not named here.
             `SELECT id, title, created_at, topics FROM questions
-             WHERE user_id = ? AND topics IS NOT NULL ORDER BY created_at DESC, id`,
+             WHERE user_id = ? AND topics IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM papers WHERE papers.id = questions.paper_id AND papers.way = 'mock')
+             ORDER BY created_at DESC, id`,
             [userId],
           ),
         ]);

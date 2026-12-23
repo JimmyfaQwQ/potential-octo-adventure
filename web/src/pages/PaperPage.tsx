@@ -41,7 +41,7 @@ interface Paper {
   /** How the mark scheme brought for a kept paper stands, or null when none was. */
   scheme: SchemeView | null;
   /** What the student chose to do with the kept paper, or null while they have not said (board: WholeKeep). */
-  way: "through" | "steps" | null;
+  way: "through" | "steps" | "mock" | null;
   /** Being worked straight through: the place of the question that was open last. */
   sitting: { place: number } | null;
   /** When the student said they were done with a paper worked straight through. */
@@ -87,7 +87,9 @@ const opening = new Set<string>();
  * its questions one after another with the companion quiet
  * (./QuestionPage.tsx): this page then leads to the question that was open
  * last, and once the student is done, its list has the way to the
- * companion's review of the whole paper (./PaperReview.tsx).
+ * companion's review of the whole paper (./PaperReview.tsx). Saved for a
+ * mock, the paper is one card that asks before it opens (board: MockSaved);
+ * opening it is starting it straight through.
  */
 export function PaperPage() {
   const { id } = useParams();
@@ -211,7 +213,7 @@ export function PaperPage() {
   );
 
   /** What to do with the kept paper (board: WholeKeep). */
-  async function choose(way: "through" | "steps") {
+  async function choose(way: "through" | "steps" | "mock") {
     if (!id) return;
     setBusy(true);
     try {
@@ -246,7 +248,7 @@ export function PaperPage() {
                 {keep.title}
               </h1>
             </div>
-            {(["through", "steps"] as const).map((way) => (
+            {(["through", "steps", "mock"] as const).map((way) => (
               <button
                 className="whole-keep-way"
                 type="button"
@@ -258,6 +260,39 @@ export function PaperPage() {
                 <span className="whole-keep-way-text">{keep[way].text}</span>
               </button>
             ))}
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  if (paper?.status === "kept" && paper.way === "mock") {
+    const { mock } = wholeCopy;
+    return (
+      <div className="paper-page">
+        {back}
+        <main className="paper-main mock-saved-main">
+          <section className="mock-saved" aria-labelledby="mock-saved-title">
+            <div>
+              <div className="whole-keep-paper">{mock.saved}</div>
+              <h1 className="mock-saved-title" id="mock-saved-title">
+                {paper.name}
+              </h1>
+            </div>
+            <p className="mock-saved-text">{mock.hidden}</p>
+            <div className="mock-saved-actions">
+              <button
+                className="mock-saved-open"
+                type="button"
+                disabled={busy}
+                onClick={() => void choose("through")}
+              >
+                {mock.open}
+              </button>
+              <Link className="mock-saved-keep" to="/desk">
+                {mock.keep}
+              </Link>
+            </div>
           </section>
         </main>
       </div>

@@ -183,6 +183,41 @@ describe("a paper worked straight through", () => {
   });
 });
 
+describe("a paper saved for a mock", () => {
+  const onDesk = async (t: App, cookie: string) =>
+    ((await (await t.get("/papers", cookie)).json()) as { papers: { savedForMock: boolean }[] }).papers;
+
+  /** How many of the student's questions a topic's page names. The fake model reads one on Newton's laws in each. */
+  const onTopic = async (t: App, cookie: string) =>
+    ((await (await t.get("/learn/topics/newtons-laws", cookie)).json()) as { questions: unknown[] }).questions
+      .length;
+
+  it("tells nothing of its questions until it is opened, and opening it starts it straight through", async () => {
+    const t = setupApp();
+    const ada = await t.signIn("ada@example.com");
+    const { id } = await paperOf(t, ada);
+    expect((await onDesk(t, ada))[0]?.savedForMock).toBe(false);
+    expect(await onTopic(t, ada)).toBe(3);
+
+    const saved = await t.post(`/papers/${id}/way`, { way: "mock" }, { Cookie: ada });
+    expect(await saved.json()).toMatchObject({ way: "mock", kept: [], sitting: null });
+    expect(await paper(t, ada, id)).toMatchObject({ way: "mock", kept: [] });
+    expect((await onDesk(t, ada))[0]?.savedForMock).toBe(true);
+    expect(await onTopic(t, ada)).toBe(0);
+
+    const opened = await t.post(`/papers/${id}/way`, { way: "through" }, { Cookie: ada });
+    const after = (await opened.json()) as Paper;
+    expect(after).toMatchObject({ way: "through", sitting: { place: 1 } });
+    expect(after.kept).toHaveLength(3);
+    expect(await onTopic(t, ada)).toBe(3);
+    expect((await onDesk(t, ada))[0]?.savedForMock).toBe(false);
+
+    // It has been seen: it cannot be put away as unseen again.
+    expect((await t.post(`/papers/${id}/way`, { way: "mock" }, { Cookie: ada })).status).toBe(409);
+    expect((await paper(t, ada, id)).way).toBe("through");
+  });
+});
+
 describe("reading a review", () => {
   const places = [1, 2, 3, 4];
 

@@ -6,6 +6,14 @@
 - 修掉的那一条删掉。
 - 开工前不用读这份文件；统一修的时候，或者碰到一处想知道是不是已知的，再翻它。
 
+## 第十三步
+
+- 收起来的卷子从切题到选用法之间，学生已经在切题页上看过一遍题目：要核对切得对不对，就得看。
+- 收着的时候不能带评分标准，要等打开之后。
+- 选了 "Save for a mock" 之后马上看到的就是 "Still hidden."，画板是这样连的；刚收起来就说“还”藏着，读着有一点怪。
+- 点错了 "Straight through" 或 "A bit at a time"，不能再改成留着模考。
+- 窄屏和手机上没看过。
+
 ## 第十二步
 
 - 停顿是用拨快的时钟看的，没有真的等三分钟；反复擦只在本地走过。3 分钟、10 分钟、擦 5 次合不合适，要真用起来才知道。
@@ -203,7 +211,7 @@
 | 没在记的时候“关于你”页上的话（`HomeNoMemory`） | 第一句后面还有 "If you turn it on, I can tell you whether you are on track and suggest what to do each day."；现在没有这一句 | 首页的状态和今天的计划做出来之后 |
 | 顶栏（`AboutYou` 等） | Practice、Learn、You 三项；现在没有 Learn | Learn 做出来之后 |
 | 回顾页第三种回应（`WholeReview`） | Maybe look closer into the direction of a field. Want me to help?，后面是 "Yes, help me" 和 "Not now"；现在句子到 "…field." 为止，没有按钮 | 探一探做出来之后 |
-| 选用法的卡片（`WholeKeep`） | 四项；现在只有 Straight through 和 A bit at a time，后一项的说明用的是 `WholeStart` 上那一句 "One question, a word from me, then the next. Stop whenever you like." | 建议顺序、Homework、Save for a mock 各自做出来之后 |
+| 选用法的卡片（`WholeKeep`） | 四项；现在有三项，缺 Homework；A bit at a time 的说明用的是 `WholeStart` 上那一句 "One question, a word from me, then the next. Stop whenever you like." | 建议顺序、Homework 各自做出来之后 |
 | 安静做卷的顶栏（`WholeScreen`） | 右边有 "Formula sheet"；现在没有 | 公式表做出来之后 |
 | 照片上面的两个按钮（`PaperFeedback`） | Retake on your phone、Add a page on your phone，在题目下面；现在是 "Retake"、"Add a page"，在照片上面 | 同上 |
 

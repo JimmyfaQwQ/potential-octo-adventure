@@ -145,6 +145,35 @@
   color: var(--color-text-secondary);
 }
 
+/* Board: PracticeHome, "Saved for a mock". A dashed row: the paper is there, and not to be seen yet. */
+.desk-saved-row {
+  border: 1.5px dashed var(--color-control-border);
+  background: none;
+}
+
+.desk-saved-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 12px 16px 20px;
+  border-radius: var(--radius-line);
+  text-decoration: none;
+}
+
+.desk-saved-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
 /*
  * Board: PracticeHome, "Earlier". Plain lines with a rule under each, not
  * cards: what is here is put away. The name on the left, how long ago on
